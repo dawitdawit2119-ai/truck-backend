@@ -74,8 +74,8 @@ class SortParams(CommonBaseModel):
 
 
 class PageParams(CommonBaseModel, AbstractParams):
-    page_no: int
-    page_size: int
+    page_no: int = 1
+    page_size: int = 20
 
     def to_raw_params(self) -> RawParams:
         offset = (self.page_no - 1) * self.page_size
