@@ -1,0 +1,33 @@
+.git
+__pycache__
+node_modules
+.venv
+.DS_Store
+.mypy_cache
+.pytest_cache
+dotenv
+tmp.py
+
+# Exclude build artifacts
+build/
+dist/
+main.spec
+
+# Exclude virtual environments
+*.venv/
+venv/
+.env/
+
+# Exclude unnecessary development files
+*.pyc
+__pycache__/
+*.log
+*.swp
+
+# Exclude version control files
+.git/
+.gitignore
+
+# Exclude local IDE/editor config files
+.vscode/
+.idea/

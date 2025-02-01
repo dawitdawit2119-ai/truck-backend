@@ -1,0 +1,13 @@
+services:
+  app:
+    image: python:3.11-slim  # Use a minimal Python image
+    container_name: backend
+    working_dir: /app
+    volumes:
+      - .:/app  # Mount the directory containing the binary
+    env_file:
+      - dotenv/dev.env  # Attach the .env file
+    ports:
+      - "8000:8000"  # Expose the app on port 8000
+    entrypoint: ["/app/main"]  # Run the binary
+    restart: unless-stopped

@@ -1,0 +1,83 @@
+import asyncio
+import os
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import asynccontextmanager
+from typing import Any
+
+import uvicorn
+from fastapi import Depends
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.openapi.utils import get_openapi
+
+from src.core.config import CONFIG
+from src.core.config import Env
+from src.core.exceptions import CustomHTTPException
+from src.core.exceptions import custom_http_exception_handler
+from src.middlewares.basic_auth import basic_auth
+from src.routers import auth
+from src.routers import ducks
+from src.routers import shipment
+from src.routers import shipper
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):  # type: ignore[no-untyped-def]
+    loop = asyncio.get_running_loop()
+    loop.set_default_executor(ThreadPoolExecutor(max_workers=CONFIG.THREAD_COUNT))
+    yield
+
+
+# app = FastAPI(docs_url="/ducks", redoc_url=None, openapi_url="/openapi.json", lifespan=lifespan)
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+
+app.add_exception_handler(CustomHTTPException, custom_http_exception_handler)
+# Set up CORS (Cross-Origin Resource Sharing) for frontend communication
+if CONFIG.ENV == Env.DEV:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["https://dev.web.wetruck.ai"],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+else:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[
+            "http://dev.web.wetruck.ai:3000",
+        ],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+app.include_router(ducks.router)
+api_routers = [auth.router, shipper.router, shipment.router]
+for router in api_routers:
+    app.include_router(router, prefix="/api/v1")
+
+
+@app.get("/openapi.json", tags=["ducks"], include_in_schema=False)
+def openapi(username: str = Depends(basic_auth(CONFIG.SWAGGER_USERNAME, CONFIG.SWAGGER_PASSWORD))) -> dict[str, Any]:
+    return get_openapi(title="FastAPI", version="0.1.0", routes=app.routes)
+
+
+@app.get("/healthcheck")
+def root() -> dict[str, str]:
+    return {"message": "Hello World"}
+
+
+if __name__ == "__main__":
+    is_bundled = getattr(sys, "frozen", False)
+    env = os.environ.get("ENV", "dev")
+    print(f"Starting application in {env} mode")
+
+    reload_enabled = (env == "dev") and not is_bundled
+    uvicorn.run(
+        "src.main:app",  # Import path for the app
+        host="0.0.0.0",
+        port=8000,
+        reload=reload_enabled,  # Enable hot-reload only in "dev" mode
+    )

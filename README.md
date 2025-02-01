@@ -1,0 +1,51 @@
+# backend
+Freight App Backend 
+
+
+## Installation/Dev Steup
+
+### Log into the local test db
+    PGPASSWORD=test123abc psql -h localhost -U test -d test
+
+### Start dev envivironment locally
+    ENV=dev poetry run uvicorn src.main:app --reload
+
+### Pull repo to server
+    1. start the ssh agent locally:
+        eval $(ssh-agent -s)
+        ssh-add ~/.ssh/<your key file>
+    2. ssh into the server
+        ssh -A -i ~/.ssh/xxx.pem xxx@xxxxxx
+    3. go to the directory
+        git pull
+    4. close the agent after done locally
+        eval "$(ssh-agent -k)"
+
+### Build and Deploy dev app in ECS server
+    1. Install docker and docker compose
+    2. Build
+        docker compose build 
+        if use locall image do: docker compose build --pull=false
+    3. deploy
+        docker compose up -d
+    4. Test deployment
+        curl localhost:8000/healthcheck
+    note: docker compose restart to update if still see old version
+
+### Refresh local test db
+    1. docker compose -f docker-compose-testdb.yml down -v 
+    2. docker compose -f docker-compose-testdb.yml up -d
+    3. pg_dump service=wetruck-dev -s | PGPASSWORD=test123abc psql -h localhost -U test -d test -p 5432 (with .pg_service.conf, .pgpass set up)
+
+
+### Build binary local to deploy in EC2 linux
+    # build the binary locally compatible with linux platform
+    1. docker build --platform linux/amd64 -f Dockerfile.build -t app-builder .
+    2. docker run --name binary-builder app-builder
+    3. docker cp binary-builder:/app/dist/main ./main
+    4. docker stop binary-builder  
+    5. docker rm binary-builder
+    6. scp -i ~/.ssh/xxx.pem main xxx@xxxxxx:/xxx/xxx/xxx
+    # ssh in the server (make sure dotenv/dev.env, docker-compose.yml and main files are in the directory)
+    7. cd ~/wetruck/deploy
+    8. docker-compose up -d --build (--force-recreate)

@@ -1,0 +1,32 @@
+# Stage 1: Build the PyInstaller binary in a Linux environment
+FROM python:3.11-slim AS builder
+
+ENV POETRY_VIRTUALENVS_CREATE=false \
+    POETRY_VERSION=1.8 \
+    PYTHONUNBUFFERED=1
+SHELL ["/bin/bash", "-c"]
+
+# Install dependencies for building
+RUN apt-get update && apt-get install -y \
+    build-essential \
+    gcc \
+    musl-dev \
+    libffi-dev \
+    && pip install --no-cache-dir "poetry==$POETRY_VERSION" \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+
+# Set work directory
+WORKDIR /app
+
+# Copy only Poetry configuration files first to leverage Docker caching
+COPY pyproject.toml poetry.lock ./
+
+# Install project dependencies using pip (or poetry if needed)
+RUN poetry install --no-dev --no-interaction --no-ansi --no-root
+
+# Copy the rest of the application files
+COPY . .
+
+# Generate the binary using PyInstaller
+RUN pyinstaller --onefile --name main --add-data "src:src" src/main.py

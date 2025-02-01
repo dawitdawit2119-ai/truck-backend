@@ -1,0 +1,45 @@
+from __future__ import annotations
+
+from datetime import date
+from datetime import datetime
+from uuid import UUID
+
+from sqlalchemy import ForeignKey
+from sqlalchemy import Integer
+from sqlalchemy import text
+from sqlalchemy.dialects.postgresql import UUID as PGUUID
+from sqlalchemy.orm import Mapped
+from sqlalchemy.orm import mapped_column
+
+from src.constants import LoadPriority
+from src.constants import ShippingStatus
+from src.constants import TruckType
+from src.core.dt import now_utc
+from src.model.base import Base
+from src.model.base import PydanticJSONB
+from src.schemas.shipment import FacilityDetails
+
+
+class Shipment(Base):
+    __tablename__ = "shipments"
+
+    id: Mapped[UUID] = mapped_column(
+        PGUUID[UUID](as_uuid=True), primary_key=True, server_default=text("uuid_generate_v4()")
+    )
+    reference_number: Mapped[str]
+    shipper_id: Mapped[UUID] = mapped_column(ForeignKey("shippers.id"))
+    truck_type: Mapped[TruckType] = mapped_column(Integer)
+    pickup_city: Mapped[str]
+    delivery_city: Mapped[str]
+    load_priority: Mapped[LoadPriority] = mapped_column(Integer)
+    pickup_date: Mapped[date]
+    delivery_date: Mapped[date]
+    base_rate: Mapped[float]
+    shipping_status: Mapped[ShippingStatus] = mapped_column(Integer)
+    pickup_facility: Mapped[FacilityDetails] = mapped_column(PydanticJSONB(FacilityDetails), nullable=True)
+    delivery_facility: Mapped[FacilityDetails] = mapped_column(PydanticJSONB(FacilityDetails), nullable=True)
+
+    created_at: Mapped[datetime] = mapped_column(default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(default=now_utc, onupdate=now_utc)
+    created_by: Mapped[int]
+    updated_by: Mapped[int]

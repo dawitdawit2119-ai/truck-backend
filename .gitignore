@@ -169,3 +169,11 @@ cython_debug/
 
 # PyPI configuration file
 .pypirc
+
+
+# customized files
+prod.env
+*dev.env
+tmp.py
+*.pem
+test.env
