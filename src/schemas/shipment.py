@@ -84,6 +84,7 @@ class Shipment(ShipmentBase):
     delivery_facility: Optional[FacilityDetails] = None
     shipment_details: Optional[ShipmentDetails] = None
     is_finalized: bool
+
     created_by: int
     updated_by: int
     created_at: datetime
