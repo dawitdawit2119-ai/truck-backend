@@ -133,7 +133,7 @@ def test_register_shipper_failed_code(test_db_session: Session) -> None:
     assert response.status_code == 401, response.text
 
     response_body = response.json()
-    assert response_body["detail"] == "Invalid code, please request verification code again"
+    assert response_body["msg"] == "Invalid code, please request verification code again"
 
 
 def test_register_shipper_no_email(test_db_session: Session) -> None:
