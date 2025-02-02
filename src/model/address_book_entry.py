@@ -1,0 +1,27 @@
+# src/models/facility_address.py
+from __future__ import annotations
+
+from datetime import datetime
+
+from sqlalchemy import ForeignKey
+from sqlalchemy import Integer
+
+from sqlalchemy.dialects.postgresql import UUID as PGUUID
+from sqlalchemy.orm import Mapped
+from sqlalchemy.orm import mapped_column
+
+from src.core.dt import now_utc
+from src.model.base import Base
+
+
+class AddressBookEntry(Base):
+    __tablename__ = "address_book_entries"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    shipper_id: Mapped[str] = mapped_column(PGUUID(as_uuid=True), ForeignKey("shippers.id"), nullable=False)
+    address: Mapped[str] = mapped_column(nullable=False)
+
+    created_at: Mapped[datetime] = mapped_column(default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(default=now_utc, onupdate=now_utc)
+    created_by: Mapped[int]
+    updated_by: Mapped[int]

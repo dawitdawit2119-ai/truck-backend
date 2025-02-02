@@ -16,6 +16,7 @@ from src.core.config import Env
 from src.core.exceptions import CustomHTTPException
 from src.core.exceptions import custom_http_exception_handler
 from src.middlewares.basic_auth import basic_auth
+from src.routers import address_book_entry
 from src.routers import auth
 from src.routers import ducks
 from src.routers import shipment
@@ -54,7 +55,7 @@ else:
     )
 
 app.include_router(ducks.router)
-api_routers = [auth.router, shipper.router, shipment.router]
+api_routers = [auth.router, shipper.router, shipment.router, address_book_entry.router]
 for router in api_routers:
     app.include_router(router, prefix="/api/v1")
 

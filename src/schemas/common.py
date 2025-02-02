@@ -10,6 +10,7 @@ from typing import Type
 from typing import TypeVar
 from typing import get_args
 from typing import get_origin
+from uuid import UUID
 
 import orjson
 from fastapi_pagination.bases import AbstractParams
@@ -38,7 +39,13 @@ def normalize_whitespace(string: str) -> str:
 
 
 class CommonBaseModel(PydanticBase):
-    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, extra="forbid", from_attributes=True)
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+        extra="forbid",
+        from_attributes=True,
+        json_encoders={UUID: lambda v: str(v)},
+    )
 
 
 class CommonResp(CommonBaseModel):

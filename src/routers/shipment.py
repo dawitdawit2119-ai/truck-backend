@@ -12,6 +12,7 @@ from src.core.db import get_session
 from src.core.dt import now_utc_date
 from src.core.exceptions import CustomHTTPException
 from src.middlewares.auth_user import auth_user
+from src.model.address_book_entry import AddressBookEntry
 from src.model.shipment import Shipment
 from src.model.shipper import Shipper
 from src.routers.responses import CustomORJSONResponse
@@ -50,6 +51,25 @@ def get_duration() -> int:
     return DURATION
 
 
+def add_new_address(sess: Session, address: str, auth_user: Shipper) -> None:
+    existing_address = (
+        sess.query(AddressBookEntry)
+        .filter(
+            AddressBookEntry.shipper_id == auth_user.id,
+            AddressBookEntry.address == address,
+        )
+        .one_or_none()
+    )
+    if not existing_address:
+        new_address = AddressBookEntry(shipper_id=auth_user.id, address=address, created_by=1, updated_by=1)
+        sess.add(new_address)
+
+
+def is_address_in_same_city(city: str, address: str) -> None:
+    if city not in address:
+        raise CustomHTTPException(status_code=status.HTTP_403_FORBIDDEN, msg="city not matched with facility address ")
+
+
 @router.post("/calculateBaseRate")
 def calculate_base_rate(shipment_base: ShipmentBase) -> CustomORJSONResponse:
     base_rate = get_base_rate()
@@ -73,6 +93,16 @@ def create_shipment(
         created_by=1,
         updated_by=1
     )
+
+    if shipment_create.pickup_facility is not None:
+        is_address_in_same_city(shipment.pickup_city, shipment_create.pickup_facility.address)
+        shipment.pickup_facility = shipment_create.pickup_facility
+        add_new_address(sess, shipment_create.pickup_facility.address, auth_user)
+
+    if shipment_create.delivery_facility is not None:
+        is_address_in_same_city(shipment.delivery_city, shipment_create.delivery_facility.address)
+        shipment.delivery_facility = shipment_create.delivery_facility
+        add_new_address(sess, shipment_create.delivery_facility.address, auth_user)
 
     sess.add(shipment)
     sess.flush()
@@ -101,12 +131,16 @@ def update_shipment_facilities(
     if facility_update.pickup_facility is not None:
         if shipment.is_finalized:
             raise CustomHTTPException(status_code=status.HTTP_400_BAD_REQUEST, msg="Shipment already finalized")
+        is_address_in_same_city(shipment.pickup_city, facility_update.pickup_facility.address)
         shipment.pickup_facility = facility_update.pickup_facility
+        add_new_address(sess, facility_update.pickup_facility.address, auth_user)
 
     if facility_update.delivery_facility is not None:
         if shipment.is_finalized:
             raise CustomHTTPException(status_code=status.HTTP_400_BAD_REQUEST, msg="Shipment already finalized")
+        is_address_in_same_city(shipment.delivery_city, facility_update.delivery_facility.address)
         shipment.delivery_facility = facility_update.delivery_facility
+        add_new_address(sess, facility_update.delivery_facility.address, auth_user)
 
     sess.commit()
     shipment_resp = ShipmentSchema.model_validate(shipment)

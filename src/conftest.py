@@ -58,6 +58,8 @@ def base_shippers(
         account_password=hash_password("testpassword1234!"),
         created_by=1,
         updated_by=1,
+        created_at=now_utc(),
+        updated_at=now_utc(),
     )
 
     shipper2 = Shipper(
@@ -66,6 +68,8 @@ def base_shippers(
         account_password=hash_password("testpass999999!"),
         created_by=1,
         updated_by=1,
+        created_at=now_utc() + timedelta(minutes=1),
+        updated_at=now_utc() + timedelta(minutes=1),
     )
 
     test_db_session.add(shipper1)

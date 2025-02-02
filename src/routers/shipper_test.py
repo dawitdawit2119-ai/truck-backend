@@ -65,7 +65,9 @@ def test_get_shippers(test_db_session: Session, base_shippers: tuple[Shipper, ..
     )
     assert response.status_code == 200, response.text
     response_body = response.json()
+    print(response_body["data"]["list"])
     assert response_body["data"]["list"][1]["id"] == str(base_shippers[0].id)
+    assert response_body["data"]["list"][0]["id"] == str(base_shippers[1].id)
     assert response_body["data"]["total"] == 2
     assert response_body["data"]["pageNum"] == 1
     assert response_body["data"]["pageSize"] == 20

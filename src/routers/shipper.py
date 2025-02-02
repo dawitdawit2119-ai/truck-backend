@@ -61,7 +61,12 @@ def get_shippers(
     shippers = query.all()
     shippers_schema = [ShipperSchema.model_validate(shipper) for shipper in shippers]
 
-    return CustomORJSONResponse(shippers_schema, page_params=page_params)
+    return CustomORJSONResponse(
+        shippers_schema,
+        page_params=page_params,
+        code=status.HTTP_200_OK,
+        msg="Shippers retrieved",
+    )
 
 
 @router.put("/{id}")
