@@ -9,18 +9,18 @@ from src.conftest import get_test_client
 from src.constants import LoadPriority
 from src.constants import ShippingStatus
 from src.constants import TruckType
+from src.model.address_book_entry import AddressBookEntry
 from src.model.shipment import Shipment
 from src.model.shipper import Shipper
 from src.routers.auth import create_access_token
 from src.routers.shipment import generate_reference_number
 from src.schemas.shipment import FacilityDetails
-from src.schemas.shipment import ShipmentFacilityUpdate
 from src.schemas.shipment import PackagingDetails
 from src.schemas.shipment import PackagingType
 from src.schemas.shipment import ShipmentBase
 from src.schemas.shipment import ShipmentCreate
 from src.schemas.shipment import ShipmentDetails
-from src.model.address_book_entry import AddressBookEntry
+from src.schemas.shipment import ShipmentFacilityUpdate
 
 
 @pytest.fixture
@@ -452,3 +452,107 @@ def test_finalize_shipment_already_finalized(
         f"/api/v1/shipments/{shipment_id}/finalize", json=data
     )
     assert response2.status_code == 400, response2.text
+
+
+def test_get_shipments(
+    test_db_session: Session, base_shippers: tuple[Shipper, ...], shipments: tuple[Shipment, ...]
+) -> None:
+    shipper = base_shippers[0]
+    access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=1))
+
+    client = get_test_client(cookies={"accessToken": access_token})
+    response = client.get("/api/v1/shipments/")
+
+    assert response.status_code == 200, response.text
+    response_body = response.json()
+
+    # Ensure data is returned as a list
+    shipments_data = response_body.get("data")
+    assert isinstance(shipments_data["list"], list)
+
+    # Ensure at least one shipment exists
+    assert len(shipments_data) >= 1
+
+    first_shipment = shipments_data["list"][0]
+    assert "id" in first_shipment
+    assert "referenceNumber" in first_shipment
+    assert "shipperId" in first_shipment
+
+
+def test_get_single_shipment(
+    test_db_session: Session, base_shippers: tuple[Shipper, ...], shipments: tuple[Shipment, ...]
+) -> None:
+
+    shipper = base_shippers[0]
+    shipment = shipments[0]  # Assume shipments fixture provides at least one shipment
+
+    access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=1))
+
+    client = get_test_client(cookies={"accessToken": access_token})
+    response = client.get(f"/api/v1/shipments/{shipment.id}")
+
+    assert response.status_code == 200, response.text
+    response_body = response.json()
+
+    shipment_data = response_body.get("data")
+    assert shipment_data["id"] == str(shipment.id)
+    assert shipment_data["referenceNumber"] == shipment.reference_number
+    assert shipment_data["shipperId"] == str(shipper.id)
+
+
+def test_get_nonexistent_shipment(test_db_session: Session, base_shippers: tuple[Shipper, ...]) -> None:
+    shipper = base_shippers[0]
+    non_existent_shipment_id = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+
+    access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=1))
+
+    client = get_test_client(cookies={"accessToken": access_token})
+    response = client.get(f"/api/v1/shipments/{non_existent_shipment_id}")
+
+    assert response.status_code == 404, response.text
+
+
+def test_search_shipments_by_reference(
+    test_db_session: Session, base_shippers: tuple[Shipper, ...], shipments: tuple[Shipment, ...]
+) -> None:
+    """
+    Test searching shipments by reference number.
+    """
+    shipper = base_shippers[0]
+    shipment = shipments[0]
+    access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=1))
+
+    client = get_test_client(cookies={"accessToken": access_token})
+    response = client.get(f"/api/v1/shipments/search?q={shipment.reference_number}")
+
+    assert response.status_code == 200, response.text
+    response_body = response.json()
+
+    shipments_data = response_body.get("data")
+    assert isinstance(shipments_data["list"], list)
+    assert len(shipments_data["list"]) >= 1
+
+    matched_shipment = next(
+        (s for s in shipments_data["list"] if s["referenceNumber"] == shipment.reference_number), None
+    )
+    assert matched_shipment is not None
+
+
+def test_search_shipments_no_match(test_db_session: Session, base_shippers: tuple[Shipper, ...]) -> None:
+    """
+    Test searching shipments with a non-matching reference number.
+    """
+    shipper = base_shippers[0]
+    non_existent_reference = "NONEXISTENT123"
+
+    access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=1))
+
+    client = get_test_client(cookies={"accessToken": access_token})
+    response = client.get(f"/api/v1/shipments/search?q={non_existent_reference}")
+
+    assert response.status_code == 200, response.text
+    response_body = response.json()
+
+    shipments_data = response_body.get("data")
+    assert isinstance(shipments_data["list"], list)
+    assert len(shipments_data["list"]) == 0  # No results expected

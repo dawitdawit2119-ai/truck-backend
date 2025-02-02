@@ -10,7 +10,6 @@ from typing import Type
 from typing import TypeVar
 from typing import get_args
 from typing import get_origin
-from uuid import UUID
 
 import orjson
 from fastapi_pagination.bases import AbstractParams
@@ -44,7 +43,6 @@ class CommonBaseModel(PydanticBase):
         populate_by_name=True,
         extra="forbid",
         from_attributes=True,
-        json_encoders={UUID: lambda v: str(v)},
     )
 
 

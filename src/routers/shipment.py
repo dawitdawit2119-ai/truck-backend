@@ -4,6 +4,7 @@ from uuid import UUID
 
 from fastapi import APIRouter
 from fastapi import Depends
+from fastapi import Query
 from fastapi import status
 from sqlalchemy.orm import Session
 
@@ -16,6 +17,8 @@ from src.model.address_book_entry import AddressBookEntry
 from src.model.shipment import Shipment
 from src.model.shipper import Shipper
 from src.routers.responses import CustomORJSONResponse
+from src.schemas.common import PageParams
+from src.schemas.common import SortParams
 from src.schemas.shipment import Shipment as ShipmentSchema
 from src.schemas.shipment import ShipmentBase
 from src.schemas.shipment import ShipmentBaseRate
@@ -70,8 +73,70 @@ def is_address_in_same_city(city: str, address: str) -> None:
         raise CustomHTTPException(status_code=status.HTTP_403_FORBIDDEN, msg="city not matched with facility address ")
 
 
+@router.get("")
+def get_shipments(
+    page_params: PageParams = Depends(),
+    sort_params: SortParams = Depends(),
+    sess: Session = Depends(get_session),
+    auth_user: Shipper = Depends(auth_user),
+) -> CustomORJSONResponse:
+    query = sess.query(Shipment).filter(Shipment.shipper_id == auth_user.id)
+
+    query = query.order_by(Shipment.updated_at.asc() if sort_params.sort_order == "asc" else Shipment.updated_at.desc())
+
+    raw_params = page_params.to_raw_params()
+    query = query.offset(raw_params.offset).limit(raw_params.limit)
+
+    shipments = query.all()
+
+    return CustomORJSONResponse(
+        [ShipmentSchema.model_validate(s) for s in shipments],
+        page_params=page_params,
+        code=status.HTTP_200_OK,
+        msg="Shipments retrieved",
+    )
+
+
+@router.get("/search")
+def search_shipments(
+    q: str = Query(..., description="Search shipments by reference number, and etc.."),
+    page_params: PageParams = Depends(),
+    sort_params: SortParams = Depends(),
+    sess: Session = Depends(get_session),
+    auth_user: Shipper = Depends(auth_user),
+) -> CustomORJSONResponse:
+    query = sess.query(Shipment).filter(Shipment.shipper_id == auth_user.id, Shipment.reference_number.ilike(f"%{q}%"))
+    query = query.order_by(Shipment.updated_at.asc() if sort_params.sort_order == "asc" else Shipment.updated_at.desc())
+    raw_params = page_params.to_raw_params()
+    query = query.offset(raw_params.offset).limit(raw_params.limit)
+    shipments = query.all()
+
+    return CustomORJSONResponse(
+        [ShipmentSchema.model_validate(s) for s in shipments],
+        page_params=page_params,
+        code=status.HTTP_200_OK,
+        msg="Shipments retrieved based on reference number search",
+    )
+
+
+@router.get("/{shipment_id}", response_model=ShipmentSchema)
+def get_shipment(
+    shipment_id: UUID, sess: Session = Depends(get_session), auth_user: Shipper = Depends(auth_user)
+) -> CustomORJSONResponse:
+    shipment = (
+        sess.query(Shipment).filter(Shipment.id == shipment_id, Shipment.shipper_id == auth_user.id).one_or_none()
+    )
+
+    if not shipment:
+        raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Shipment not found")
+
+    return CustomORJSONResponse(
+        ShipmentSchema.model_validate(shipment), code=status.HTTP_200_OK, msg="Shipment retrieved"
+    )
+
+
 @router.post("/calculateBaseRate")
-def calculate_base_rate(shipment_base: ShipmentBase) -> CustomORJSONResponse:
+def calculate_base_rate(shipment_base: ShipmentBase, auth_user: Shipper = Depends(auth_user)) -> CustomORJSONResponse:
     base_rate = get_base_rate()
     duration = get_duration()
     return CustomORJSONResponse(
@@ -91,7 +156,7 @@ def create_shipment(
         reference_number=reference_number,
         shipping_status=ShippingStatus.NeedsAttention,
         created_by=1,
-        updated_by=1
+        updated_by=1,
     )
 
     if shipment_create.pickup_facility is not None:

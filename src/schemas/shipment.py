@@ -75,6 +75,7 @@ class ShipmentCreate(ShipmentBase):
 
 class Shipment(ShipmentBase):
     id: UUID
+    reference_number: str
     shipping_status: int
     base_rate: float
     pickup_date: date
