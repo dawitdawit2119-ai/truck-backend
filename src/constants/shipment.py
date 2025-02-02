@@ -17,3 +17,4 @@ class ShippingStatus(IntEnum):
     Inprogress = 2
     Past = 3
     Canceled = 4
+    NeedsAttention = 5

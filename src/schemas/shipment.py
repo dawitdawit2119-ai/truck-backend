@@ -1,8 +1,10 @@
 from datetime import date
 from datetime import datetime
+from enum import Enum
 from typing import Optional
 from uuid import UUID
 
+from pydantic import ConfigDict
 from pydantic import EmailStr
 from pydantic import Field
 
@@ -23,12 +25,31 @@ class FacilityDetails(CommonBaseModel):
     notes: Optional[str] = None
 
 
-# class PickupDetail(Facility):
-#     pickup_number: str
+class ShipmentFacilityUpdate(CommonBaseModel):
+    pickup_facility: FacilityDetails
+    delivery_facility: FacilityDetails
 
 
-# class DropoffDetail(Facility):
-#     dropoff_number: str
+class PackagingType(Enum):
+    Container = "Container"
+    Pallet = "Pallet"
+
+
+class PackagingDetails(CommonBaseModel):
+    model_config = ConfigDict(use_enum_values=True)
+
+    packaging_type: PackagingType
+    amount: int
+
+
+class ShipmentDetails(CommonBaseModel):
+    customer_reference_number: str
+    bill_of_lading_number: str
+    weights: float
+    commodity: str
+    packaging: PackagingDetails
+    pickup_number: str
+    delivery_number: str
 
 
 class ShipmentBase(CommonBaseModel):
@@ -60,13 +81,9 @@ class Shipment(ShipmentBase):
     delivery_date: date
     pickup_facility: Optional[FacilityDetails] = None
     delivery_facility: Optional[FacilityDetails] = None
+    shipment_details: Optional[ShipmentDetails] = None
+    is_finalized: bool
     created_by: int
     updated_by: int
     created_at: datetime
     updated_at: datetime
-
-
-# class ShipmentResp(CommonBaseModel):
-#     shipment: Shipment
-#     pickup_facility: Optional[FacilityDetails] = None
-#     delivery_facility: Optional[FacilityDetails] = None

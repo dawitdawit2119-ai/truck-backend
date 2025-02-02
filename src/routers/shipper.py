@@ -2,7 +2,6 @@ from uuid import UUID
 
 from fastapi import APIRouter
 from fastapi import Depends
-from fastapi import HTTPException
 from fastapi import status
 from fastapi.responses import RedirectResponse
 from sqlalchemy import asc
@@ -13,6 +12,7 @@ from sqlalchemy.orm import Session
 from src.constants import VerificationCodeType
 from src.core.db import get_session
 from src.core.dt import now_utc
+from src.core.exceptions import CustomHTTPException
 from src.middlewares.auth_user import auth_user
 from src.model.shipper import Shipper
 from src.model.verification_code import VerificationCode
@@ -36,9 +36,9 @@ def get_by_id(
 ) -> CustomORJSONResponse:
     shipper = sess.query(Shipper).filter(Shipper.id == id).first()
     if shipper is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Shipper not found")
+        raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Shipper not found")
     if auth_user.id != shipper.id:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not Authorized")
+        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
 
     return CustomORJSONResponse(ShipperSchema.model_validate(shipper))
 
@@ -74,13 +74,13 @@ def update_shipper(
     shipper = sess.query(Shipper).filter(Shipper.id == id).first()
 
     if shipper is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+        raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Account not found")
 
     if auth_user.id != shipper.id:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not Authorized")
+        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
 
     if shipper.email != shipper_update.email:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Email update not allowed")
+        raise CustomHTTPException(status_code=status.HTTP_403_FORBIDDEN, msg="Email update not allowed")
 
     stmt = (
         update(Shipper)
@@ -97,7 +97,8 @@ def update_shipper(
 def register_shipper(shipper_create: ShipperCreate, sess: Session = Depends(get_session)) -> CustomORJSONResponse:
     shipper = sess.query(Shipper).filter(Shipper.email == shipper_create.email).first()
     if shipper:
-        raise HTTPException(status_code=status.HTTP_302_FOUND, detail="User exists already")
+        raise CustomHTTPException(status_code=status.HTTP_302_FOUND, msg="User exists already")
+
     verification_code = (
         sess.query(VerificationCode)
         .filter(
@@ -110,8 +111,8 @@ def register_shipper(shipper_create: ShipperCreate, sess: Session = Depends(get_
     )
 
     if not verification_code:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid code, please request verification code again"
+        raise CustomHTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid code, please request verification code again"
         )
 
     shipper_create.account_password = hash_password(shipper_create.account_password)

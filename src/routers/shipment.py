@@ -1,5 +1,6 @@
 import random
 import string
+from uuid import UUID
 
 from fastapi import APIRouter
 from fastapi import Depends
@@ -9,6 +10,7 @@ from sqlalchemy.orm import Session
 from src.constants import ShippingStatus
 from src.core.db import get_session
 from src.core.dt import now_utc_date
+from src.core.exceptions import CustomHTTPException
 from src.middlewares.auth_user import auth_user
 from src.model.shipment import Shipment
 from src.model.shipper import Shipper
@@ -17,6 +19,8 @@ from src.schemas.shipment import Shipment as ShipmentSchema
 from src.schemas.shipment import ShipmentBase
 from src.schemas.shipment import ShipmentBaseRate
 from src.schemas.shipment import ShipmentCreate
+from src.schemas.shipment import ShipmentDetails
+from src.schemas.shipment import ShipmentFacilityUpdate
 
 router = APIRouter(
     prefix="/shipments",
@@ -65,7 +69,7 @@ def create_shipment(
     shipment = Shipment(
         **shipment_create.model_dump(exclude_unset=True, exclude_none=True),
         reference_number=reference_number,
-        shipping_status=ShippingStatus.Upcoming,
+        shipping_status=ShippingStatus.NeedsAttention,
         created_by=1,
         updated_by=1
     )
@@ -77,4 +81,68 @@ def create_shipment(
         ShipmentSchema.model_validate(shipment),
         code=status.HTTP_200_OK,
         msg="New Shipment Created",
+    )
+
+
+@router.put("/{shipment_id}/facilities", response_model=ShipmentSchema)
+def update_shipment_facilities(
+    shipment_id: UUID,
+    facility_update: ShipmentFacilityUpdate,
+    sess: Session = Depends(get_session),
+    auth_user: Shipper = Depends(auth_user),
+) -> CustomORJSONResponse:
+    shipment = sess.query(Shipment).filter(Shipment.id == shipment_id).one_or_none()
+    if not shipment:
+        raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Shipment not found")
+
+    if shipment.shipper_id != auth_user.id:
+        raise CustomHTTPException(status_code=status.HTTP_403_FORBIDDEN, msg="Not authorized to update this shipment")
+
+    if facility_update.pickup_facility is not None:
+        if shipment.is_finalized:
+            raise CustomHTTPException(status_code=status.HTTP_400_BAD_REQUEST, msg="Shipment already finalized")
+        shipment.pickup_facility = facility_update.pickup_facility
+
+    if facility_update.delivery_facility is not None:
+        if shipment.is_finalized:
+            raise CustomHTTPException(status_code=status.HTTP_400_BAD_REQUEST, msg="Shipment already finalized")
+        shipment.delivery_facility = facility_update.delivery_facility
+
+    sess.commit()
+    shipment_resp = ShipmentSchema.model_validate(shipment)
+    return CustomORJSONResponse(
+        shipment_resp,
+        code=status.HTTP_200_OK,
+        msg="Shipment facilities updated",
+    )
+
+
+@router.put("/{shipment_id}/finalize")
+def finalize_shipment(
+    shipment_id: UUID,
+    shipment_details: ShipmentDetails,
+    sess: Session = Depends(get_session),
+    auth_user: Shipper = Depends(auth_user),
+) -> CustomORJSONResponse:
+    shipment = sess.query(Shipment).filter(Shipment.id == shipment_id).one_or_none()
+    if not shipment:
+        raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Shipment not found")
+
+    if shipment.shipper_id != auth_user.id:
+        raise CustomHTTPException(status_code=status.HTTP_403_FORBIDDEN, msg="Not authorized to update this shipment")
+
+    if shipment.is_finalized:
+        raise CustomHTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, msg="Shipment details are finalized and cannot be updated"
+        )
+
+    shipment.shipment_details = shipment_details
+    shipment.is_finalized = True
+    shipment.shipping_status = ShippingStatus.Upcoming
+    sess.commit()
+
+    return CustomORJSONResponse(
+        ShipmentSchema.model_validate(shipment),
+        code=status.HTTP_200_OK,
+        msg="Shipment finalized and details updated",
     )

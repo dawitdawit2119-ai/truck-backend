@@ -18,6 +18,7 @@ from src.core.dt import now_utc
 from src.model.base import Base
 from src.model.base import PydanticJSONB
 from src.schemas.shipment import FacilityDetails
+from src.schemas.shipment import ShipmentDetails
 
 
 class Shipment(Base):
@@ -38,6 +39,8 @@ class Shipment(Base):
     shipping_status: Mapped[ShippingStatus] = mapped_column(Integer)
     pickup_facility: Mapped[FacilityDetails] = mapped_column(PydanticJSONB(FacilityDetails), nullable=True)
     delivery_facility: Mapped[FacilityDetails] = mapped_column(PydanticJSONB(FacilityDetails), nullable=True)
+    shipment_details: Mapped[ShipmentDetails] = mapped_column(PydanticJSONB(ShipmentDetails), nullable=True)
+    is_finalized: Mapped[bool] = mapped_column(default=False)
 
     created_at: Mapped[datetime] = mapped_column(default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(default=now_utc, onupdate=now_utc)

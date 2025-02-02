@@ -2,6 +2,7 @@ import json
 from datetime import date
 from datetime import timedelta
 
+import pytest
 from sqlalchemy.orm import Session
 
 from src.conftest import get_test_client
@@ -11,9 +12,54 @@ from src.constants import TruckType
 from src.model.shipment import Shipment
 from src.model.shipper import Shipper
 from src.routers.auth import create_access_token
+from src.routers.shipment import generate_reference_number
 from src.schemas.shipment import FacilityDetails
+from src.schemas.shipment import PackagingDetails
+from src.schemas.shipment import PackagingType
 from src.schemas.shipment import ShipmentBase
 from src.schemas.shipment import ShipmentCreate
+from src.schemas.shipment import ShipmentDetails
+
+
+@pytest.fixture
+def shipments(test_db_session: Session, base_shippers: tuple[Shipper, ...]) -> tuple[Shipment, ...]:
+    shipment1 = Shipment(
+        reference_number=generate_reference_number(),
+        shipper_id=base_shippers[0].id,
+        truck_type=TruckType.Flatbed,
+        pickup_city="Test pickup city",
+        delivery_city="Teset delivery city",
+        load_priority=LoadPriority.Normal,
+        pickup_date=date(2025, 1, 9),
+        delivery_date=date(2025, 1, 11),
+        base_rate=100000.0,
+        shipping_status=ShippingStatus.NeedsAttention,
+        pickup_facility=FacilityDetails(
+            name="Pickup name",
+            address="123 Pickup St",
+            contact_name="Pickup Contact",
+            contact_phone_number="1234567890",
+            contact_email="pickup@example.com",
+            scheduling_preference="first come first served",
+            notes="Pickup note",
+        ),
+        delivery_facility=FacilityDetails(
+            name="Delivery name",
+            address="456 Delivery Ave",
+            contact_name="Delivery Contact",
+            contact_phone_number="0987654321",
+            contact_email="delivery@example.com",
+            scheduling_preference="appointment",
+            notes="Delivery note",
+        ),
+        created_by=1,
+        updated_by=1,
+    )
+
+    test_db_session.add(shipment1)
+    test_db_session.commit()
+
+    return (shipment1,)
 
 
 def test_base_rate_calculation(base_shippers: tuple[Shipper, ...]) -> None:
@@ -73,7 +119,7 @@ def test_create_shipment(test_db_session: Session, base_shippers: tuple[Shipper,
     response_body = response.json()
     shipment = test_db_session.query(Shipment).filter(Shipment.id == response_body["data"]["id"]).one()
     assert shipment.shipper_id == base_shippers[0].id
-    assert shipment.shipping_status == ShippingStatus.Upcoming
+    assert shipment.shipping_status == ShippingStatus.NeedsAttention
     assert shipment.base_rate == shipment_create.base_rate
     assert shipment.pickup_date == shipment_create.pickup_date
 
@@ -139,7 +185,7 @@ def test_create_shipment_with_facilities_successful(
     shipment_data = response_body.get("data", {})
     assert shipment_data is not None, "No shipment data returned in response"
 
-    assert shipment_data["shippingStatus"] == ShippingStatus.Upcoming
+    assert shipment_data["shippingStatus"] == ShippingStatus.NeedsAttention
     assert shipment_data["baseRate"] == shipment_create.base_rate
     assert shipment_data["pickupDate"] == shipment_create.pickup_date.isoformat()
     assert shipment_data["deliveryDate"] == shipment_create.delivery_date.isoformat()
@@ -164,7 +210,142 @@ def test_create_shipment_with_facilities_successful(
 
     shipment = test_db_session.query(Shipment).filter(Shipment.id == response_body["data"]["id"]).one()
     assert shipment.shipper_id == base_shippers[0].id
-    assert shipment.shipping_status == ShippingStatus.Upcoming
+    assert shipment.shipping_status == ShippingStatus.NeedsAttention
     assert shipment.pickup_city == "Test City Pickup"
     assert shipment.delivery_city == "Test City Delivery"
     assert shipment.pickup_facility.address == "123 Pickup St"
+
+
+def test_finalize_shipment_successful(
+    test_db_session: Session, base_shippers: tuple[Shipper, ...], shipments: tuple[Shipment, ...]
+) -> None:
+    updated_shipment1 = shipments[0]
+    assert updated_shipment1.shipping_status == ShippingStatus.NeedsAttention
+    assert updated_shipment1.is_finalized is False
+    access_token = create_access_token(data={"sub": str(base_shippers[0].id)}, expires_delta=timedelta(days=1))
+    shipment_details = ShipmentDetails(
+        customer_reference_number="CUSTREF123",
+        bill_of_lading_number="BOL456",
+        weights=1500.75,
+        commodity="Electronics",
+        packaging=PackagingDetails(packaging_type=PackagingType.Container, amount=2),
+        pickup_number="PU789",
+        delivery_number="DE012",
+    )
+
+    response = get_test_client(cookies={"accessToken": access_token}).put(
+        f"/api/v1/shipments/{shipments[0].id}/finalize",
+        json=shipment_details.model_dump(by_alias=True, exclude_unset=True, exclude_none=True),
+    )
+    assert response.status_code == 200, response.text
+    response_body = response.json()
+    assert response_body["data"]["isFinalized"] is True
+    assert response_body["data"]["shipmentDetails"]["weights"] == 1500.75
+    assert response_body["data"]["shipmentDetails"]["customerReferenceNumber"] == "CUSTREF123"
+    assert response_body["data"]["shipmentDetails"]["billOfLadingNumber"] == "BOL456"
+    assert response_body["data"]["shipmentDetails"]["commodity"] == "Electronics"
+    assert response_body["data"]["shipmentDetails"]["packaging"]["packagingType"] == "Container"
+    assert response_body["data"]["shipmentDetails"]["packaging"]["amount"] == 2
+    assert response_body["data"]["shipmentDetails"]["pickupNumber"] == "PU789"
+    assert response_body["data"]["shipmentDetails"]["deliveryNumber"] == "DE012"
+    assert response_body["data"]["shippingStatus"] == ShippingStatus.Upcoming.value
+
+    test_db_session.refresh(updated_shipment1)
+    assert updated_shipment1.is_finalized is True
+    assert updated_shipment1.shipment_details.weights == 1500.75
+    assert updated_shipment1.shipment_details.bill_of_lading_number == "BOL456"
+    assert updated_shipment1.shipment_details.customer_reference_number == "CUSTREF123"
+    assert updated_shipment1.shipment_details.commodity == "Electronics"
+    assert updated_shipment1.shipment_details.packaging.packaging_type == PackagingType.Container.value
+    assert updated_shipment1.shipment_details.packaging.amount == 2
+    assert updated_shipment1.shipment_details.pickup_number == "PU789"
+    assert updated_shipment1.shipment_details.delivery_number == "DE012"
+    assert updated_shipment1.shipping_status == ShippingStatus.Upcoming
+
+
+def test_finalize_shipment_not_found(base_shippers: tuple[Shipper, ...]) -> None:
+
+    access_token = create_access_token(data={"sub": str(base_shippers[0].id)}, expires_delta=timedelta(days=1))
+
+    # Use a fake shipment ID that should not exist.
+    fake_shipment_id = "00000000-0000-0000-0000-000000000000"
+    shipment_details = ShipmentDetails(
+        customer_reference_number="CUSTREF_NOT_FOUND",
+        bill_of_lading_number="BOL_NOT_FOUND",
+        weights=1000.0,
+        commodity="Test Commodity",
+        packaging=PackagingDetails(packaging_type=PackagingType.Container, amount=1),
+        pickup_number="PU000",
+        delivery_number="DE000",
+    )
+
+    response = get_test_client(cookies={"accessToken": access_token}).put(
+        f"/api/v1/shipments/{fake_shipment_id}/finalize",
+        json=shipment_details.model_dump(by_alias=True, exclude_unset=True, exclude_none=True),
+    )
+    assert response.status_code == 404, response.text
+
+
+def test_finalize_shipment_unauthorized(
+    test_db_session: Session, base_shippers: tuple[Shipper, ...], shipments: tuple[Shipment, ...]
+) -> None:
+    """
+    Test that a shipment cannot be finalized by a shipper who does not own it.
+    This test assumes that shipments[0] belongs to base_shippers[0].
+    """
+    # Create an access token for a different shipper.
+    # Make sure we have at least two shippers.
+    if len(base_shippers) < 2:
+        pytest.skip("Not enough shippers to test unauthorized access")
+
+    # Create an access token for a different shipper.
+    access_token = create_access_token(data={"sub": str(base_shippers[1].id)}, expires_delta=timedelta(days=1))
+
+    shipment_details = ShipmentDetails(
+        customer_reference_number="CUSTREF_UNAUTH",
+        bill_of_lading_number="BOL_UNAUTH",
+        weights=1100.0,
+        commodity="Unauthorized Commodity",
+        packaging=PackagingDetails(packaging_type=PackagingType.Pallet, amount=3),
+        pickup_number="PU111",
+        delivery_number="DE111",
+    )
+
+    response = get_test_client(cookies={"accessToken": access_token}).put(
+        f"/api/v1/shipments/{shipments[0].id}/finalize",
+        json=shipment_details.model_dump(by_alias=True, exclude_unset=True, exclude_none=True),
+    )
+    assert response.status_code == 403, response.text
+
+
+def test_finalize_shipment_already_finalized(
+    test_db_session: Session, base_shippers: tuple[Shipper, ...], shipments: tuple[Shipment, ...]
+) -> None:
+    """
+    Test that trying to finalize a shipment that is already finalized returns a 400.
+    """
+    access_token = create_access_token(data={"sub": str(base_shippers[0].id)}, expires_delta=timedelta(days=1))
+
+    shipment_id = shipments[0].id
+
+    # Build the shipment details payload.
+    shipment_details = ShipmentDetails(
+        customer_reference_number="CUSTREF123",
+        bill_of_lading_number="BOL456",
+        weights=1500.75,
+        commodity="Electronics",
+        packaging=PackagingDetails(packaging_type=PackagingType.Container, amount=2),
+        pickup_number="PU789",
+        delivery_number="DE012",
+    )
+    data = shipment_details.model_dump(by_alias=True, exclude_unset=True, exclude_none=True)
+
+    response1 = get_test_client(cookies={"accessToken": access_token}).put(
+        f"/api/v1/shipments/{shipment_id}/finalize", json=data
+    )
+    assert response1.status_code == 200, response1.text
+
+    response2 = get_test_client(cookies={"accessToken": access_token}).put(
+        f"/api/v1/shipments/{shipment_id}/finalize", json=data
+    )
+    assert response2.status_code == 400, response2.text
