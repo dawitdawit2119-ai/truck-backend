@@ -48,4 +48,4 @@ Freight App Backend
     6. scp -i ~/.ssh/xxx.pem main xxx@xxxxxx:/xxx/xxx/xxx
     # ssh in the server (make sure dotenv/dev.env, docker-compose.yml and main files are in the directory)
     7. cd ~/wetruck/deploy
-    8. docker-compose up -d --build (--force-recreate)
+    8. docker compose up -d --build (--force-recreate)
