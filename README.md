@@ -58,6 +58,7 @@ docker rm binary-builder
 ```
 ```bash
 scp -i ~/.ssh/xxx.pem main xxx@xxxxxx:/xxx/xxx/xxx
+scp -i ~/.ssh/xxx.pem dotenv/dev.env xxx@xxxxxx:/xxx/xxx/xxx
 ```
 ssh in the server (make sure dotenv/dev.env, docker-compose.yml and main files are in the directory)
 ```bash
