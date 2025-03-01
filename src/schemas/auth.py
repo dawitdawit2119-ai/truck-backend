@@ -39,10 +39,9 @@ class VerifyAccountReq(CommonBaseModel):
     token: UUID
 
 
-class LoginUserResp(CommonBaseModel):
-    id: int
-    user_type: Optional[UserType]
+class LoginRespWeb(CommonBaseModel):
+    id: UUID
 
 
-class LoginResp(CommonBaseModel):
-    user: LoginUserResp
+class LoginRespMobile(LoginRespWeb):
+    access_token: str

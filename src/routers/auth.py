@@ -27,8 +27,9 @@ from src.schemas.auth import ChangePassReq
 from src.schemas.auth import ForgetPassReq
 from src.schemas.auth import LoginCodeReq
 from src.schemas.auth import LoginReq
+from src.schemas.auth import LoginRespMobile
+from src.schemas.auth import LoginRespWeb
 from src.schemas.auth import VerificationCodeReq
-from src.schemas.common import AccessToken
 
 router = APIRouter(
     prefix="/auth",
@@ -107,16 +108,20 @@ def create_access_token(data: dict[str, str | datetime], expires_delta: Optional
     return encoded_jwt
 
 
-def response_with_login(req: Request, access_token: str) -> CustomORJSONResponse:
+def response_with_login(shipper: Shipper, req: Request, access_token: str) -> CustomORJSONResponse:
     user_agent = req.headers.get("User-Agent", "").lower()
 
     if "mobile" in user_agent:
         return CustomORJSONResponse(
-            model=AccessToken(access_token=access_token), code=status.HTTP_200_OK, msg="Login Successful"
+            model=LoginRespMobile(id=shipper.id, access_token=access_token),
+            code=status.HTTP_200_OK,
+            msg="Login Successful",
         )
 
     else:
-        response = CustomORJSONResponse(code=status.HTTP_200_OK, msg="Login Successful")
+        response = CustomORJSONResponse(
+            model=LoginRespWeb(id=shipper.id), code=status.HTTP_200_OK, msg="Login Successful"
+        )
         response.set_cookie(
             key="accessToken",
             value=access_token,
@@ -145,7 +150,7 @@ def login(login_req: LoginReq, req: Request, sess: Session = Depends(get_session
     access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=1))
     shipper.logged_out = False
 
-    return response_with_login(req, access_token)
+    return response_with_login(shipper, req, access_token)
 
 
 def validate_code(
@@ -192,7 +197,7 @@ def login_with_code(
     access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=1))
     shipper.logged_out = False
 
-    return response_with_login(req, access_token)
+    return response_with_login(shipper, req, access_token)
 
 
 @router.put("/changePassword")

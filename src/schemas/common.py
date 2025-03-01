@@ -85,7 +85,3 @@ class PageParams(CommonBaseModel, AbstractParams):
     def to_raw_params(self) -> RawParams:
         offset = (self.page_no - 1) * self.page_size
         return RawParams(limit=self.page_size, offset=offset)
-
-
-class AccessToken(CommonBaseModel):
-    access_token: str
