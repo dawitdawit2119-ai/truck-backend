@@ -1,5 +1,6 @@
 import random
 import string
+from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter
@@ -22,6 +23,7 @@ from src.schemas.common import SortParams
 from src.schemas.shipment import Shipment as ShipmentSchema
 from src.schemas.shipment import ShipmentBase
 from src.schemas.shipment import ShipmentBaseRate
+from src.schemas.shipment import ShipmentCount
 from src.schemas.shipment import ShipmentCreate
 from src.schemas.shipment import ShipmentDetails
 from src.schemas.shipment import ShipmentFacilityUpdate
@@ -73,14 +75,36 @@ def is_address_in_same_city(city: str, address: str) -> None:
         raise CustomHTTPException(status_code=status.HTTP_403_FORBIDDEN, msg="city not matched with facility address ")
 
 
+@router.get("/counts")
+def get_shipment_counts(
+    sess: Session = Depends(get_session),
+    auth_user: Shipper = Depends(auth_user),
+) -> CustomORJSONResponse:
+    query = sess.query(Shipment).filter(Shipment.shipper_id == auth_user.id)
+    total = query.count()
+    status_counts = {
+        status.name.lower(): query.filter(Shipment.shipping_status == status).count() for status in ShippingStatus
+    }
+
+    shipment_counts = ShipmentCount(total=total, **status_counts)
+    return CustomORJSONResponse(
+        shipment_counts,
+        code=status.HTTP_200_OK,
+        msg="Shipment Counts Returned",
+    )
+
+
 @router.get("")
 def get_shipments(
     page_params: PageParams = Depends(),
     sort_params: SortParams = Depends(),
     sess: Session = Depends(get_session),
     auth_user: Shipper = Depends(auth_user),
+    shipping_status: Optional[ShippingStatus] = ShippingStatus.Upcoming,
 ) -> CustomORJSONResponse:
     query = sess.query(Shipment).filter(Shipment.shipper_id == auth_user.id)
+    if shipping_status:
+        query = query.filter(Shipment.shipping_status == status)
 
     query = query.order_by(Shipment.updated_at.asc() if sort_params.sort_order == "asc" else Shipment.updated_at.desc())
 

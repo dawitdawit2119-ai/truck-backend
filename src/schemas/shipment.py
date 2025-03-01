@@ -89,3 +89,12 @@ class Shipment(ShipmentBase):
     updated_by: int
     created_at: datetime
     updated_at: datetime
+
+
+class ShipmentCount(CommonBaseModel):
+    total: int
+    needs_attention: int
+    in_progress: int
+    past: int
+    canceled: int
+    upcoming: int
