@@ -38,7 +38,12 @@ app.add_exception_handler(CustomHTTPException, custom_http_exception_handler)
 if CONFIG.ENV == Env.DEV:
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["https://dev.web.wetruck.ai"],
+        allow_origins=[
+            "https://dev.web.wetruck.ai",
+            "https://wetruck.ai",
+            "http://dev.web.wetruck.ai:8991",
+            "http://localhost:8991",
+        ],
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
