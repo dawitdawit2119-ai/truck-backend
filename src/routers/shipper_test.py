@@ -211,9 +211,7 @@ def test_update_shipper(test_db_session: Session, base_shippers: tuple[Shipper, 
     assert response.status_code == 200, response.text
     response_body = response.json()
     assert response_body["code"] == 200
-    assert response_body["data"]["firstName"] == "testerfirst"
-    assert response_body["data"]["lastName"] == "testerlast"
-    assert response_body["data"]["email"] == "test@example.com"
+
     updated_shipper = base_shippers[0]
     test_db_session.refresh(updated_shipper)
 

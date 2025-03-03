@@ -100,11 +100,11 @@ def get_shipments(
     sort_params: SortParams = Depends(),
     sess: Session = Depends(get_session),
     auth_user: Shipper = Depends(auth_user),
-    shipping_status: Optional[ShippingStatus] = ShippingStatus.Upcoming,
+    shipping_status: Optional[ShippingStatus] = Query(ShippingStatus.Upcoming, alias="shippingStatus"),
 ) -> CustomORJSONResponse:
     query = sess.query(Shipment).filter(Shipment.shipper_id == auth_user.id)
     if shipping_status:
-        query = query.filter(Shipment.shipping_status == status)
+        query = query.filter(Shipment.shipping_status == shipping_status)
 
     query = query.order_by(Shipment.updated_at.asc() if sort_params.sort_order == "asc" else Shipment.updated_at.desc())
 

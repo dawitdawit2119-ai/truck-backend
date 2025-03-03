@@ -461,7 +461,7 @@ def test_get_shipments(
     access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=1))
 
     client = get_test_client(cookies={"accessToken": access_token})
-    response = client.get("/api/v1/shipments/")
+    response = client.get("/api/v1/shipments?shippingStatus=5&pageNo=1&pageSize=20&sortOrder=desc")
 
     assert response.status_code == 200, response.text
     response_body = response.json()

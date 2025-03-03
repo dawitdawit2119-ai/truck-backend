@@ -3,7 +3,8 @@ from uuid import UUID
 from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import status
-from fastapi.responses import RedirectResponse
+
+# from fastapi.responses import RedirectResponse
 from sqlalchemy import asc
 from sqlalchemy import desc
 from sqlalchemy import update
@@ -75,7 +76,7 @@ def update_shipper(
     shipper_update: ShipperUpdate,
     sess: Session = Depends(get_session),
     auth_user: Shipper = Depends(auth_user),
-) -> RedirectResponse:
+) -> CustomORJSONResponse:
     shipper = sess.query(Shipper).filter(Shipper.id == id).first()
 
     if shipper is None:
@@ -95,7 +96,9 @@ def update_shipper(
 
     sess.execute(stmt)
 
-    return RedirectResponse(f"/api/v1/shippers/{id}", status_code=303)
+    return CustomORJSONResponse(code=status.HTTP_200_OK, msg="Shipper updated")
+    # return RedirectResponse(f"/api/v1/shippers/{id}", status_code=303)
+    # return success
 
 
 @router.post("/registerShipper")
