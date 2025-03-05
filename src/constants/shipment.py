@@ -13,6 +13,14 @@ class LoadPriority(IntEnum):
 
 
 class ShippingStatus(IntEnum):
+    """IntEnum representing shipping statuses.
+    1 - Upcoming
+    2 - In Progress
+    3 - Past
+    4 - Canceled
+    5 - Needs Attention
+    """
+
     Upcoming = 1
     InProgress = 2
     Past = 3
