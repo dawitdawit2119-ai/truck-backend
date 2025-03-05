@@ -14,7 +14,7 @@ class LoadPriority(IntEnum):
 
 class ShippingStatus(IntEnum):
     Upcoming = 1
-    Inprogress = 2
+    InProgress = 2
     Past = 3
     Canceled = 4
     NeedsAttention = 5

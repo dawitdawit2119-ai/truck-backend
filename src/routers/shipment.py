@@ -13,6 +13,7 @@ from src.constants import ShippingStatus
 from src.core.db import get_session
 from src.core.dt import now_utc_date
 from src.core.exceptions import CustomHTTPException
+from src.core.str import convert_pascal_to_snake
 from src.middlewares.auth_user import auth_user
 from src.model.address_book_entry import AddressBookEntry
 from src.model.shipment import Shipment
@@ -82,10 +83,11 @@ def get_shipment_counts(
 ) -> CustomORJSONResponse:
     query = sess.query(Shipment).filter(Shipment.shipper_id == auth_user.id)
     total = query.count()
-    status_counts = {
-        status.name.lower(): query.filter(Shipment.shipping_status == status).count() for status in ShippingStatus
-    }
 
+    status_counts = {
+        convert_pascal_to_snake(shipping_status.name): query.filter(Shipment.shipping_status == shipping_status).count()
+        for shipping_status in ShippingStatus
+    }
     shipment_counts = ShipmentCount(total=total, **status_counts)
     return CustomORJSONResponse(
         shipment_counts,

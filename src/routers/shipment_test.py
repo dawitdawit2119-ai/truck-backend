@@ -556,3 +556,22 @@ def test_search_shipments_no_match(test_db_session: Session, base_shippers: tupl
     shipments_data = response_body.get("data")
     assert isinstance(shipments_data["list"], list)
     assert len(shipments_data["list"]) == 0  # No results expected
+
+
+def test_shipment_counts(
+    test_db_session: Session, base_shippers: tuple[Shipper, ...], shipments: tuple[Shipment, ...]
+) -> None:
+    shipper = base_shippers[0]
+    access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=1))
+    client = get_test_client(cookies={"accessToken": access_token})
+    response = client.get("/api/v1/shipments/counts")
+    assert response.status_code == 200, response.text
+    response_body = response.json()
+    print(response_body)
+    assert response_body["msg"] == "Shipment Counts Returned"
+    assert response_body["data"]["total"] == 1
+    assert response_body["data"]["needsAttention"] == 1
+    assert response_body["data"]["inProgress"] == 0
+    assert response_body["data"]["past"] == 0
+    assert response_body["data"]["canceled"] == 0
+    assert response_body["data"]["upcoming"] == 0

@@ -7,3 +7,7 @@ def add_space_between_camel_cast(text: str) -> str:
 
 def normalize_whitespace(string: str) -> str:
     return " ".join(string.strip().split())
+
+
+def convert_pascal_to_snake(field: str) -> str:
+    return re.sub(r"(?<!^)(?=[A-Z])", "_", field).lower()

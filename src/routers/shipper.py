@@ -97,8 +97,6 @@ def update_shipper(
     sess.execute(stmt)
 
     return CustomORJSONResponse(code=status.HTTP_200_OK, msg="Shipper updated")
-    # return RedirectResponse(f"/api/v1/shippers/{id}", status_code=303)
-    # return success
 
 
 @router.post("/registerShipper")
