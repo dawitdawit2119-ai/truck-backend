@@ -102,7 +102,7 @@ def get_shipments(
     sort_params: SortParams = Depends(),
     sess: Session = Depends(get_session),
     auth_user: Shipper = Depends(auth_user),
-    shipping_status: Optional[ShippingStatus] = Query(ShippingStatus.Upcoming, alias="shippingStatus"),
+    shipping_status: Optional[ShippingStatus] = Query(default=None, alias="shippingStatus"),
 ) -> CustomORJSONResponse:
     query = sess.query(Shipment).filter(Shipment.shipper_id == auth_user.id)
     if shipping_status:

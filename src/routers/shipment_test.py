@@ -461,7 +461,7 @@ def test_get_shipments(
     access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=1))
 
     client = get_test_client(cookies={"accessToken": access_token})
-    response = client.get("/api/v1/shipments?shippingStatus=5&pageNo=1&pageSize=20&sortOrder=desc")
+    response = client.get("/api/v1/shipments?pageNo=1&pageSize=20&sortOrder=desc")
 
     assert response.status_code == 200, response.text
     response_body = response.json()
@@ -471,12 +471,33 @@ def test_get_shipments(
     assert isinstance(shipments_data["list"], list)
 
     # Ensure at least one shipment exists
-    assert len(shipments_data) >= 1
+    assert len(shipments_data["list"]) >= 1
 
     first_shipment = shipments_data["list"][0]
     assert "id" in first_shipment
     assert "referenceNumber" in first_shipment
     assert "shipperId" in first_shipment
+    assert first_shipment["shippingStatus"] == 5
+
+
+def test_get_shipments_with_status(
+    test_db_session: Session, base_shippers: tuple[Shipper, ...], shipments: tuple[Shipment, ...]
+) -> None:
+    shipper = base_shippers[0]
+    access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=1))
+
+    client = get_test_client(cookies={"accessToken": access_token})
+    response = client.get("/api/v1/shipments?shippingStatus=1&pageNo=1&pageSize=20&sortOrder=desc")
+
+    assert response.status_code == 200, response.text
+    response_body = response.json()
+
+    # Ensure data is returned as a list
+    shipments_data = response_body.get("data")
+    assert isinstance(shipments_data["list"], list)
+
+    # Ensure at least one shipment exists
+    assert len(shipments_data["list"]) == 0
 
 
 def test_get_single_shipment(
