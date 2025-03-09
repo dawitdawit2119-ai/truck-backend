@@ -39,31 +39,24 @@ Freight App Backend
 
 
 ### Build binary local to deploy in EC2 linux
-build the binary locally compatible with linux platform
+1. build the binary locally compatible with linux platform
 
 ```bash
 docker build --platform linux/amd64 -f Dockerfile.build -t app-builder .
-```
-```bash
 docker run --name binary-builder app-builder
-```
-```bash
-docker cp binary-builder:/app/dist/main ./main
-```
-```bash
-docker stop binary-builder  
-```
-```bash
+docker cp binary-builder:/app/dist/main ../backend_deploy/main
+docker stop binary-builder
 docker rm binary-builder
 ```
+2. upload files to server
 ```bash
 scp -i ~/.ssh/xxx.pem main xxx@xxxxxx:/xxx/xxx/xxx
 scp -i ~/.ssh/xxx.pem dotenv/dev.env xxx@xxxxxx:/xxx/xxx/xxx
 ```
-ssh in the server (make sure dotenv/dev.env, docker-compose.yml and main files are in the directory)
+3. ssh in the server (make sure dotenv/dev.env, docker-compose.yml and main files are in the directory)
 ```bash
 cd ~/wetruck/deploy
 ```
 ```bash
-docker compose up -d --build (--force-recreate)
+docker compose up -d --build --force-recreate
 ```
