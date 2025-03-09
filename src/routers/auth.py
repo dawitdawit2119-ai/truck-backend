@@ -123,14 +123,14 @@ def response_with_login(shipper: Shipper, req: Request, access_token: str) -> Cu
             model=LoginRespWeb(id=shipper.id), code=status.HTTP_200_OK, msg="Login Successful"
         )
         response.set_cookie(
-            key="accessToken",
+            key="webToken",
             value=access_token,
             httponly=True,
             max_age=1 * 24 * 60 * 60,
             expires=1 * 24 * 60 * 60,
             secure=not CONFIG.INSECURE_COOKIE_INSECURE,
             samesite="strict",
-            domain=CONFIG.COOKIE_DOMAIN,  # need to be updated for production
+            domain=CONFIG.COOKIE_DOMAIN,
             path="/",
         )
 

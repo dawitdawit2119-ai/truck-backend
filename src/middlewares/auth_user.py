@@ -15,7 +15,7 @@ from src.model.shipper import Shipper
 
 def auth_user(
     sess: Session = Depends(get_session),
-    access_token: Optional[str] = Cookie(alias="accessToken", default=None),
+    access_token: Optional[str] = Cookie(alias="webToken", default=None),
     authorization: Optional[str] = Header(None),
 ) -> Shipper:
     if not access_token:
