@@ -1,5 +1,6 @@
 import random
 import string
+from datetime import timedelta
 from typing import Optional
 from uuid import UUID
 
@@ -185,16 +186,6 @@ def create_shipment(
         updated_by=1,
     )
 
-    if shipment_create.pickup_facility is not None:
-        is_address_in_same_city(shipment.pickup_city, shipment_create.pickup_facility.address)
-        shipment.pickup_facility = shipment_create.pickup_facility
-        add_new_address(sess, shipment_create.pickup_facility.address, auth_user)
-
-    if shipment_create.delivery_facility is not None:
-        is_address_in_same_city(shipment.delivery_city, shipment_create.delivery_facility.address)
-        shipment.delivery_facility = shipment_create.delivery_facility
-        add_new_address(sess, shipment_create.delivery_facility.address, auth_user)
-
     sess.add(shipment)
     sess.flush()
 
@@ -219,19 +210,15 @@ def update_shipment_facilities(
     if shipment.shipper_id != auth_user.id:
         raise CustomHTTPException(status_code=status.HTTP_403_FORBIDDEN, msg="Not authorized to update this shipment")
 
-    if facility_update.pickup_facility is not None:
-        if shipment.is_finalized:
-            raise CustomHTTPException(status_code=status.HTTP_400_BAD_REQUEST, msg="Shipment already finalized")
-        is_address_in_same_city(shipment.pickup_city, facility_update.pickup_facility.address)
-        shipment.pickup_facility = facility_update.pickup_facility
-        add_new_address(sess, facility_update.pickup_facility.address, auth_user)
+    if shipment.is_finalized:
+        raise CustomHTTPException(status_code=status.HTTP_400_BAD_REQUEST, msg="Shipment already finalized")
 
-    if facility_update.delivery_facility is not None:
-        if shipment.is_finalized:
-            raise CustomHTTPException(status_code=status.HTTP_400_BAD_REQUEST, msg="Shipment already finalized")
-        is_address_in_same_city(shipment.delivery_city, facility_update.delivery_facility.address)
-        shipment.delivery_facility = facility_update.delivery_facility
-        add_new_address(sess, facility_update.delivery_facility.address, auth_user)
+    shipment.pickup_facility = facility_update.pickup_facility
+    shipment.delivery_facility = facility_update.delivery_facility
+
+    shipment.base_rate = get_base_rate()
+    duration = get_duration()
+    shipment.delivery_date = shipment.pickup_date + timedelta(days=duration)
 
     sess.commit()
     shipment_resp = ShipmentSchema.model_validate(shipment)

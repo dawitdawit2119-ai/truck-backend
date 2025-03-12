@@ -9,7 +9,6 @@ from src.conftest import get_test_client
 from src.constants import LoadPriority
 from src.constants import ShippingStatus
 from src.constants import TruckType
-from src.model.address_book_entry import AddressBookEntry
 from src.model.shipment import Shipment
 from src.model.shipper import Shipper
 from src.routers.auth import create_access_token
@@ -29,31 +28,13 @@ def shipments(test_db_session: Session, base_shippers: tuple[Shipper, ...]) -> t
         reference_number=generate_reference_number(),
         shipper_id=base_shippers[0].id,
         truck_type=TruckType.Flatbed,
-        pickup_city="Test pickup city",
-        delivery_city="Teset delivery city",
         load_priority=LoadPriority.Normal,
         pickup_date=date(2025, 1, 9),
         delivery_date=date(2025, 1, 11),
         base_rate=100000.0,
         shipping_status=ShippingStatus.NeedsAttention,
-        pickup_facility=FacilityDetails(
-            name="Pickup name",
-            address="123 Pickup St",
-            contact_name="Pickup Contact",
-            contact_phone_number="1234567890",
-            contact_email="pickup@example.com",
-            scheduling_preference="first come first served",
-            notes="Pickup note",
-        ),
-        delivery_facility=FacilityDetails(
-            name="Delivery name",
-            address="456 Delivery Ave",
-            contact_name="Delivery Contact",
-            contact_phone_number="0987654321",
-            contact_email="delivery@example.com",
-            scheduling_preference="appointment",
-            notes="Delivery note",
-        ),
+        pickup_facility=FacilityDetails(country="test pc", region="test pr"),
+        delivery_facility=FacilityDetails(country="test dc", region="test dr"),
         created_by=1,
         updated_by=1,
     )
@@ -69,12 +50,12 @@ def test_base_rate_calculation(base_shippers: tuple[Shipper, ...]) -> None:
     shipment_base_rate_req = ShipmentBase(
         shipper_id=base_shippers[0].id,
         truck_type=TruckType.Flatbed,
-        pickup_city="test city pickup",
-        delivery_city="test city delivery",
+        pickup_facility=FacilityDetails(country="test pickup country", region="test pickup region"),
+        delivery_facility=FacilityDetails(country="test deliver country", region="test deliver region"),
         load_priority=LoadPriority.Normal,
     )
     data = json.loads(shipment_base_rate_req.model_dump_json(by_alias=True, exclude_unset=True, exclude_none=True))
-    response = get_test_client(cookies=dict(accessToken=access_token)).post(
+    response = get_test_client(cookies=dict(webToken=access_token)).post(
         "/api/v1/shipments/calculateBaseRate", json=data
     )
     assert response.status_code == 200, response.text
@@ -83,6 +64,8 @@ def test_base_rate_calculation(base_shippers: tuple[Shipper, ...]) -> None:
     assert response_body["code"] == 200
     assert response_body["msg"] == "Base Rate and Duration Calculated"
     assert response_body["data"]["shipperId"] == str(base_shippers[0].id)
+    assert response_body["data"]["deliveryFacility"]["country"] == "test deliver country"
+    assert response_body["data"]["deliveryFacility"]["region"] == "test deliver region"
 
 
 def test_base_rate_calculation_failed(base_shippers: tuple[Shipper, ...]) -> None:
@@ -90,13 +73,13 @@ def test_base_rate_calculation_failed(base_shippers: tuple[Shipper, ...]) -> Non
     shipment_base_rate_req = ShipmentBase(
         shipper_id=base_shippers[0].id,
         truck_type=TruckType.Flatbed,
-        pickup_city="test city pickup",
-        delivery_city="test city delivery",
+        pickup_facility=FacilityDetails(country="test pickup country", region="test pickup region"),
+        delivery_facility=FacilityDetails(country="test deliver country", region="test deliver region"),
         load_priority=LoadPriority.Normal,
     )
     data = json.loads(shipment_base_rate_req.model_dump_json(by_alias=True, exclude_unset=True, exclude_none=True))
     data["extraField"] = "hello"
-    response = get_test_client(cookies=dict(accessToken=access_token)).post(
+    response = get_test_client(cookies=dict(webToken=access_token)).post(
         "/api/v1/shipments/calculateBaseRate", json=data
     )
     assert response.status_code == 422, response.text
@@ -107,15 +90,15 @@ def test_create_shipment(test_db_session: Session, base_shippers: tuple[Shipper,
     shipment_create = ShipmentCreate(
         shipper_id=base_shippers[0].id,
         truck_type=TruckType.Flatbed,
-        pickup_city="test city pickup",
-        delivery_city="test city delivery",
+        pickup_facility=FacilityDetails(country="test pickup country", region="test pickup region"),
+        delivery_facility=FacilityDetails(country="test deliver country", region="test deliver region"),
         load_priority=LoadPriority.Normal,
         base_rate=1000000,
         pickup_date=date(2025, 1, 5),
         delivery_date=date(2025, 1, 7),
     )
     data = json.loads(shipment_create.model_dump_json(by_alias=True, exclude_unset=True, exclude_none=True))
-    response = get_test_client(cookies=dict(accessToken=access_token)).post("/api/v1/shipments", json=data)
+    response = get_test_client(cookies=dict(webToken=access_token)).post("/api/v1/shipments", json=data)
     assert response.status_code == 200, response.text
 
     response_body = response.json()
@@ -131,8 +114,8 @@ def test_create_shipment_failed(test_db_session: Session, base_shippers: tuple[S
     shipment_create = ShipmentCreate(
         shipper_id=base_shippers[0].id,
         truck_type=TruckType.Flatbed,
-        pickup_city="test city pickup",
-        delivery_city="test city delivery",
+        pickup_facility=FacilityDetails(country="test pickup country", region="test pickup region"),
+        delivery_facility=FacilityDetails(country="test deliver country", region="test deliver region"),
         load_priority=LoadPriority.Normal,
         base_rate=1000000,
         pickup_date=date(2025, 1, 5),
@@ -140,7 +123,7 @@ def test_create_shipment_failed(test_db_session: Session, base_shippers: tuple[S
     )
     data = json.loads(shipment_create.model_dump_json(by_alias=True, exclude_unset=True, exclude_none=True))
     data["hello"] = "world"
-    response = get_test_client(cookies=dict(accessToken=access_token)).post("/api/v1/shipments", json=data)
+    response = get_test_client(cookies=dict(webToken=access_token)).post("/api/v1/shipments", json=data)
     assert response.status_code == 422, response.text
 
 
@@ -152,14 +135,14 @@ def test_create_shipment_with_facilities_successful(
     shipment_create = ShipmentCreate(
         shipper_id=base_shippers[0].id,
         truck_type=TruckType.Flatbed,
-        pickup_city="Test City Pickup",
-        delivery_city="Test City Delivery",
         load_priority=LoadPriority.Normal,
         base_rate=1000000,
         pickup_date=date(2025, 1, 5),
         delivery_date=date(2025, 1, 7),
         pickup_facility=FacilityDetails(
             name="Pickup name",
+            country="test pickup country",
+            region="test pickup region",
             address="123 Pickup St, Test City Pickup",
             contact_name="Pickup Contact",
             contact_phone_number="1234567890",
@@ -169,6 +152,8 @@ def test_create_shipment_with_facilities_successful(
         ),
         delivery_facility=FacilityDetails(
             name="Delivery name",
+            country="test deliver country",
+            region="test deliver region",
             address="456 Delivery Ave, Test City Delivery",
             contact_name="Delivery Contact",
             contact_phone_number="0987654321",
@@ -180,7 +165,7 @@ def test_create_shipment_with_facilities_successful(
 
     data = json.loads(shipment_create.model_dump_json(by_alias=True, exclude_unset=True, exclude_none=True))
 
-    response = get_test_client(cookies={"accessToken": access_token}).post("/api/v1/shipments", json=data)
+    response = get_test_client(cookies={"webToken": access_token}).post("/api/v1/shipments", json=data)
     assert response.status_code == 200, response.text
 
     response_body = response.json()
@@ -195,6 +180,8 @@ def test_create_shipment_with_facilities_successful(
     pickup_facility = shipment_data.get("pickupFacility")
     assert pickup_facility is not None, "No pickup facility data in response"
     assert pickup_facility["address"] == "123 Pickup St, Test City Pickup"
+    assert pickup_facility["country"] == "test pickup country"
+    assert pickup_facility["region"] == "test pickup region"
     assert pickup_facility["contactName"] == "Pickup Contact"
     assert pickup_facility["contactPhoneNumber"] == "1234567890"
     assert pickup_facility["contactEmail"] == "pickup@example.com"
@@ -204,6 +191,8 @@ def test_create_shipment_with_facilities_successful(
     delivery_facility = shipment_data.get("deliveryFacility")
     assert delivery_facility is not None, "No delivery facility data in response"
     assert delivery_facility["address"] == "456 Delivery Ave, Test City Delivery"
+    assert delivery_facility["country"] == "test deliver country"
+    assert delivery_facility["region"] == "test deliver region"
     assert delivery_facility["contactName"] == "Delivery Contact"
     assert delivery_facility["contactPhoneNumber"] == "0987654321"
     assert delivery_facility["contactEmail"] == "delivery@example.com"
@@ -213,28 +202,8 @@ def test_create_shipment_with_facilities_successful(
     shipment = test_db_session.query(Shipment).filter(Shipment.id == response_body["data"]["id"]).one()
     assert shipment.shipper_id == base_shippers[0].id
     assert shipment.shipping_status == ShippingStatus.NeedsAttention
-    assert shipment.pickup_city == "Test City Pickup"
-    assert shipment.delivery_city == "Test City Delivery"
-    assert shipment_create.pickup_facility
+    assert shipment_create.pickup_facility.country == "test pickup country"
     assert shipment_create.delivery_facility
-    address1 = (
-        test_db_session.query(AddressBookEntry)
-        .filter(
-            AddressBookEntry.shipper_id == base_shippers[0].id,
-            AddressBookEntry.address == shipment_create.pickup_facility.address,
-        )
-        .one()
-    )
-    assert address1 is not None
-    address2 = (
-        test_db_session.query(AddressBookEntry)
-        .filter(
-            AddressBookEntry.shipper_id == base_shippers[0].id,
-            AddressBookEntry.address == shipment_create.delivery_facility.address,
-        )
-        .one()
-    )
-    assert address2 is not None
 
 
 def test_update_shipment_with_facilities_successful(
@@ -244,7 +213,9 @@ def test_update_shipment_with_facilities_successful(
     shipment_facility_update = ShipmentFacilityUpdate(
         pickup_facility=FacilityDetails(
             name="Pickup name",
-            address="123 Pickup St, Test pickup city",
+            country="test pickup country",
+            region="test pickup region",
+            address="123 Pickup St",
             contact_name="Pickup Contact",
             contact_phone_number="1234567890",
             contact_email="pickup@example.com",
@@ -253,7 +224,9 @@ def test_update_shipment_with_facilities_successful(
         ),
         delivery_facility=FacilityDetails(
             name="Delivery name",
-            address="456 Delivery Ave, Teset delivery city",
+            country="test d country",
+            region="test d region",
+            address="456 Delivery Ave",
             contact_name="Delivery Contact",
             contact_phone_number="0987654321",
             contact_email="delivery@example.com",
@@ -264,7 +237,7 @@ def test_update_shipment_with_facilities_successful(
 
     data = shipment_facility_update.model_dump(by_alias=True, exclude_unset=True, exclude_none=True)
 
-    response = get_test_client(cookies={"accessToken": access_token}).put(
+    response = get_test_client(cookies={"webToken": access_token}).put(
         f"/api/v1/shipments/{shipments[0].id}/facilities", json=data
     )
     assert response.status_code == 200, response.text
@@ -276,8 +249,9 @@ def test_update_shipment_with_facilities_successful(
     assert shipment_data["shippingStatus"] == ShippingStatus.NeedsAttention
 
     pickup_facility = shipment_data.get("pickupFacility")
+
     assert pickup_facility is not None, "No pickup facility data in response"
-    assert pickup_facility["address"] == "123 Pickup St, Test pickup city"
+    assert pickup_facility["address"] == "123 Pickup St"
     assert pickup_facility["contactName"] == "Pickup Contact"
     assert pickup_facility["contactPhoneNumber"] == "1234567890"
     assert pickup_facility["contactEmail"] == "pickup@example.com"
@@ -286,37 +260,19 @@ def test_update_shipment_with_facilities_successful(
 
     delivery_facility = shipment_data.get("deliveryFacility")
     assert delivery_facility is not None, "No delivery facility data in response"
-    assert delivery_facility["address"] == "456 Delivery Ave, Teset delivery city"
+    assert delivery_facility["address"] == "456 Delivery Ave"
     assert delivery_facility["contactName"] == "Delivery Contact"
     assert delivery_facility["contactPhoneNumber"] == "0987654321"
     assert delivery_facility["contactEmail"] == "delivery@example.com"
     assert delivery_facility["schedulingPreference"] == "appointment"
     assert delivery_facility["notes"] == "Delivery note"
 
-    shipment = test_db_session.query(Shipment).filter(Shipment.id == response_body["data"]["id"]).one()
-    assert shipment.shipper_id == base_shippers[0].id
-    assert shipment.shipping_status == ShippingStatus.NeedsAttention
-    assert shipment.pickup_city == shipments[0].pickup_city
-    assert shipment.delivery_city == shipments[0].delivery_city
-    assert shipment.pickup_facility.address == "123 Pickup St"
-    address1 = (
-        test_db_session.query(AddressBookEntry)
-        .filter(
-            AddressBookEntry.shipper_id == base_shippers[0].id,
-            AddressBookEntry.address == shipment_facility_update.pickup_facility.address,
-        )
-        .one()
-    )
-    assert address1 is not None
-    address2 = (
-        test_db_session.query(AddressBookEntry)
-        .filter(
-            AddressBookEntry.shipper_id == base_shippers[0].id,
-            AddressBookEntry.address == shipment_facility_update.delivery_facility.address,
-        )
-        .one()
-    )
-    assert address2 is not None
+    updated_shipment = shipments[0]
+    test_db_session.refresh(updated_shipment)
+    # test_db_session.query(Shipment).filter(Shipment.id == response_body["data"]["id"]).one()
+    assert updated_shipment.shipper_id == base_shippers[0].id
+    assert updated_shipment.shipping_status == ShippingStatus.NeedsAttention
+    assert updated_shipment.pickup_facility.address == "123 Pickup St"
 
 
 def test_finalize_shipment_successful(
@@ -336,7 +292,7 @@ def test_finalize_shipment_successful(
         delivery_number="DE012",
     )
 
-    response = get_test_client(cookies={"accessToken": access_token}).put(
+    response = get_test_client(cookies={"webToken": access_token}).put(
         f"/api/v1/shipments/{shipments[0].id}/finalize",
         json=shipment_details.model_dump(by_alias=True, exclude_unset=True, exclude_none=True),
     )
@@ -382,7 +338,7 @@ def test_finalize_shipment_not_found(base_shippers: tuple[Shipper, ...]) -> None
         delivery_number="DE000",
     )
 
-    response = get_test_client(cookies={"accessToken": access_token}).put(
+    response = get_test_client(cookies={"webToken": access_token}).put(
         f"/api/v1/shipments/{fake_shipment_id}/finalize",
         json=shipment_details.model_dump(by_alias=True, exclude_unset=True, exclude_none=True),
     )
@@ -414,7 +370,7 @@ def test_finalize_shipment_unauthorized(
         delivery_number="DE111",
     )
 
-    response = get_test_client(cookies={"accessToken": access_token}).put(
+    response = get_test_client(cookies={"webToken": access_token}).put(
         f"/api/v1/shipments/{shipments[0].id}/finalize",
         json=shipment_details.model_dump(by_alias=True, exclude_unset=True, exclude_none=True),
     )
@@ -443,12 +399,12 @@ def test_finalize_shipment_already_finalized(
     )
     data = shipment_details.model_dump(by_alias=True, exclude_unset=True, exclude_none=True)
 
-    response1 = get_test_client(cookies={"accessToken": access_token}).put(
+    response1 = get_test_client(cookies={"webToken": access_token}).put(
         f"/api/v1/shipments/{shipment_id}/finalize", json=data
     )
     assert response1.status_code == 200, response1.text
 
-    response2 = get_test_client(cookies={"accessToken": access_token}).put(
+    response2 = get_test_client(cookies={"webToken": access_token}).put(
         f"/api/v1/shipments/{shipment_id}/finalize", json=data
     )
     assert response2.status_code == 400, response2.text
@@ -460,7 +416,7 @@ def test_get_shipments(
     shipper = base_shippers[0]
     access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=1))
 
-    client = get_test_client(cookies={"accessToken": access_token})
+    client = get_test_client(cookies={"webToken": access_token})
     response = client.get("/api/v1/shipments?pageNo=1&pageSize=20&sortOrder=desc")
 
     assert response.status_code == 200, response.text
@@ -486,7 +442,7 @@ def test_get_shipments_with_status(
     shipper = base_shippers[0]
     access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=1))
 
-    client = get_test_client(cookies={"accessToken": access_token})
+    client = get_test_client(cookies={"webToken": access_token})
     response = client.get("/api/v1/shipments?shippingStatus=1&pageNo=1&pageSize=20&sortOrder=desc")
 
     assert response.status_code == 200, response.text
@@ -509,7 +465,7 @@ def test_get_single_shipment(
 
     access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=1))
 
-    client = get_test_client(cookies={"accessToken": access_token})
+    client = get_test_client(cookies={"webToken": access_token})
     response = client.get(f"/api/v1/shipments/{shipment.id}")
 
     assert response.status_code == 200, response.text
@@ -527,7 +483,7 @@ def test_get_nonexistent_shipment(test_db_session: Session, base_shippers: tuple
 
     access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=1))
 
-    client = get_test_client(cookies={"accessToken": access_token})
+    client = get_test_client(cookies={"webToken": access_token})
     response = client.get(f"/api/v1/shipments/{non_existent_shipment_id}")
 
     assert response.status_code == 404, response.text
@@ -543,7 +499,7 @@ def test_search_shipments_by_reference(
     shipment = shipments[0]
     access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=1))
 
-    client = get_test_client(cookies={"accessToken": access_token})
+    client = get_test_client(cookies={"webToken": access_token})
     response = client.get(f"/api/v1/shipments/search?q={shipment.reference_number}")
 
     assert response.status_code == 200, response.text
@@ -568,7 +524,7 @@ def test_search_shipments_no_match(test_db_session: Session, base_shippers: tupl
 
     access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=1))
 
-    client = get_test_client(cookies={"accessToken": access_token})
+    client = get_test_client(cookies={"webToken": access_token})
     response = client.get(f"/api/v1/shipments/search?q={non_existent_reference}")
 
     assert response.status_code == 200, response.text
@@ -584,11 +540,11 @@ def test_shipment_counts(
 ) -> None:
     shipper = base_shippers[0]
     access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=1))
-    client = get_test_client(cookies={"accessToken": access_token})
+    client = get_test_client(cookies={"webToken": access_token})
     response = client.get("/api/v1/shipments/counts")
     assert response.status_code == 200, response.text
     response_body = response.json()
-    print(response_body)
+
     assert response_body["msg"] == "Shipment Counts Returned"
     assert response_body["data"]["total"] == 1
     assert response_body["data"]["needsAttention"] == 1

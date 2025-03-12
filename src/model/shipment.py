@@ -30,16 +30,14 @@ class Shipment(Base):
     reference_number: Mapped[str]
     shipper_id: Mapped[UUID] = mapped_column(ForeignKey("shippers.id"))
     truck_type: Mapped[TruckType] = mapped_column(Integer)
-    pickup_city: Mapped[str]
-    delivery_city: Mapped[str]
     load_priority: Mapped[LoadPriority] = mapped_column(Integer)
     shipping_status: Mapped[ShippingStatus] = mapped_column(Integer)
     base_rate: Mapped[float]
     pickup_date: Mapped[date]
     delivery_date: Mapped[date]
-    pickup_facility: Mapped[FacilityDetails] = mapped_column(PydanticJSONB(FacilityDetails), nullable=True)
-    delivery_facility: Mapped[FacilityDetails] = mapped_column(PydanticJSONB(FacilityDetails), nullable=True)
-    shipment_details: Mapped[ShipmentDetails] = mapped_column(PydanticJSONB(ShipmentDetails), nullable=True)
+    pickup_facility: Mapped[FacilityDetails] = mapped_column(PydanticJSONB(FacilityDetails), nullable=False)
+    delivery_facility: Mapped[FacilityDetails] = mapped_column(PydanticJSONB(FacilityDetails), nullable=False)
+    shipment_details: Mapped[ShipmentDetails] = mapped_column(PydanticJSONB(ShipmentDetails), nullable=False)
     is_finalized: Mapped[bool] = mapped_column(default=False)
 
     created_at: Mapped[datetime] = mapped_column(default=now_utc)

@@ -33,7 +33,7 @@ def test_search_address_book_entries(
 ) -> None:
     access_token = create_access_token(data={"sub": str(base_shippers[0].id)}, expires_delta=timedelta(days=1))
     page_params = PageParams(page_no=1, page_size=20)
-    response = get_test_client(cookies=dict(accessToken=access_token)).get(
+    response = get_test_client(cookies=dict(webToken=access_token)).get(
         f"/api/v1/address_book_entries/search?q=12345&sortOrder=desc&pageNo={page_params.page_no}&pageSize={page_params.page_size}"  # noqa: E501
     )
     assert response.status_code == 200, response.text

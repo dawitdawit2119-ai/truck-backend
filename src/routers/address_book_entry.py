@@ -46,5 +46,5 @@ def get_address_book_entries(
         addresses,
         page_params=page_params,
         code=status.HTTP_200_OK,
-        msg="Address book entries retrieved",
+        msg="Address book entries found",
     )

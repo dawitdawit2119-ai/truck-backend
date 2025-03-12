@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Optional
 
 from sqlalchemy import ForeignKey
 from sqlalchemy import Integer
@@ -18,6 +19,13 @@ class AddressBookEntry(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     shipper_id: Mapped[str] = mapped_column(PGUUID(as_uuid=True), ForeignKey("shippers.id"), nullable=False)
+    name: Mapped[str] = mapped_column(nullable=False)
+    contact_name: Mapped[str] = mapped_column(nullable=False)
+    contact_phone_number: Mapped[str] = mapped_column(nullable=False)
+    contact_email: Mapped[str] = mapped_column(nullable=False)
+    notes: Mapped[Optional[str]] = mapped_column(nullable=True)
+    country: Mapped[str] = mapped_column(nullable=False)
+    region: Mapped[str] = mapped_column(nullable=False)
     address: Mapped[str] = mapped_column(nullable=False)
 
     created_at: Mapped[datetime] = mapped_column(default=now_utc)

@@ -13,14 +13,21 @@ from src.constants import TruckType
 from src.schemas.common import CommonBaseModel
 
 
+class AddressBase(CommonBaseModel):
+    country: str
+    region: str
+
+
 class FacilityDetails(CommonBaseModel):
-    name: str
-    address: str
-    contact_name: str
-    contact_phone_number: str
-    contact_email: EmailStr
-    scheduling_preference: str = Field(
-        description="appointment scheduled: 10:00 AM Jan 1st, 2025 or first come first served"
+    country: str
+    region: str
+    name: Optional[str] = None
+    address: Optional[str] = None
+    contact_name: Optional[str] = None
+    contact_phone_number: Optional[str] = None
+    contact_email: Optional[EmailStr] = None
+    scheduling_preference: Optional[str] = Field(
+        description="appointment scheduled: 10:00 AM Jan 1st, 2025 or first come first served", default=None
     )
     notes: Optional[str] = None
 
@@ -55,8 +62,8 @@ class ShipmentDetails(CommonBaseModel):
 class ShipmentBase(CommonBaseModel):
     shipper_id: UUID
     truck_type: TruckType = Field(description="Options: 1-Flatbed, 2-Trailer.")
-    pickup_city: str
-    delivery_city: str
+    pickup_facility: FacilityDetails
+    delivery_facility: FacilityDetails
     load_priority: LoadPriority = Field(description="Options: 1-Low, 2-Normal, 3-High.")
 
 
@@ -69,8 +76,6 @@ class ShipmentCreate(ShipmentBase):
     base_rate: float
     pickup_date: date
     delivery_date: date
-    pickup_facility: Optional[FacilityDetails] = None
-    delivery_facility: Optional[FacilityDetails] = None
 
 
 class Shipment(ShipmentBase):
@@ -80,8 +85,8 @@ class Shipment(ShipmentBase):
     base_rate: float
     pickup_date: date
     delivery_date: date
-    pickup_facility: Optional[FacilityDetails] = None
-    delivery_facility: Optional[FacilityDetails] = None
+    pickup_facility: FacilityDetails
+    delivery_facility: FacilityDetails
     shipment_details: Optional[ShipmentDetails] = None
     is_finalized: bool
 
