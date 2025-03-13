@@ -13,11 +13,6 @@ from src.constants import TruckType
 from src.schemas.common import CommonBaseModel
 
 
-class AddressBase(CommonBaseModel):
-    country: str
-    region: str
-
-
 class FacilityDetails(CommonBaseModel):
     country: str
     region: str

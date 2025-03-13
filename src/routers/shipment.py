@@ -251,6 +251,7 @@ def finalize_shipment(
     shipment.shipment_details = shipment_details
     shipment.is_finalized = True
     shipment.shipping_status = ShippingStatus.Upcoming
+
     sess.commit()
 
     return CustomORJSONResponse(
