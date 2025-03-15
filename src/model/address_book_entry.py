@@ -28,6 +28,7 @@ class AddressBookEntry(Base):
     country: Mapped[str] = mapped_column(nullable=False)
     region: Mapped[str] = mapped_column(nullable=False)
     address: Mapped[str] = mapped_column(nullable=False)
+    is_deleted: Mapped[bool]
 
     created_at: Mapped[datetime] = mapped_column(default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(default=now_utc, onupdate=now_utc)

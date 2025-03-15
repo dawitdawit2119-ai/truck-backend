@@ -33,7 +33,9 @@ def search_addresses(
     auth_user: Shipper = Depends(auth_user),
     q: str = Query(None, description="Search query, e.g. a zip code or address fragment"),
 ) -> CustomORJSONResponse:
-    query = sess.query(AddressBookEntry).filter(AddressBookEntry.shipper_id == auth_user.id)
+    query = sess.query(AddressBookEntry).filter(
+        AddressBookEntry.shipper_id == auth_user.id, AddressBookEntry.is_deleted.isnot(True)
+    )
     if q:
         query = query.filter(or_(AddressBookEntry.country.ilike(f"%{q}%"), AddressBookEntry.region.ilike(f"%{q}%")))
     query = (
@@ -63,7 +65,9 @@ def get_addresses(
     sess: Session = Depends(get_session),
     auth_user: Shipper = Depends(auth_user),
 ) -> CustomORJSONResponse:
-    query = sess.query(AddressBookEntry).filter(AddressBookEntry.shipper_id == auth_user.id)
+    query = sess.query(AddressBookEntry).filter(
+        AddressBookEntry.shipper_id == auth_user.id, AddressBookEntry.is_deleted.isnot(True)
+    )
     query = (
         query.order_by(
             AddressBookEntry.updated_at.asc() if sort_params.sort_order == "asc" else AddressBookEntry.updated_at.desc()
@@ -102,7 +106,7 @@ def get_by_id(
 
 @router.post("")
 def create_address(
-    address_update: AddressBookEntryUpdate,
+    address_update: AddressBookEntryCreate,
     sess: Session = Depends(get_session),
     auth_user: Shipper = Depends(auth_user),
 ) -> CustomORJSONResponse:
@@ -134,3 +138,19 @@ def create_address(
     sess.execute(stmt)
 
     return CustomORJSONResponse(code=status.HTTP_200_OK, msg="Address updated")
+
+
+@router.put("/{id}/delete")
+def delete_address(
+    id: int,
+    sess: Session = Depends(get_session),
+    auth_user: Shipper = Depends(auth_user),
+) -> CustomORJSONResponse:
+    address = sess.query(AddressBookEntry).filter(AddressBookEntry.id == id).first()
+
+    if not address:
+        raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Address not found")
+
+    address.is_deleted = True
+
+    return CustomORJSONResponse(code=status.HTTP_200_OK, msg="Address deleted")

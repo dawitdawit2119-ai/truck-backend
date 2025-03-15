@@ -45,11 +45,29 @@ def address_book_entries(test_db_session: Session, base_shippers: tuple[Shipper,
         updated_at=datetime(2024, 2, 1, 1, 1, 1),
     )
 
+    address3 = AddressBookEntry(
+        shipper_id=base_shippers[0].id,
+        name="test facility2",
+        contact_name="beckham2",
+        contact_phone_number="9990008889",
+        contact_email="1234@666.com",
+        notes="hello deleted",
+        country="ethiopia",
+        region="addis ababa",
+        address="Some Street, Some Building",
+        is_deleted=True,
+        created_by=1,
+        updated_by=1,
+        created_at=datetime(2024, 2, 1, 1, 1, 1),
+        updated_at=datetime(2024, 2, 1, 1, 1, 1),
+    )
+
     test_db_session.add(address1)
     test_db_session.add(address2)
+    test_db_session.add(address3)
     test_db_session.commit()
 
-    return address1, address2
+    return address1, address2, address3
 
 
 def test_search_address_book_entries(
@@ -155,3 +173,22 @@ def test_update_address_book_entry(
     updated_address_book_entry = address_book_entries[0]
     test_db_session.refresh(updated_address_book_entry)
     assert updated_address_book_entry.notes == "New note"
+
+
+def test_delete_address_book_entry(
+    test_db_session: Session, base_shippers: tuple[Shipper, ...], address_book_entries: tuple[AddressBookEntry, ...]
+) -> None:
+    assert address_book_entries[0].notes == "hello welcome"
+    assert not address_book_entries[0].is_deleted
+    access_token = create_access_token(data={"sub": str(base_shippers[0].id)}, expires_delta=timedelta(days=1))
+
+    response = get_test_client(cookies=dict(webToken=access_token)).put(
+        f"/api/v1/address_book_entries/{address_book_entries[0].id}/delete",
+    )
+    assert response.status_code == 200, response.text
+    response_body = response.json()
+    assert response_body["msg"] == "Address deleted"
+
+    updated_address = address_book_entries[0]
+    test_db_session.refresh(updated_address)
+    assert updated_address.is_deleted
