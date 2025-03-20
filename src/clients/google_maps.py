@@ -1,11 +1,13 @@
-import googlemaps
-from src.core.config import CONFIG
-from src.clients.common import CommonHTTPClient
 from typing import Optional
-from src.core.logging import logger
-from src.schemas.shipment import RouteInfo
-from src.schemas.shipment import LatLng
+
+import googlemaps  # type: ignore[import-untyped]
+
+from src.clients.common import CommonHTTPClient
+from src.core.config import CONFIG
 from src.core.config import Env
+from src.core.logging import logger
+from src.schemas.shipment import LatLng
+from src.schemas.shipment import RouteInfo
 
 
 class GoogleMapsClient(CommonHTTPClient):
@@ -17,7 +19,7 @@ class GoogleMapsClient(CommonHTTPClient):
         self.routes_api_url = "https://routes.googleapis.com/directions/v2:computeRoutes"
         self.api_key = api_key
 
-    def geocode_address(self, address):
+    def geocode_address(self, address: str) -> Optional[tuple[float, float]]:
         """
         Convert an address into latitude and longitude using Google Maps SDK.
         :param address: Address as a string
@@ -30,10 +32,10 @@ class GoogleMapsClient(CommonHTTPClient):
                 return location["lat"], location["lng"]
             return None
         except Exception:
-            logger.exception(f"Error in geocoding", extra=dict(address=address))
+            logger.exception("Error in geocoding", extra=dict(address=address))
             return None
 
-    def get_route_distance_time(self, origin, destination, travel_mode="DRIVE") -> Optional[RouteInfo]:
+    def get_route_distance_time(self, origin: str, destination: str, travel_mode: str = "DRIVE") -> Optional[RouteInfo]:
         """
         Calculate route distance & time using Google Routes API.
         :param origin: Address or (lat, lng) tuple
@@ -87,7 +89,7 @@ class GoogleMapsClient(CommonHTTPClient):
 
         return None
 
-    def _get_latlng(self, location):
+    def _get_latlng(self, location: str | tuple[float, float] | list[float]) -> Optional[dict[str, float]]:
         """Converts an address to lat/lng dictionary format"""
         if isinstance(location, str):
             latlng = self.geocode_address(location)

@@ -5,25 +5,25 @@ from datetime import timedelta
 import pytest
 from sqlalchemy.orm import Session
 
+from src.clients.google_maps import GoogleMapsClient
 from src.conftest import get_test_client
 from src.constants import LoadPriority
 from src.constants import ShippingStatus
 from src.constants import TruckType
+from src.core.dt import now_utc_date
 from src.model.shipment import Shipment
 from src.model.shipper import Shipper
 from src.routers.auth import create_access_token
 from src.routers.shipment import generate_reference_number
 from src.schemas.shipment import FacilityDetails
+from src.schemas.shipment import LatLng
 from src.schemas.shipment import PackagingDetails
 from src.schemas.shipment import PackagingType
+from src.schemas.shipment import RouteInfo
 from src.schemas.shipment import ShipmentBase
 from src.schemas.shipment import ShipmentCreate
 from src.schemas.shipment import ShipmentDetails
 from src.schemas.shipment import ShipmentFacilityUpdate
-from src.clients.google_maps import GoogleMapsClient
-from src.core.dt import now_utc_date
-from src.schemas.shipment import RouteInfo
-from src.schemas.shipment import LatLng
 
 
 @pytest.fixture
@@ -58,7 +58,7 @@ def shipments(test_db_session: Session, base_shippers: tuple[Shipper, ...]) -> t
 
 
 def test_base_rate_calculation(base_shippers: tuple[Shipper, ...], google_maps_mock: GoogleMapsClient) -> None:
-    google_maps_mock.get_route_distance_time.return_value = RouteInfo(
+    google_maps_mock.get_route_distance_time.return_value = RouteInfo(  # type: ignore[attr-defined]
         origin_coords=LatLng(latitude=11.5938528, longitude=43.1056507),
         destination_coords=LatLng(latitude=8.9409796, longitude=38.7674735),
         distance=880.0,
@@ -259,7 +259,7 @@ def test_update_shipment_with_facilities_successful(
     base_shippers: tuple[Shipper, ...],
     shipments: tuple[Shipment, ...],
 ) -> None:
-    google_maps_mock.get_route_distance_time.return_value = RouteInfo(
+    google_maps_mock.get_route_distance_time.return_value = RouteInfo(  # type: ignore[attr-defined]
         origin_coords=LatLng(latitude=11.5938528, longitude=43.1056507),
         destination_coords=LatLng(latitude=8.9409796, longitude=38.7674735),
         distance=880.0,

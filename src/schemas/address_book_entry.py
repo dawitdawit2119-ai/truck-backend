@@ -1,8 +1,10 @@
-from src.schemas.common import CommonBaseModel
-from uuid import UUID
-from pydantic import EmailStr
-from typing import Optional
 from datetime import datetime
+from typing import Optional
+from uuid import UUID
+
+from pydantic import EmailStr
+
+from src.schemas.common import CommonBaseModel
 
 
 class AddressBookEntryBase(CommonBaseModel):

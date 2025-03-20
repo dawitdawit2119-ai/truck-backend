@@ -1,5 +1,6 @@
 from datetime import timedelta
 from typing import Iterator
+from unittest import mock
 from unittest.mock import MagicMock
 from unittest.mock import patch
 from uuid import uuid4
@@ -9,7 +10,9 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
-from unittest import mock
+
+from src.clients import google_maps
+from src.clients.google_maps import GoogleMapsClient
 from src.constants import VerificationCodeType
 from src.core.db import get_session_registry
 from src.core.dt import now_utc
@@ -18,8 +21,6 @@ from src.model.base import Base
 from src.model.shipper import Shipper
 from src.model.verification_code import VerificationCode
 from src.routers.auth import hash_password
-from src.clients.google_maps import GoogleMapsClient
-from src.clients import google_maps
 
 
 def get_test_client(cookies: dict[str, str] = {}) -> TestClient:

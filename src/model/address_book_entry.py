@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from typing import Optional
+from uuid import UUID
 
 from sqlalchemy import ForeignKey
 from sqlalchemy import Integer
@@ -12,7 +13,6 @@ from sqlalchemy.orm import mapped_column
 
 from src.core.dt import now_utc
 from src.model.base import Base
-from uuid import UUID
 
 
 class AddressBookEntry(Base):

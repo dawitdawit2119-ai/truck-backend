@@ -7,11 +7,11 @@ from uuid import UUID
 from pydantic import ConfigDict
 from pydantic import EmailStr
 from pydantic import Field
+from pydantic import field_validator
 
 from src.constants import LoadPriority
 from src.constants import TruckType
 from src.schemas.common import CommonBaseModel
-from pydantic import field_validator
 
 
 class FacilityDetails(CommonBaseModel):
@@ -29,7 +29,7 @@ class FacilityDetails(CommonBaseModel):
 
     @field_validator("*", mode="before")
     @classmethod
-    def strip_strings(cls, v):
+    def strip_strings(cls, v: str) -> str:
         if isinstance(v, str):
             return v.strip()
         return v

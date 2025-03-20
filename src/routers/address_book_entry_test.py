@@ -1,3 +1,4 @@
+from datetime import datetime
 from datetime import timedelta
 
 import pytest
@@ -8,7 +9,6 @@ from src.model.address_book_entry import AddressBookEntry
 from src.model.shipper import Shipper
 from src.routers.auth import create_access_token
 from src.schemas.common import PageParams
-from datetime import datetime
 
 
 @pytest.fixture
@@ -130,7 +130,7 @@ def test_get_address_by_id(
 def test_create_address_book_entry(test_db_session: Session, base_shippers: tuple[Shipper, ...]) -> None:
     access_token = create_access_token(data={"sub": str(base_shippers[0].id)}, expires_delta=timedelta(days=1))
     response = get_test_client(cookies=dict(webToken=access_token)).post(
-        f"/api/v1/address_book_entries",
+        "/api/v1/address_book_entries",
         json={
             "country": "ethiopia",
             "region": "addis ababa",

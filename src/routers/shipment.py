@@ -1,6 +1,5 @@
 import random
 import string
-from datetime import timedelta
 from typing import Optional
 from uuid import UUID
 
@@ -10,7 +9,9 @@ from fastapi import Query
 from fastapi import status
 from sqlalchemy.orm import Session
 
+from src.clients import google_maps
 from src.constants import ShippingStatus
+from src.constants import TruckType
 from src.core.db import get_session
 from src.core.dt import now_utc_date
 from src.core.exceptions import CustomHTTPException
@@ -22,18 +23,15 @@ from src.model.shipper import Shipper
 from src.routers.responses import CustomORJSONResponse
 from src.schemas.common import PageParams
 from src.schemas.common import SortParams
+from src.schemas.shipment import FacilityDetails
 from src.schemas.shipment import Shipment as ShipmentSchema
 from src.schemas.shipment import ShipmentBase
 from src.schemas.shipment import ShipmentBaseRate
-from src.schemas.shipment import ShipmentRouteInfo
+from src.schemas.shipment import RouteInfo
 from src.schemas.shipment import ShipmentCount
 from src.schemas.shipment import ShipmentCreate
 from src.schemas.shipment import ShipmentDetails
 from src.schemas.shipment import ShipmentFacilityUpdate
-from src.constants import TruckType
-from src.clients import google_maps
-from src.clients.google_maps import RouteInfo
-from src.schemas.shipment import FacilityDetails
 
 router = APIRouter(
     prefix="/shipments",
@@ -226,8 +224,14 @@ def calculate_base_rate(shipment_base: ShipmentBase, auth_user: Shipper = Depend
         shipment_base.returning_container,
         shipment_base.truck_type,
     )
+    if not base_rate:
+        raise CustomHTTPException(status_code=status.HTTP_400_BAD_REQUEST, msg="Cannot determine rate.")
     route_info = calculate_route(shipment_base.pickup_facility, shipment_base.delivery_facility)
 
+    if not route_info:
+        raise CustomHTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, msg="Cannot get route info.  Please check addresses"
+        )
     return CustomORJSONResponse(
         ShipmentBaseRate(**shipment_base.model_dump(), base_rate=base_rate, route_info=route_info),
         code=status.HTTP_200_OK,
@@ -318,19 +322,3 @@ def finalize_shipment(
         code=status.HTTP_200_OK,
         msg="Shipment finalized and details updated",
     )
-
-
-# if __name__ == "__main__":
-#     from uuid import uuid4
-#     from src.schemas.shipment import FacilityDetails
-#     from src.schemas.shipment import LoadPriority
-
-#     shipment_base = ShipmentBase(
-#         shipper_id=uuid4(),
-#         truck_type=TruckType.Flatbed,
-#         pickup_facility=FacilityDetails(country="Djibouti", region="Djibouti City", address="Port of Doraleh"),
-#         delivery_facility=FacilityDetails(country="Ethiopia", region="Addis Ababa", address="Kality Port and Terminal"),
-#         load_priority=LoadPriority.Normal,
-#     )
-#     route_info = calculate_route(shipment_base.pickup_facility, shipment_base.delivery_facility)
-#     print(route_info)

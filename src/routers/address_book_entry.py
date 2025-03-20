@@ -2,22 +2,21 @@ from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import Query
 from fastapi import status
+from sqlalchemy import or_
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from src.core.db import get_session
+from src.core.exceptions import CustomHTTPException
 from src.middlewares.auth_user import auth_user
 from src.model.address_book_entry import AddressBookEntry
 from src.model.shipper import Shipper
 from src.routers.responses import CustomORJSONResponse
+from src.schemas.address_book_entry import AddressBookEntryCreate
 from src.schemas.address_book_entry import AddressBookEntryData
+from src.schemas.address_book_entry import AddressBookEntryUpdate
 from src.schemas.common import PageParams
 from src.schemas.common import SortParams
-from sqlalchemy import or_
-from src.core.exceptions import CustomHTTPException
-from src.schemas.address_book_entry import AddressBookEntryCreate
-from src.schemas.address_book_entry import AddressBookEntryUpdate
-from sqlalchemy import update
-
 
 router = APIRouter(
     prefix="/address_book_entries",
@@ -123,7 +122,7 @@ def create_address(
 
 
 @router.put("/{id}")
-def create_address(
+def update_address(
     id: int,
     address_update: AddressBookEntryUpdate,
     sess: Session = Depends(get_session),
