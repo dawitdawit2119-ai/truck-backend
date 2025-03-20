@@ -50,11 +50,34 @@ def shipments(test_db_session: Session, base_shippers: tuple[Shipper, ...]) -> t
         created_by=1,
         updated_by=1,
     )
+    shipment2 = Shipment(
+        reference_number=generate_reference_number(),
+        shipper_id=base_shippers[0].id,
+        truck_type=TruckType.Flatbed,
+        load_priority=LoadPriority.Normal,
+        pickup_date=now_utc_date() + timedelta(days=2),
+        delivery_date=now_utc_date() + timedelta(days=4),
+        base_rate=100000.0,
+        weights=300,
+        returning_container=False,
+        route_info=RouteInfo(
+            origin_coords=LatLng(latitude=11.5938528, longitude=43.1056507),
+            destination_coords=LatLng(latitude=8.9409796, longitude=38.7674735),
+            distance=880.0,
+            duration=2,
+        ),
+        shipping_status=ShippingStatus.NeedsAttention,
+        pickup_facility=FacilityDetails(country="test pc", region="test pr", address="hello pickup"),
+        delivery_facility=FacilityDetails(country="test dc", region="test dr", address="hello delivery"),
+        created_by=1,
+        updated_by=1,
+    )
 
     test_db_session.add(shipment1)
+    test_db_session.add(shipment2)
     test_db_session.commit()
 
-    return (shipment1,)
+    return shipment1, shipment2
 
 
 def test_base_rate_calculation(base_shippers: tuple[Shipper, ...], google_maps_mock: GoogleMapsClient) -> None:
@@ -598,9 +621,41 @@ def test_shipment_counts(
     response_body = response.json()
 
     assert response_body["msg"] == "Shipment Counts Returned"
-    assert response_body["data"]["total"] == 1
-    assert response_body["data"]["needsAttention"] == 1
+    assert response_body["data"]["total"] == 2
+    assert response_body["data"]["needsAttention"] == 2
     assert response_body["data"]["inProgress"] == 0
     assert response_body["data"]["past"] == 0
     assert response_body["data"]["canceled"] == 0
     assert response_body["data"]["upcoming"] == 0
+
+
+def test_shipment_cancel_failed_within_24_hours(
+    test_db_session: Session, base_shippers: tuple[Shipper, ...], shipments: tuple[Shipment, ...]
+) -> None:
+    shipper = base_shippers[0]
+    access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=1))
+    client = get_test_client(cookies={"webToken": access_token})
+    response = client.put(f"/api/v1/shipments/{shipments[0].id}/cancel")
+    assert response.status_code == 403, response.text
+    response_body = response.json()
+    assert (
+        response_body["msg"]
+        == "Shipment cannot be canceled within 24 hours, please contact customer service for further assistance"
+    )
+    assert response_body["data"] is None
+
+
+def test_shipment_cancel_success(
+    test_db_session: Session, base_shippers: tuple[Shipper, ...], shipments: tuple[Shipment, ...]
+) -> None:
+    shipper = base_shippers[0]
+    access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=1))
+    client = get_test_client(cookies={"webToken": access_token})
+    response = client.put(f"/api/v1/shipments/{shipments[1].id}/cancel")
+    assert response.status_code == 200, response.text
+    response_body = response.json()
+    assert response_body["msg"] == "Shipment Canceled"
+    assert response_body["data"]["shippingStatus"] == 4
+    updated_shipment = shipments[1]
+    test_db_session.refresh(updated_shipment)
+    assert updated_shipment.shipping_status == ShippingStatus.Canceled

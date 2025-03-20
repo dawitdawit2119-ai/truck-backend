@@ -1,5 +1,6 @@
 import random
 import string
+from datetime import timedelta
 from typing import Optional
 from uuid import UUID
 
@@ -24,10 +25,10 @@ from src.routers.responses import CustomORJSONResponse
 from src.schemas.common import PageParams
 from src.schemas.common import SortParams
 from src.schemas.shipment import FacilityDetails
+from src.schemas.shipment import RouteInfo
 from src.schemas.shipment import Shipment as ShipmentSchema
 from src.schemas.shipment import ShipmentBase
 from src.schemas.shipment import ShipmentBaseRate
-from src.schemas.shipment import RouteInfo
 from src.schemas.shipment import ShipmentCount
 from src.schemas.shipment import ShipmentCreate
 from src.schemas.shipment import ShipmentDetails
@@ -321,4 +322,32 @@ def finalize_shipment(
         ShipmentSchema.model_validate(shipment),
         code=status.HTTP_200_OK,
         msg="Shipment finalized and details updated",
+    )
+
+
+@router.put("/{shipment_id}/cancel")
+def cancel_shipment(
+    shipment_id: UUID,
+    sess: Session = Depends(get_session),
+    auth_user: Shipper = Depends(auth_user),
+) -> CustomORJSONResponse:
+    shipment = sess.query(Shipment).filter(Shipment.id == shipment_id).one_or_none()
+    if not shipment:
+        raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Shipment not found")
+
+    if shipment.shipper_id != auth_user.id:
+        raise CustomHTTPException(status_code=status.HTTP_403_FORBIDDEN, msg="Not authorized to update this shipment")
+
+    if shipment.pickup_date - now_utc_date() > timedelta(days=1):
+        shipment.shipping_status = ShippingStatus.Canceled
+    else:
+        raise CustomHTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            msg="Shipment cannot be canceled within 24 hours, please contact customer service for further assistance",
+        )
+
+    return CustomORJSONResponse(
+        ShipmentSchema.model_validate(shipment),
+        code=status.HTTP_200_OK,
+        msg="Shipment Canceled",
     )
