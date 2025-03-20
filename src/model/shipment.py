@@ -19,6 +19,7 @@ from src.model.base import Base
 from src.model.base import PydanticJSONB
 from src.schemas.shipment import FacilityDetails
 from src.schemas.shipment import ShipmentDetails
+from src.schemas.shipment import RouteInfo
 
 
 class Shipment(Base):
@@ -33,8 +34,11 @@ class Shipment(Base):
     load_priority: Mapped[LoadPriority] = mapped_column(Integer)
     shipping_status: Mapped[ShippingStatus] = mapped_column(Integer)
     base_rate: Mapped[float]
+    weights: Mapped[int]
+    returning_container: Mapped[bool]
     pickup_date: Mapped[date]
     delivery_date: Mapped[date]
+    route_info: Mapped[RouteInfo] = mapped_column(PydanticJSONB(RouteInfo), nullable=False)
     pickup_facility: Mapped[FacilityDetails] = mapped_column(PydanticJSONB(FacilityDetails), nullable=False)
     delivery_facility: Mapped[FacilityDetails] = mapped_column(PydanticJSONB(FacilityDetails), nullable=False)
     shipment_details: Mapped[ShipmentDetails] = mapped_column(PydanticJSONB(ShipmentDetails), nullable=False)

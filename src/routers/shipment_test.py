@@ -20,6 +20,10 @@ from src.schemas.shipment import ShipmentBase
 from src.schemas.shipment import ShipmentCreate
 from src.schemas.shipment import ShipmentDetails
 from src.schemas.shipment import ShipmentFacilityUpdate
+from src.clients.google_maps import GoogleMapsClient
+from src.core.dt import now_utc_date
+from src.schemas.shipment import RouteInfo
+from src.schemas.shipment import LatLng
 
 
 @pytest.fixture
@@ -32,9 +36,17 @@ def shipments(test_db_session: Session, base_shippers: tuple[Shipper, ...]) -> t
         pickup_date=date(2025, 1, 9),
         delivery_date=date(2025, 1, 11),
         base_rate=100000.0,
+        weights=300,
+        returning_container=False,
+        route_info=RouteInfo(
+            origin_coords=LatLng(latitude=11.5938528, longitude=43.1056507),
+            destination_coords=LatLng(latitude=8.9409796, longitude=38.7674735),
+            distance=880.0,
+            duration=2,
+        ),
         shipping_status=ShippingStatus.NeedsAttention,
-        pickup_facility=FacilityDetails(country="test pc", region="test pr"),
-        delivery_facility=FacilityDetails(country="test dc", region="test dr"),
+        pickup_facility=FacilityDetails(country="test pc", region="test pr", address="hello pickup"),
+        delivery_facility=FacilityDetails(country="test dc", region="test dr", address="hello delivery"),
         created_by=1,
         updated_by=1,
     )
@@ -45,14 +57,22 @@ def shipments(test_db_session: Session, base_shippers: tuple[Shipper, ...]) -> t
     return (shipment1,)
 
 
-def test_base_rate_calculation(base_shippers: tuple[Shipper, ...]) -> None:
+def test_base_rate_calculation(base_shippers: tuple[Shipper, ...], google_maps_mock: GoogleMapsClient) -> None:
+    google_maps_mock.get_route_distance_time.return_value = RouteInfo(
+        origin_coords=LatLng(latitude=11.5938528, longitude=43.1056507),
+        destination_coords=LatLng(latitude=8.9409796, longitude=38.7674735),
+        distance=880.0,
+        duration=2,
+    )
     access_token = create_access_token(data={"sub": str(base_shippers[0].id)}, expires_delta=timedelta(days=1))
     shipment_base_rate_req = ShipmentBase(
         shipper_id=base_shippers[0].id,
         truck_type=TruckType.Flatbed,
-        pickup_facility=FacilityDetails(country="test pickup country", region="test pickup region"),
-        delivery_facility=FacilityDetails(country="test deliver country", region="test deliver region"),
+        pickup_facility=FacilityDetails(country="Djibouti", region="Djibouti City", address="Port of Doraleh"),
+        delivery_facility=FacilityDetails(country="Ethiopia", region="Addis Ababa", address="Kality Port"),
         load_priority=LoadPriority.Normal,
+        weights=250,
+        returning_container=True,
     )
     data = json.loads(shipment_base_rate_req.model_dump_json(by_alias=True, exclude_unset=True, exclude_none=True))
     response = get_test_client(cookies=dict(webToken=access_token)).post(
@@ -62,10 +82,11 @@ def test_base_rate_calculation(base_shippers: tuple[Shipper, ...]) -> None:
     response_body = response.json()
 
     assert response_body["code"] == 200
-    assert response_body["msg"] == "Base Rate and Duration Calculated"
+    assert response_body["msg"] == "Base Rate Calculated"
     assert response_body["data"]["shipperId"] == str(base_shippers[0].id)
-    assert response_body["data"]["deliveryFacility"]["country"] == "test deliver country"
-    assert response_body["data"]["deliveryFacility"]["region"] == "test deliver region"
+    assert response_body["data"]["deliveryFacility"]["country"] == "Ethiopia"
+    assert response_body["data"]["deliveryFacility"]["region"] == "Addis Ababa"
+    assert response_body["data"]["baseRate"] == 217250
 
 
 def test_base_rate_calculation_failed(base_shippers: tuple[Shipper, ...]) -> None:
@@ -73,9 +94,11 @@ def test_base_rate_calculation_failed(base_shippers: tuple[Shipper, ...]) -> Non
     shipment_base_rate_req = ShipmentBase(
         shipper_id=base_shippers[0].id,
         truck_type=TruckType.Flatbed,
-        pickup_facility=FacilityDetails(country="test pickup country", region="test pickup region"),
-        delivery_facility=FacilityDetails(country="test deliver country", region="test deliver region"),
+        pickup_facility=FacilityDetails(country="Djibouti", region="Djibouti City", address="Port of Doraleh"),
+        delivery_facility=FacilityDetails(country="Ethiopia", region="Addis Ababa", address="Kality Port"),
         load_priority=LoadPriority.Normal,
+        weights=250,
+        returning_container=True,
     )
     data = json.loads(shipment_base_rate_req.model_dump_json(by_alias=True, exclude_unset=True, exclude_none=True))
     data["extraField"] = "hello"
@@ -90,12 +113,20 @@ def test_create_shipment(test_db_session: Session, base_shippers: tuple[Shipper,
     shipment_create = ShipmentCreate(
         shipper_id=base_shippers[0].id,
         truck_type=TruckType.Flatbed,
-        pickup_facility=FacilityDetails(country="test pickup country", region="test pickup region"),
-        delivery_facility=FacilityDetails(country="test deliver country", region="test deliver region"),
+        pickup_facility=FacilityDetails(country="Djibouti", region="Djibouti City", address="Port of Doraleh"),
+        delivery_facility=FacilityDetails(country="Ethiopia", region="Addis Ababa", address="Kality Port"),
         load_priority=LoadPriority.Normal,
-        base_rate=1000000,
-        pickup_date=date(2025, 1, 5),
-        delivery_date=date(2025, 1, 7),
+        weights=250,
+        returning_container=True,
+        base_rate=217250,
+        pickup_date=now_utc_date() + timedelta(days=5),
+        delivery_date=now_utc_date() + timedelta(days=5 + 2),
+        route_info=RouteInfo(
+            origin_coords=LatLng(latitude=11.5938528, longitude=43.1056507),
+            destination_coords=LatLng(latitude=8.9409796, longitude=38.7674735),
+            distance=880.0,
+            duration=2,
+        ),
     )
     data = json.loads(shipment_create.model_dump_json(by_alias=True, exclude_unset=True, exclude_none=True))
     response = get_test_client(cookies=dict(webToken=access_token)).post("/api/v1/shipments", json=data)
@@ -114,12 +145,20 @@ def test_create_shipment_failed(test_db_session: Session, base_shippers: tuple[S
     shipment_create = ShipmentCreate(
         shipper_id=base_shippers[0].id,
         truck_type=TruckType.Flatbed,
-        pickup_facility=FacilityDetails(country="test pickup country", region="test pickup region"),
-        delivery_facility=FacilityDetails(country="test deliver country", region="test deliver region"),
+        pickup_facility=FacilityDetails(country="Djibouti", region="Djibouti City", address="Port of Doraleh"),
+        delivery_facility=FacilityDetails(country="Ethiopia", region="Addis Ababa", address="Kality Port"),
         load_priority=LoadPriority.Normal,
-        base_rate=1000000,
-        pickup_date=date(2025, 1, 5),
-        delivery_date=date(2025, 1, 7),
+        weights=250,
+        returning_container=True,
+        base_rate=217250,
+        pickup_date=now_utc_date() + timedelta(days=5),
+        delivery_date=now_utc_date() + timedelta(days=5 + 2),
+        route_info=RouteInfo(
+            origin_coords=LatLng(latitude=11.5938528, longitude=43.1056507),
+            destination_coords=LatLng(latitude=8.9409796, longitude=38.7674735),
+            distance=880.0,
+            duration=2,
+        ),
     )
     data = json.loads(shipment_create.model_dump_json(by_alias=True, exclude_unset=True, exclude_none=True))
     data["hello"] = "world"
@@ -136,14 +175,22 @@ def test_create_shipment_with_facilities_successful(
         shipper_id=base_shippers[0].id,
         truck_type=TruckType.Flatbed,
         load_priority=LoadPriority.Normal,
-        base_rate=1000000,
-        pickup_date=date(2025, 1, 5),
-        delivery_date=date(2025, 1, 7),
+        weights=250,
+        returning_container=True,
+        base_rate=217250,
+        pickup_date=now_utc_date() + timedelta(days=5),
+        delivery_date=now_utc_date() + timedelta(days=5 + 2),
+        route_info=RouteInfo(
+            origin_coords=LatLng(latitude=11.5938528, longitude=43.1056507),
+            destination_coords=LatLng(latitude=8.9409796, longitude=38.7674735),
+            distance=880.0,
+            duration=2,
+        ),
         pickup_facility=FacilityDetails(
+            country="Djibouti",
+            region="Djibouti City",
+            address="Port of Doraleh",
             name="Pickup name",
-            country="test pickup country",
-            region="test pickup region",
-            address="123 Pickup St, Test City Pickup",
             contact_name="Pickup Contact",
             contact_phone_number="1234567890",
             contact_email="pickup@example.com",
@@ -151,10 +198,10 @@ def test_create_shipment_with_facilities_successful(
             notes="Pickup note",
         ),
         delivery_facility=FacilityDetails(
+            country="Ethiopia",
+            region="Addis Ababa",
+            address="Kality Port",
             name="Delivery name",
-            country="test deliver country",
-            region="test deliver region",
-            address="456 Delivery Ave, Test City Delivery",
             contact_name="Delivery Contact",
             contact_phone_number="0987654321",
             contact_email="delivery@example.com",
@@ -179,9 +226,9 @@ def test_create_shipment_with_facilities_successful(
 
     pickup_facility = shipment_data.get("pickupFacility")
     assert pickup_facility is not None, "No pickup facility data in response"
-    assert pickup_facility["address"] == "123 Pickup St, Test City Pickup"
-    assert pickup_facility["country"] == "test pickup country"
-    assert pickup_facility["region"] == "test pickup region"
+    assert pickup_facility["address"] == "Port of Doraleh"
+    assert pickup_facility["country"] == "Djibouti"
+    assert pickup_facility["region"] == "Djibouti City"
     assert pickup_facility["contactName"] == "Pickup Contact"
     assert pickup_facility["contactPhoneNumber"] == "1234567890"
     assert pickup_facility["contactEmail"] == "pickup@example.com"
@@ -190,9 +237,9 @@ def test_create_shipment_with_facilities_successful(
 
     delivery_facility = shipment_data.get("deliveryFacility")
     assert delivery_facility is not None, "No delivery facility data in response"
-    assert delivery_facility["address"] == "456 Delivery Ave, Test City Delivery"
-    assert delivery_facility["country"] == "test deliver country"
-    assert delivery_facility["region"] == "test deliver region"
+    assert delivery_facility["address"] == "Kality Port"
+    assert delivery_facility["country"] == "Ethiopia"
+    assert delivery_facility["region"] == "Addis Ababa"
     assert delivery_facility["contactName"] == "Delivery Contact"
     assert delivery_facility["contactPhoneNumber"] == "0987654321"
     assert delivery_facility["contactEmail"] == "delivery@example.com"
@@ -202,13 +249,22 @@ def test_create_shipment_with_facilities_successful(
     shipment = test_db_session.query(Shipment).filter(Shipment.id == response_body["data"]["id"]).one()
     assert shipment.shipper_id == base_shippers[0].id
     assert shipment.shipping_status == ShippingStatus.NeedsAttention
-    assert shipment_create.pickup_facility.country == "test pickup country"
+    assert shipment_create.pickup_facility.country == "Djibouti"
     assert shipment_create.delivery_facility
 
 
 def test_update_shipment_with_facilities_successful(
-    test_db_session: Session, base_shippers: tuple[Shipper, ...], shipments: tuple[Shipment, ...]
+    test_db_session: Session,
+    google_maps_mock: GoogleMapsClient,
+    base_shippers: tuple[Shipper, ...],
+    shipments: tuple[Shipment, ...],
 ) -> None:
+    google_maps_mock.get_route_distance_time.return_value = RouteInfo(
+        origin_coords=LatLng(latitude=11.5938528, longitude=43.1056507),
+        destination_coords=LatLng(latitude=8.9409796, longitude=38.7674735),
+        distance=880.0,
+        duration=2,
+    )
     access_token = create_access_token(data={"sub": str(base_shippers[0].id)}, expires_delta=timedelta(days=1))
     shipment_facility_update = ShipmentFacilityUpdate(
         pickup_facility=FacilityDetails(
@@ -285,7 +341,6 @@ def test_finalize_shipment_successful(
     shipment_details = ShipmentDetails(
         customer_reference_number="CUSTREF123",
         bill_of_lading_number="BOL456",
-        weights=1500.75,
         commodity="Electronics",
         packaging=PackagingDetails(packaging_type=PackagingType.Container, amount=2),
         pickup_number="PU789",
@@ -299,7 +354,7 @@ def test_finalize_shipment_successful(
     assert response.status_code == 200, response.text
     response_body = response.json()
     assert response_body["data"]["isFinalized"] is True
-    assert response_body["data"]["shipmentDetails"]["weights"] == 1500.75
+    assert response_body["data"]["weights"] == 300
     assert response_body["data"]["shipmentDetails"]["customerReferenceNumber"] == "CUSTREF123"
     assert response_body["data"]["shipmentDetails"]["billOfLadingNumber"] == "BOL456"
     assert response_body["data"]["shipmentDetails"]["commodity"] == "Electronics"
@@ -311,7 +366,7 @@ def test_finalize_shipment_successful(
 
     test_db_session.refresh(updated_shipment1)
     assert updated_shipment1.is_finalized is True
-    assert updated_shipment1.shipment_details.weights == 1500.75
+    assert updated_shipment1.weights == 300
     assert updated_shipment1.shipment_details.bill_of_lading_number == "BOL456"
     assert updated_shipment1.shipment_details.customer_reference_number == "CUSTREF123"
     assert updated_shipment1.shipment_details.commodity == "Electronics"
@@ -331,7 +386,6 @@ def test_finalize_shipment_not_found(base_shippers: tuple[Shipper, ...]) -> None
     shipment_details = ShipmentDetails(
         customer_reference_number="CUSTREF_NOT_FOUND",
         bill_of_lading_number="BOL_NOT_FOUND",
-        weights=1000.0,
         commodity="Test Commodity",
         packaging=PackagingDetails(packaging_type=PackagingType.Container, amount=1),
         pickup_number="PU000",
@@ -363,7 +417,6 @@ def test_finalize_shipment_unauthorized(
     shipment_details = ShipmentDetails(
         customer_reference_number="CUSTREF_UNAUTH",
         bill_of_lading_number="BOL_UNAUTH",
-        weights=1100.0,
         commodity="Unauthorized Commodity",
         packaging=PackagingDetails(packaging_type=PackagingType.Pallet, amount=3),
         pickup_number="PU111",
@@ -391,7 +444,6 @@ def test_finalize_shipment_already_finalized(
     shipment_details = ShipmentDetails(
         customer_reference_number="CUSTREF123",
         bill_of_lading_number="BOL456",
-        weights=1500.75,
         commodity="Electronics",
         packaging=PackagingDetails(packaging_type=PackagingType.Container, amount=2),
         pickup_number="PU789",

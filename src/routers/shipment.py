@@ -25,10 +25,15 @@ from src.schemas.common import SortParams
 from src.schemas.shipment import Shipment as ShipmentSchema
 from src.schemas.shipment import ShipmentBase
 from src.schemas.shipment import ShipmentBaseRate
+from src.schemas.shipment import ShipmentRouteInfo
 from src.schemas.shipment import ShipmentCount
 from src.schemas.shipment import ShipmentCreate
 from src.schemas.shipment import ShipmentDetails
 from src.schemas.shipment import ShipmentFacilityUpdate
+from src.constants import TruckType
+from src.clients import google_maps
+from src.clients.google_maps import RouteInfo
+from src.schemas.shipment import FacilityDetails
 
 router = APIRouter(
     prefix="/shipments",
@@ -38,6 +43,12 @@ router = APIRouter(
 
 BASE_RATE = 70000
 DURATION = 2
+CONTAINER_RETURNING = True
+DJIBOUTI_KALITY_BASE = 750
+DJIBOUTI_MOJO_BASE = 730
+RATE_MULTIPLIER = 1.1
+KALITY = "kality"
+MOJO = "mojo"
 
 
 def generate_random_reference_number() -> str:
@@ -50,12 +61,46 @@ def generate_reference_number() -> str:
     return "-".join([prefix, today, generate_random_reference_number()])
 
 
-def get_base_rate() -> float:
-    return BASE_RATE
+def get_initial_base_rate(
+    pickup_facility: FacilityDetails,
+    delivery_facility: FacilityDetails,
+    weights: int,
+    returning_container: bool,
+    truck_type: TruckType,
+) -> Optional[int]:
+    base_rate = 0
+    if pickup_facility.country == "Djibouti":
+        if delivery_facility.country == "Ethiopia":
+            if KALITY in delivery_facility.address.lower():
+                base_rate += weights * DJIBOUTI_KALITY_BASE
+            elif MOJO in delivery_facility.address.lower():
+                base_rate += weights * DJIBOUTI_MOJO_BASE
+        else:
+            return None
+        if returning_container:
+            base_rate += 10000
+        return int(base_rate * RATE_MULTIPLIER)
+    else:
+        if truck_type == TruckType.Flatbed:
+            if returning_container:
+                return int(70000 * RATE_MULTIPLIER)
+            return int(30000 * RATE_MULTIPLIER)
+        elif truck_type == TruckType.Trailer:
+            if returning_container:
+                return int(50000 * RATE_MULTIPLIER)
+            return int(25000 * RATE_MULTIPLIER)
 
 
-def get_duration() -> int:
-    return DURATION
+def calculate_route(pickup_facility: FacilityDetails, delivery_facility: FacilityDetails) -> Optional[RouteInfo]:
+    client = google_maps.client()
+    pickup = [pickup_facility.address, pickup_facility.region, pickup_facility.country]
+    delivery = [delivery_facility.address, delivery_facility.region, delivery_facility.country]
+    origin = ", ".join([i for i in pickup if i])
+    destination = ", ".join([i for i in delivery if i])
+
+    route_info = client.get_route_distance_time(origin, destination)
+
+    return route_info
 
 
 def add_new_address(sess: Session, address: str, auth_user: Shipper) -> None:
@@ -162,14 +207,31 @@ def get_shipment(
     )
 
 
+# @router.post("/getRouteInfo")
+# def get_route_info(shipment_base: ShipmentBase, auth_user: Shipper = Depends(auth_user)) -> CustomORJSONResponse:
+#     route_info = calculate_route(shipment_base.pickup_facility, shipment_base.delivery_facility)
+#     return CustomORJSONResponse(
+#         ShipmentRouteInfo(**route_info.model_dump()),
+#         code=status.HTTP_200_OK,
+#         msg="Route Info Calculated",
+#     )
+
+
 @router.post("/calculateBaseRate")
 def calculate_base_rate(shipment_base: ShipmentBase, auth_user: Shipper = Depends(auth_user)) -> CustomORJSONResponse:
-    base_rate = get_base_rate()
-    duration = get_duration()
+    base_rate = get_initial_base_rate(
+        shipment_base.pickup_facility,
+        shipment_base.delivery_facility,
+        shipment_base.weights,
+        shipment_base.returning_container,
+        shipment_base.truck_type,
+    )
+    route_info = calculate_route(shipment_base.pickup_facility, shipment_base.delivery_facility)
+
     return CustomORJSONResponse(
-        ShipmentBaseRate(**shipment_base.model_dump(), base_rate=base_rate, duration=duration),
+        ShipmentBaseRate(**shipment_base.model_dump(), base_rate=base_rate, route_info=route_info),
         code=status.HTTP_200_OK,
-        msg="Base Rate and Duration Calculated",
+        msg="Base Rate Calculated",
     )
 
 
@@ -178,6 +240,7 @@ def create_shipment(
     shipment_create: ShipmentCreate, sess: Session = Depends(get_session), auth_user: Shipper = Depends(auth_user)
 ) -> CustomORJSONResponse:
     reference_number = generate_reference_number()
+    print(shipment_create)
     shipment = Shipment(
         **shipment_create.model_dump(exclude_unset=True, exclude_none=True),
         reference_number=reference_number,
@@ -215,10 +278,6 @@ def update_shipment_facilities(
 
     shipment.pickup_facility = facility_update.pickup_facility
     shipment.delivery_facility = facility_update.delivery_facility
-
-    shipment.base_rate = get_base_rate()
-    duration = get_duration()
-    shipment.delivery_date = shipment.pickup_date + timedelta(days=duration)
 
     sess.commit()
     shipment_resp = ShipmentSchema.model_validate(shipment)
@@ -259,3 +318,19 @@ def finalize_shipment(
         code=status.HTTP_200_OK,
         msg="Shipment finalized and details updated",
     )
+
+
+# if __name__ == "__main__":
+#     from uuid import uuid4
+#     from src.schemas.shipment import FacilityDetails
+#     from src.schemas.shipment import LoadPriority
+
+#     shipment_base = ShipmentBase(
+#         shipper_id=uuid4(),
+#         truck_type=TruckType.Flatbed,
+#         pickup_facility=FacilityDetails(country="Djibouti", region="Djibouti City", address="Port of Doraleh"),
+#         delivery_facility=FacilityDetails(country="Ethiopia", region="Addis Ababa", address="Kality Port and Terminal"),
+#         load_priority=LoadPriority.Normal,
+#     )
+#     route_info = calculate_route(shipment_base.pickup_facility, shipment_base.delivery_facility)
+#     print(route_info)

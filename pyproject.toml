@@ -24,6 +24,7 @@ email-validator = "^2.2.0"
 pyjwt = "^2.9.0"
 fastapi-pagination = "^0.12.34"
 pyinstaller = "^6.11.1"
+googlemaps = "^4.10.0"
 
 [tool.poetry.group.dev.dependencies]
 isort = "^5.13.2"

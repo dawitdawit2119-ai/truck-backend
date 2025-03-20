@@ -34,6 +34,7 @@ class Config(BaseModel):
     MAIL_FROM: EmailStr
     MAIL_PORT: int
     MAIL_SERVER: str
+    GOOGLE_MAPS_API_KEY: str
 
 
 def parse_dotenv(os_environ: MutableMapping[str, str] = os.environ) -> Config:

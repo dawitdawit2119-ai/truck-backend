@@ -11,13 +11,14 @@ from pydantic import Field
 from src.constants import LoadPriority
 from src.constants import TruckType
 from src.schemas.common import CommonBaseModel
+from pydantic import field_validator
 
 
 class FacilityDetails(CommonBaseModel):
     country: str
     region: str
     name: Optional[str] = None
-    address: Optional[str] = None
+    address: str
     contact_name: Optional[str] = None
     contact_phone_number: Optional[str] = None
     contact_email: Optional[EmailStr] = None
@@ -25,6 +26,13 @@ class FacilityDetails(CommonBaseModel):
         description="appointment scheduled: 10:00 AM Jan 1st, 2025 or first come first served", default=None
     )
     notes: Optional[str] = None
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def strip_strings(cls, v):
+        if isinstance(v, str):
+            return v.strip()
+        return v
 
 
 class ShipmentFacilityUpdate(CommonBaseModel):
@@ -47,7 +55,6 @@ class PackagingDetails(CommonBaseModel):
 class ShipmentDetails(CommonBaseModel):
     customer_reference_number: str
     bill_of_lading_number: str
-    weights: float
     commodity: str
     packaging: PackagingDetails
     pickup_number: str
@@ -60,15 +67,36 @@ class ShipmentBase(CommonBaseModel):
     pickup_facility: FacilityDetails
     delivery_facility: FacilityDetails
     load_priority: LoadPriority = Field(description="Options: 1-Low, 2-Normal, 3-High.")
+    weights: int
+    returning_container: bool
 
 
-class ShipmentBaseRate(ShipmentBase):
-    base_rate: float
+class LatLng(CommonBaseModel):
+    latitude: float
+    longitude: float
+
+
+class RouteInfo(CommonBaseModel):
+    """
+    Object representing route details including distance (km) and driving duration (days: 8 working hours per day).
+    """
+
+    origin_coords: LatLng
+    destination_coords: LatLng
+    distance: float
     duration: int
 
 
-class ShipmentCreate(ShipmentBase):
-    base_rate: float
+class ShipmentRouteInfo(ShipmentBase):
+    route_info: RouteInfo
+
+
+class ShipmentBaseRate(ShipmentBase):
+    base_rate: int
+    route_info: RouteInfo
+
+
+class ShipmentCreate(ShipmentBaseRate):
     pickup_date: date
     delivery_date: date
 

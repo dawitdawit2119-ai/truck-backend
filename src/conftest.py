@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
-
+from unittest import mock
 from src.constants import VerificationCodeType
 from src.core.db import get_session_registry
 from src.core.dt import now_utc
@@ -18,6 +18,8 @@ from src.model.base import Base
 from src.model.shipper import Shipper
 from src.model.verification_code import VerificationCode
 from src.routers.auth import hash_password
+from src.clients.google_maps import GoogleMapsClient
+from src.clients import google_maps
 
 
 def get_test_client(cookies: dict[str, str] = {}) -> TestClient:
@@ -111,3 +113,11 @@ def base_verification_codes(test_db_session: Session) -> tuple[VerificationCode,
     test_db_session.commit()
 
     return (verification_code1, verification_code2)
+
+
+@pytest.fixture
+def google_maps_mock() -> Iterator[GoogleMapsClient]:
+    mocked_client = mock.Mock(spec=GoogleMapsClient)
+    google_maps._client = mocked_client
+    yield mocked_client
+    google_maps._client = None
