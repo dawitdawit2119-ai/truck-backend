@@ -1,0 +1,47 @@
+from typing import Any
+
+import boto3
+
+from src.core.config import CONFIG
+from src.core.config import Env
+from fastapi import UploadFile
+
+
+class S3Client:
+    def __init__(self, region_name: str = "us-east-1") -> None:
+        if CONFIG.ENV is Env.LOCAL_TEST:
+            boto_session = boto3.Session(
+                aws_access_key_id="testing",
+                aws_secret_access_key="testing",
+                aws_session_token="testing",
+                region_name="us-east-1",
+            )
+        else:
+            boto_session = boto3.Session(
+                region_name="us-east-1",
+            )
+
+        self.client = boto_session.client("s3", region_name=region_name)
+
+    def upload_file(self, file: UploadFile, key_prefix: str):
+        _, file_ext = file.filename.split(".")
+        file_key = f"{key_prefix}.{file_ext}"
+        self.client.upload_fileobj(file.file, CONFIG.SHIPPER_S3_BUCKET, file_key, ExtraArgs={"ACL": "private"})
+
+    def find_obejct_keys(self, key_prefix: str):
+        return self.client.list_objects_v2(Bucket=CONFIG.SHIPPER_S3_BUCKET, Prefix=key_prefix)
+
+    def generate_presigned_url(self, key: str, expiration_seconds: int = 3600):
+        return self.client.generate_presigned_url(
+            "get_object", Params={"Bucket": CONFIG.SHIPPER_S3_BUCKET, "Key": key}, ExpiresIn=expiration_seconds
+        )
+
+
+_client = None
+
+
+def client() -> S3Client:
+    global _client
+    if _client is None:
+        _client = S3Client()
+    return _client

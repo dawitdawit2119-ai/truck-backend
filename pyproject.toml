@@ -25,6 +25,8 @@ pyjwt = "^2.9.0"
 fastapi-pagination = "^0.12.34"
 pyinstaller = "^6.11.1"
 googlemaps = "^4.10.0"
+boto3 = "^1.37.17"
+python-multipart = "^0.0.20"
 
 [tool.poetry.group.dev.dependencies]
 isort = "^5.13.2"

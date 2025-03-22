@@ -55,3 +55,10 @@ class Shipper(ShipperBase):
 
 class ShipperResp(CommonResp):
     shipper: Shipper | list[Shipper] = Field(alias="Shipper")
+
+
+class VerificationFileUrl(CommonBaseModel):
+    id_front: str
+    id_back: str
+    license_front: str
+    license_back: str

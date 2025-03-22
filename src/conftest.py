@@ -21,6 +21,8 @@ from src.model.base import Base
 from src.model.shipper import Shipper
 from src.model.verification_code import VerificationCode
 from src.routers.auth import hash_password
+from src.clients.s3 import S3Client
+from src.clients import s3
 
 
 def get_test_client(cookies: dict[str, str] = {}) -> TestClient:
@@ -122,3 +124,11 @@ def google_maps_mock() -> Iterator[GoogleMapsClient]:
     google_maps._client = mocked_client
     yield mocked_client
     google_maps._client = None
+
+
+@pytest.fixture
+def s3_client_mock() -> Iterator[S3Client]:
+    mocked_client = mock.Mock(spec=S3Client)
+    s3._client = mocked_client
+    yield mocked_client
+    s3._client = None

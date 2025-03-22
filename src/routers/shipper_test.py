@@ -15,6 +15,8 @@ from src.routers.auth import create_access_token
 from src.schemas.common import PageParams
 from src.schemas.shipper import ShipperCreate
 from src.schemas.shipper import ShipperUpdate
+from typing import Iterator
+from unittest.mock import MagicMock
 
 test_client = TestClient(app)
 
@@ -251,3 +253,80 @@ def test_update_shipper_failed_extra_field(test_db_session: Session, base_shippe
     )
 
     assert response.status_code == 422, response.text
+
+
+def test_upload_verification_docs(
+    test_db_session: Session, base_shippers: tuple[Shipper, ...], s3_client_mock: Iterator[MagicMock]
+):
+    shipper = base_shippers[0]
+    assert shipper.verification_docs_key is None
+    access_token = create_access_token(
+        data={"sub": str(shipper.id)},
+        expires_delta=timedelta(days=1),
+    )
+
+    # Mock S3 methods
+    s3_client_mock.upload_file = MagicMock()
+
+    # Simulate file uploads
+    files = {
+        "id_front": ("id_front.jpg", b"fake-image-bytes", "image/jpeg"),
+        "id_back": ("id_back.jpg", b"fake-image-bytes", "image/jpeg"),
+        "license_front": ("license_front.pdf", b"fake-pdf-bytes", "application/pdf"),
+        "license_back": ("license_back.png", b"fake-image-bytes", "image/png"),
+    }
+
+    response = get_test_client(cookies=dict(webToken=access_token)).post(
+        f"/api/v1/shippers/{shipper.id}/upload/verificationDocs",
+        cookies={"webToken": access_token},
+        files=files,
+    )
+
+    assert response.status_code == 200, response.text
+    response_data = response.json()
+    assert response_data["code"] == 200
+    assert response_data["msg"] == "Documents uploaded successfully"
+    assert s3_client_mock.upload_file.call_count == 4
+    test_db_session.refresh(shipper)
+    assert shipper.verification_docs_key is not None
+
+
+def test_get_verification_docs(
+    test_db_session: Session, base_shippers: tuple[Shipper, ...], s3_client_mock: Iterator[MagicMock]
+):
+    shipper = base_shippers[0]
+    access_token = create_access_token(
+        data={"sub": str(shipper.id)},
+        expires_delta=timedelta(days=1),
+    )
+
+    timestamp = "2025-03-20T12:34:56"
+    shipper.verification_docs_key = timestamp
+    test_db_session.commit()
+
+    # Mock S3 list and presign methods
+    s3_client_mock.find_obejct_keys.return_value = {
+        "Contents": [
+            {"Key": f"{shipper.id}/{timestamp}/id_front.jpg"},
+            {"Key": f"{shipper.id}/{timestamp}/id_back.jpg"},
+            {"Key": f"{shipper.id}/{timestamp}/license_front.pdf"},
+            {"Key": f"{shipper.id}/{timestamp}/license_back.png"},
+        ]
+    }
+    s3_client_mock.generate_presigned_url = lambda key: f"https://mock-s3/{key}"
+
+    response = get_test_client(cookies=dict(webToken=access_token)).get(
+        f"/api/v1/shippers/{shipper.id}/review/verificationDocs",
+        cookies={"webToken": access_token},
+    )
+
+    assert response.status_code == 200, response.text
+    response_data = response.json()
+    assert response_data["code"] == 200
+    assert response_data["msg"] == "Verification Docs Retrived"
+
+    data = response_data["data"]
+    assert data["idFront"] == f"https://mock-s3/{shipper.id}/{timestamp}/id_front.jpg"
+    assert data["idBack"] == f"https://mock-s3/{shipper.id}/{timestamp}/id_back.jpg"
+    assert data["licenseFront"] == f"https://mock-s3/{shipper.id}/{timestamp}/license_front.pdf"
+    assert data["licenseBack"] == f"https://mock-s3/{shipper.id}/{timestamp}/license_back.png"

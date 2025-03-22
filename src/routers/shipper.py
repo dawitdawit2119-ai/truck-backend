@@ -24,11 +24,23 @@ from src.schemas.common import SortParams
 from src.schemas.shipper import Shipper as ShipperSchema
 from src.schemas.shipper import ShipperCreate
 from src.schemas.shipper import ShipperUpdate
+from src.clients import s3
+from fastapi import UploadFile
+from fastapi import File
+from src.schemas.shipper import VerificationFileUrl
 
+ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "application/pdf", "image/heic", "image/heif"}
 router = APIRouter(
     prefix="/shippers",
     tags=["shippers"],
 )
+
+
+def validate_file_type(file: UploadFile):
+    if file.content_type not in ALLOWED_CONTENT_TYPES:
+        raise CustomHTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=f"Unsupported file type: {file.content_type}"
+        )
 
 
 @router.get("/{id}")
@@ -131,3 +143,44 @@ def register_shipper(shipper_create: ShipperCreate, sess: Session = Depends(get_
     sess.flush()
 
     return CustomORJSONResponse(code=status.HTTP_200_OK, msg="Account Registered")
+
+
+@router.post("/{id}/upload/verificationDocs")
+def upload_verification_files(
+    id: UUID,
+    id_front: UploadFile = File(...),
+    id_back: UploadFile = File(...),
+    license_front: UploadFile = File(...),
+    license_back: UploadFile = File(...),
+    # sess: Session = Depends(get_session),
+    auth_user: Shipper = Depends(auth_user),
+):
+    if auth_user.id != id:
+        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
+    files = {"id_front": id_front, "id_back": id_back, "license_front": license_front, "license_back": license_back}
+    client = s3.client()
+    now = now_utc()
+    for field_key, file in files.items():
+        validate_file_type(file)
+        key_prefix = f"{auth_user.id}/{now.isoformat()}/{field_key}"
+        client.upload_file(file, key_prefix)
+    auth_user.verification_docs_key = now.isoformat()
+
+    return CustomORJSONResponse(code=status.HTTP_200_OK, msg="Documents uploaded successfully")
+
+
+@router.get("/{id}/review/verificationDocs")
+def get_verification_docs(id: UUID, auth_user: Shipper = Depends(auth_user)):
+    if auth_user.id != id:
+        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
+
+    client = s3.client()
+    response = client.find_obejct_keys(f"{auth_user.id}/{auth_user.verification_docs_key}")
+    urls = {}
+    for obj in response.get("Contents", []):
+        file_key = obj["Key"]
+        doc_type = file_key.split("/")[2].split(".")[0]
+        presigned_url = client.generate_presigned_url(file_key)
+        urls[doc_type] = presigned_url
+
+    return CustomORJSONResponse(VerificationFileUrl(**urls), code=status.HTTP_200_OK, msg="Verification Docs Retrived")
