@@ -1,5 +1,7 @@
 import uuid
 from datetime import timedelta
+from typing import Iterator
+from unittest.mock import MagicMock
 
 import pytest
 from fastapi.testclient import TestClient
@@ -15,8 +17,6 @@ from src.routers.auth import create_access_token
 from src.schemas.common import PageParams
 from src.schemas.shipper import ShipperCreate
 from src.schemas.shipper import ShipperUpdate
-from typing import Iterator
-from unittest.mock import MagicMock
 
 test_client = TestClient(app)
 
@@ -257,7 +257,7 @@ def test_update_shipper_failed_extra_field(test_db_session: Session, base_shippe
 
 def test_upload_verification_docs(
     test_db_session: Session, base_shippers: tuple[Shipper, ...], s3_client_mock: Iterator[MagicMock]
-):
+) -> None:
     shipper = base_shippers[0]
     assert shipper.verification_docs_key is None
     access_token = create_access_token(
@@ -266,7 +266,7 @@ def test_upload_verification_docs(
     )
 
     # Mock S3 methods
-    s3_client_mock.upload_file = MagicMock()
+    s3_client_mock.upload_file = MagicMock()  # type: ignore[attr-defined]
 
     # Simulate file uploads
     files = {
@@ -286,14 +286,14 @@ def test_upload_verification_docs(
     response_data = response.json()
     assert response_data["code"] == 200
     assert response_data["msg"] == "Documents uploaded successfully"
-    assert s3_client_mock.upload_file.call_count == 4
+    assert s3_client_mock.upload_file.call_count == 4  # type: ignore[attr-defined]
     test_db_session.refresh(shipper)
     assert shipper.verification_docs_key is not None
 
 
 def test_get_verification_docs(
     test_db_session: Session, base_shippers: tuple[Shipper, ...], s3_client_mock: Iterator[MagicMock]
-):
+) -> None:
     shipper = base_shippers[0]
     access_token = create_access_token(
         data={"sub": str(shipper.id)},
@@ -305,7 +305,7 @@ def test_get_verification_docs(
     test_db_session.commit()
 
     # Mock S3 list and presign methods
-    s3_client_mock.find_obejct_keys.return_value = {
+    s3_client_mock.find_obejct_keys.return_value = {  # type: ignore[attr-defined]
         "Contents": [
             {"Key": f"{shipper.id}/{timestamp}/id_front.jpg"},
             {"Key": f"{shipper.id}/{timestamp}/id_back.jpg"},
@@ -313,7 +313,7 @@ def test_get_verification_docs(
             {"Key": f"{shipper.id}/{timestamp}/license_back.png"},
         ]
     }
-    s3_client_mock.generate_presigned_url = lambda key: f"https://mock-s3/{key}"
+    s3_client_mock.generate_presigned_url = lambda key: f"https://mock-s3/{key}"  # type: ignore[attr-defined]
 
     response = get_test_client(cookies=dict(webToken=access_token)).get(
         f"/api/v1/shippers/{shipper.id}/review/verificationDocs",

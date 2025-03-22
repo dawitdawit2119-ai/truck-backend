@@ -1,10 +1,10 @@
 from typing import Any
 
 import boto3
+from fastapi import UploadFile
 
 from src.core.config import CONFIG
 from src.core.config import Env
-from fastapi import UploadFile
 
 
 class S3Client:
@@ -23,15 +23,15 @@ class S3Client:
 
         self.client = boto_session.client("s3", region_name=region_name)
 
-    def upload_file(self, file: UploadFile, key_prefix: str):
-        _, file_ext = file.filename.split(".")
+    def upload_file(self, file: UploadFile, key_prefix: str) -> None:
+        _, file_ext = file.filename.split(".")  # type: ignore[union-attr]
         file_key = f"{key_prefix}.{file_ext}"
         self.client.upload_fileobj(file.file, CONFIG.SHIPPER_S3_BUCKET, file_key, ExtraArgs={"ACL": "private"})
 
-    def find_obejct_keys(self, key_prefix: str):
+    def find_obejct_keys(self, key_prefix: str) -> Any:
         return self.client.list_objects_v2(Bucket=CONFIG.SHIPPER_S3_BUCKET, Prefix=key_prefix)
 
-    def generate_presigned_url(self, key: str, expiration_seconds: int = 3600):
+    def generate_presigned_url(self, key: str, expiration_seconds: int = 3600) -> Any:
         return self.client.generate_presigned_url(
             "get_object", Params={"Bucket": CONFIG.SHIPPER_S3_BUCKET, "Key": key}, ExpiresIn=expiration_seconds
         )

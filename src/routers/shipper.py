@@ -2,6 +2,8 @@ from uuid import UUID
 
 from fastapi import APIRouter
 from fastapi import Depends
+from fastapi import File
+from fastapi import UploadFile
 from fastapi import status
 
 # from fastapi.responses import RedirectResponse
@@ -10,6 +12,7 @@ from sqlalchemy import desc
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
+from src.clients import s3
 from src.constants import VerificationCodeType
 from src.core.db import get_session
 from src.core.dt import now_utc
@@ -24,9 +27,6 @@ from src.schemas.common import SortParams
 from src.schemas.shipper import Shipper as ShipperSchema
 from src.schemas.shipper import ShipperCreate
 from src.schemas.shipper import ShipperUpdate
-from src.clients import s3
-from fastapi import UploadFile
-from fastapi import File
 from src.schemas.shipper import VerificationFileUrl
 
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "application/pdf", "image/heic", "image/heif"}
@@ -36,10 +36,10 @@ router = APIRouter(
 )
 
 
-def validate_file_type(file: UploadFile):
+def validate_file_type(file: UploadFile) -> None:
     if file.content_type not in ALLOWED_CONTENT_TYPES:
         raise CustomHTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail=f"Unsupported file type: {file.content_type}"
+            status_code=status.HTTP_400_BAD_REQUEST, msg=f"Unsupported file type: {file.content_type}"
         )
 
 
@@ -152,9 +152,9 @@ def upload_verification_files(
     id_back: UploadFile = File(...),
     license_front: UploadFile = File(...),
     license_back: UploadFile = File(...),
-    # sess: Session = Depends(get_session),
+    sess: Session = Depends(get_session),
     auth_user: Shipper = Depends(auth_user),
-):
+) -> CustomORJSONResponse:
     if auth_user.id != id:
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
     files = {"id_front": id_front, "id_back": id_back, "license_front": license_front, "license_back": license_back}
@@ -165,12 +165,13 @@ def upload_verification_files(
         key_prefix = f"{auth_user.id}/{now.isoformat()}/{field_key}"
         client.upload_file(file, key_prefix)
     auth_user.verification_docs_key = now.isoformat()
+    sess.flush()
 
     return CustomORJSONResponse(code=status.HTTP_200_OK, msg="Documents uploaded successfully")
 
 
 @router.get("/{id}/review/verificationDocs")
-def get_verification_docs(id: UUID, auth_user: Shipper = Depends(auth_user)):
+def get_verification_docs(id: UUID, auth_user: Shipper = Depends(auth_user)) -> CustomORJSONResponse:
     if auth_user.id != id:
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
 
