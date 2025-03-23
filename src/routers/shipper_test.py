@@ -278,7 +278,6 @@ def test_upload_verification_docs(
 
     response = get_test_client(cookies=dict(webToken=access_token)).post(
         f"/api/v1/shippers/{shipper.id}/upload/verificationDocs",
-        cookies={"webToken": access_token},
         files=files,
     )
 
@@ -317,7 +316,6 @@ def test_get_verification_docs(
 
     response = get_test_client(cookies=dict(webToken=access_token)).get(
         f"/api/v1/shippers/{shipper.id}/review/verificationDocs",
-        cookies={"webToken": access_token},
     )
 
     assert response.status_code == 200, response.text
