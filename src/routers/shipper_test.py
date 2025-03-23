@@ -313,7 +313,7 @@ def test_get_verification_docs(
             {"Key": f"{shipper.id}/{timestamp}/license_back.png"},
         ]
     }
-    s3_client_mock.generate_presigned_url = lambda key: f"https://mock-s3/{key}"  # type: ignore[attr-defined]
+    s3_client_mock.get_presigned_url_read = lambda key: f"https://mock-s3/{key}"  # type: ignore[attr-defined]
 
     response = get_test_client(cookies=dict(webToken=access_token)).get(
         f"/api/v1/shippers/{shipper.id}/review/verificationDocs",
