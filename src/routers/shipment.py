@@ -338,13 +338,13 @@ def cancel_shipment(
     if shipment.shipper_id != auth_user.id:
         raise CustomHTTPException(status_code=status.HTTP_403_FORBIDDEN, msg="Not authorized to update this shipment")
 
-    if shipment.pickup_date - now_utc_date() > timedelta(days=1) or not shipment.is_finalized:
-        shipment.shipping_status = ShippingStatus.Canceled
-    else:
+    if shipment.pickup_date - now_utc_date() < timedelta(days=1) and shipment.is_finalized:
         raise CustomHTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            msg="Shipment cannot be canceled within 24 hours, please contact customer service for further assistance",
+            msg="Finalized shipment cannot be canceled within 24 hours, please contact customer service for further assistance",
         )
+
+    shipment.shipping_status = ShippingStatus.Canceled
 
     return CustomORJSONResponse(
         ShipmentSchema.model_validate(shipment),

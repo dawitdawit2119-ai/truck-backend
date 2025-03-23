@@ -673,7 +673,7 @@ def test_shipment_cancel_failed_within_24_hours(
     response_body = response.json()
     assert (
         response_body["msg"]
-        == "Shipment cannot be canceled within 24 hours, please contact customer service for further assistance"
+        == "Finalized shipment cannot be canceled within 24 hours, please contact customer service for further assistance"
     )
     assert response_body["data"] is None
 
