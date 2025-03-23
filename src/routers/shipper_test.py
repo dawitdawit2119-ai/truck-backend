@@ -44,7 +44,9 @@ def test_get_by_id(test_db_session: Session, base_shippers: tuple[Shipper, ...])
     )
     assert response.status_code == 200, response.text
     response_body = response.json()
-
+    assert response_body["data"]["uploadedVerificationDocs"] is None
+    assert response_body["data"]["isActive"] is True
+    assert response_body["data"]["isVerified"] is False
     assert response_body["data"]["email"] == "test@example.com"
 
 
@@ -109,7 +111,8 @@ def test_register_shipper(test_db_session: Session, verification_codes: tuple[Ve
 
     shipper = test_db_session.query(Shipper).filter(Shipper.email == shipper_create.email).one()
     assert shipper.is_verified is False
-    assert shipper.is_active is False
+    assert shipper.is_active is True
+    assert shipper.uploaded_verification_docs is None
     assert shipper.first_name == "testerfirst"
     assert shipper.last_name == "testerlast"
     assert shipper.phone_number == "+19999999999"
@@ -288,6 +291,7 @@ def test_upload_verification_docs(
     assert s3_client_mock.upload_file.call_count == 4  # type: ignore[attr-defined]
     test_db_session.refresh(shipper)
     assert shipper.verification_docs_key is not None
+    assert shipper.uploaded_verification_docs is True
 
 
 def test_get_verification_docs(

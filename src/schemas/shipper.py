@@ -51,6 +51,9 @@ class ShipperUpdate(ShipperBase):
 
 class Shipper(ShipperBase):
     id: UUID
+    is_verified: bool
+    is_active: bool
+    uploaded_verification_docs: Optional[bool]
 
 
 class ShipperResp(CommonResp):

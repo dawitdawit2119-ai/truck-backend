@@ -30,6 +30,7 @@ class Shipper(Base):
     is_active: Mapped[bool] = mapped_column(default=False)
     logged_out: Mapped[Optional[bool]]
     verification_docs_key: Mapped[Optional[str]]
+    uploaded_verification_docs: Mapped[Optional[bool]]
 
     created_at: Mapped[datetime] = mapped_column(default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(default=now_utc, onupdate=now_utc)

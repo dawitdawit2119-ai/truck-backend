@@ -136,7 +136,10 @@ def register_shipper(shipper_create: ShipperCreate, sess: Session = Depends(get_
     shipper_create.account_password = hash_password(shipper_create.account_password)
 
     new_shipper = Shipper(
-        **shipper_create.model_dump(exclude_unset=True, exclude={"verification_code"}), created_by=1, updated_by=1
+        **shipper_create.model_dump(exclude_unset=True, exclude={"verification_code"}),
+        is_active=True,
+        created_by=1,
+        updated_by=1,
     )
 
     sess.add(new_shipper)
@@ -164,7 +167,10 @@ def upload_verification_files(
         validate_file_type(file)
         key_prefix = f"{auth_user.id}/{now.isoformat()}/{field_key}"
         client.upload_file(file, key_prefix)
+
     auth_user.verification_docs_key = now.isoformat()
+    auth_user.uploaded_verification_docs = True
+
     sess.flush()
 
     return CustomORJSONResponse(code=status.HTTP_200_OK, msg="Documents uploaded successfully")
