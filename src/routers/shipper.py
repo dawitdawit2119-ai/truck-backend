@@ -29,7 +29,7 @@ from src.schemas.shipper import ShipperCreate
 from src.schemas.shipper import ShipperUpdate
 from src.schemas.shipper import VerificationFileUrl
 
-ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "application/pdf", "image/heic", "image/heif"}
+ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "application/pdf", "image/heic", "image/heif", "text/html"}
 router = APIRouter(
     prefix="/shippers",
     tags=["shippers"],
@@ -181,7 +181,7 @@ def get_verification_docs(id: UUID, auth_user: Shipper = Depends(auth_user)) -> 
     for obj in response.get("Contents", []):
         file_key = obj["Key"]
         doc_type = file_key.split("/")[2].split(".")[0]
-        presigned_url = client.generate_presigned_url(file_key)
+        presigned_url = client.get_presigned_url_read(file_key)
         urls[doc_type] = presigned_url
 
     return CustomORJSONResponse(VerificationFileUrl(**urls), code=status.HTTP_200_OK, msg="Verification Docs Retrived")
