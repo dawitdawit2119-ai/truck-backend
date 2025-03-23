@@ -338,7 +338,7 @@ def cancel_shipment(
     if shipment.shipper_id != auth_user.id:
         raise CustomHTTPException(status_code=status.HTTP_403_FORBIDDEN, msg="Not authorized to update this shipment")
 
-    if shipment.pickup_date - now_utc_date() > timedelta(days=1):
+    if shipment.pickup_date - now_utc_date() > timedelta(days=1) or not shipment.is_finalized:
         shipment.shipping_status = ShippingStatus.Canceled
     else:
         raise CustomHTTPException(
