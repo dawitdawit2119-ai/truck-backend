@@ -66,18 +66,51 @@ def shipments(test_db_session: Session, base_shippers: tuple[Shipper, ...]) -> t
             distance=880.0,
             duration=2,
         ),
-        shipping_status=ShippingStatus.NeedsAttention,
+        is_finalized=True,
+        shipping_status=ShippingStatus.Upcoming,
         pickup_facility=FacilityDetails(country="test pc", region="test pr", address="hello pickup"),
         delivery_facility=FacilityDetails(country="test dc", region="test dr", address="hello delivery"),
         created_by=1,
         updated_by=1,
     )
 
+    shipment3 = Shipment(
+        reference_number=generate_reference_number(),
+        shipper_id=base_shippers[0].id,
+        truck_type=TruckType.Flatbed,
+        load_priority=LoadPriority.Normal,
+        pickup_date=now_utc_date(),
+        delivery_date=now_utc_date() + timedelta(days=2),
+        base_rate=100000.0,
+        weights=300,
+        returning_container=False,
+        route_info=RouteInfo(
+            origin_coords=LatLng(latitude=11.5938528, longitude=43.1056507),
+            destination_coords=LatLng(latitude=8.9409796, longitude=38.7674735),
+            distance=880.0,
+            duration=2,
+        ),
+        is_finalized=True,
+        shipping_status=ShippingStatus.Upcoming,
+        pickup_facility=FacilityDetails(country="test pc", region="test pr", address="hello pickup"),
+        delivery_facility=FacilityDetails(country="test dc", region="test dr", address="hello delivery"),
+        shipment_details=ShipmentDetails(
+            customer_reference_number="WT-asfasdf",
+            bill_of_lading_number="BOL1234",
+            commodity="Raw Materials",
+            packaging=PackagingDetails(packaging_type=PackagingType.Container, amount=2),
+            pickup_number="Pickup1234",
+            delivery_number="Delivery1234",
+        ),
+        created_by=1,
+        updated_by=1,
+    )
     test_db_session.add(shipment1)
     test_db_session.add(shipment2)
+    test_db_session.add(shipment3)
     test_db_session.commit()
 
-    return shipment1, shipment2
+    return shipment1, shipment2, shipment3
 
 
 def test_base_rate_calculation(base_shippers: tuple[Shipper, ...], google_maps_mock: GoogleMapsClient) -> None:
@@ -508,7 +541,7 @@ def test_get_shipments(
     assert "id" in first_shipment
     assert "referenceNumber" in first_shipment
     assert "shipperId" in first_shipment
-    assert first_shipment["shippingStatus"] == 5
+    assert first_shipment["shippingStatus"] == ShippingStatus.Upcoming.value
 
 
 def test_get_shipments_with_status(
@@ -528,7 +561,7 @@ def test_get_shipments_with_status(
     assert isinstance(shipments_data["list"], list)
 
     # Ensure at least one shipment exists
-    assert len(shipments_data["list"]) == 0
+    assert len(shipments_data["list"]) == 2
 
 
 def test_get_single_shipment(
@@ -621,12 +654,12 @@ def test_shipment_counts(
     response_body = response.json()
 
     assert response_body["msg"] == "Shipment Counts Returned"
-    assert response_body["data"]["total"] == 2
-    assert response_body["data"]["needsAttention"] == 2
+    assert response_body["data"]["total"] == 3
+    assert response_body["data"]["needsAttention"] == 1
     assert response_body["data"]["inProgress"] == 0
     assert response_body["data"]["past"] == 0
     assert response_body["data"]["canceled"] == 0
-    assert response_body["data"]["upcoming"] == 0
+    assert response_body["data"]["upcoming"] == 2
 
 
 def test_shipment_cancel_failed_within_24_hours(
@@ -635,7 +668,7 @@ def test_shipment_cancel_failed_within_24_hours(
     shipper = base_shippers[0]
     access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=1))
     client = get_test_client(cookies={"webToken": access_token})
-    response = client.put(f"/api/v1/shipments/{shipments[0].id}/cancel")
+    response = client.put(f"/api/v1/shipments/{shipments[2].id}/cancel")
     assert response.status_code == 403, response.text
     response_body = response.json()
     assert (
@@ -659,3 +692,16 @@ def test_shipment_cancel_success(
     updated_shipment = shipments[1]
     test_db_session.refresh(updated_shipment)
     assert updated_shipment.shipping_status == ShippingStatus.Canceled
+
+
+def test_shipment_cancel_needs_attention_good(
+    test_db_session: Session, base_shippers: tuple[Shipper, ...], shipments: tuple[Shipment, ...]
+) -> None:
+    shipper = base_shippers[0]
+    access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=1))
+    client = get_test_client(cookies={"webToken": access_token})
+    response = client.put(f"/api/v1/shipments/{shipments[0].id}/cancel")
+    assert response.status_code == 200, response.text
+    response_body = response.json()
+    assert response_body["msg"] == "Shipment Canceled"
+    assert response_body["data"]["shippingStatus"] == 4
