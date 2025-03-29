@@ -6,11 +6,14 @@ from uuid import UUID
 
 from fastapi import APIRouter
 from fastapi import Depends
+from fastapi import File
 from fastapi import Query
+from fastapi import UploadFile
 from fastapi import status
 from sqlalchemy.orm import Session
 
 from src.clients import google_maps
+from src.clients import s3
 from src.constants import ShippingStatus
 from src.constants import TruckType
 from src.core.db import get_session
@@ -24,6 +27,7 @@ from src.model.shipper import Shipper
 from src.routers.responses import CustomORJSONResponse
 from src.schemas.common import PageParams
 from src.schemas.common import SortParams
+from src.schemas.shipment import BolDoc
 from src.schemas.shipment import FacilityDetails
 from src.schemas.shipment import RouteInfo
 from src.schemas.shipment import Shipment as ShipmentSchema
@@ -33,6 +37,16 @@ from src.schemas.shipment import ShipmentCount
 from src.schemas.shipment import ShipmentCreate
 from src.schemas.shipment import ShipmentDetails
 from src.schemas.shipment import ShipmentFacilityUpdate
+
+ALLOWED_CONTENT_TYPES = {"application/pdf"}
+
+
+def validate_file_type(file: UploadFile) -> None:
+    if file.content_type not in ALLOWED_CONTENT_TYPES:
+        raise CustomHTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, msg=f"Unsupported file type: {file.content_type}"
+        )
+
 
 router = APIRouter(
     prefix="/shipments",
@@ -245,7 +259,6 @@ def create_shipment(
     shipment_create: ShipmentCreate, sess: Session = Depends(get_session), auth_user: Shipper = Depends(auth_user)
 ) -> CustomORJSONResponse:
     reference_number = generate_reference_number()
-    print(shipment_create)
     shipment = Shipment(
         **shipment_create.model_dump(exclude_unset=True, exclude_none=True),
         reference_number=reference_number,
@@ -341,7 +354,8 @@ def cancel_shipment(
     if shipment.pickup_date - now_utc_date() < timedelta(days=1) and shipment.is_finalized:
         raise CustomHTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            msg="Finalized shipment cannot be canceled within 24 hours, please contact customer service for further assistance",
+            msg="Finalized shipment cannot be canceled within 24 hours, "
+            "please contact customer service for further assistance",
         )
 
     shipment.shipping_status = ShippingStatus.Canceled
@@ -351,3 +365,58 @@ def cancel_shipment(
         code=status.HTTP_200_OK,
         msg="Shipment Canceled",
     )
+
+
+@router.put("/{shipment_id}/bolDoc")
+def upload_bol_docs(
+    shipment_id: UUID,
+    bol_doc: UploadFile = File(...),
+    sess: Session = Depends(get_session),
+    auth_user: Shipper = Depends(auth_user),
+) -> CustomORJSONResponse:
+    shipment = sess.query(Shipment).filter(Shipment.id == shipment_id).one_or_none()
+    if not shipment:
+        raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Shipment not found")
+
+    if shipment.shipper_id != auth_user.id:
+        raise CustomHTTPException(status_code=status.HTTP_403_FORBIDDEN, msg="Not authorized to update this shipment")
+    validate_file_type(bol_doc)
+    client = s3.client()
+    file_name = "".join(bol_doc.filename.split(".")[:-1]) if bol_doc.filename else "bol"
+    key = f"{shipment.id}/bol/{file_name}"
+    client.upload_file(bol_doc, key)
+
+    shipment.uploaded_bol = True
+    sess.commit()
+
+    return CustomORJSONResponse(
+        code=status.HTTP_200_OK,
+        msg="BOL uploaded",
+    )
+
+
+@router.get("/{shipment_id}/bolDoc")
+def get_bol_doc(
+    shipment_id: UUID,
+    sess: Session = Depends(get_session),
+    auth_user: Shipper = Depends(auth_user),
+) -> CustomORJSONResponse:
+    shipment = sess.query(Shipment).filter(Shipment.id == shipment_id).one_or_none()
+    if not shipment:
+        raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Shipment not found")
+
+    if shipment.shipper_id != auth_user.id:
+        raise CustomHTTPException(status_code=status.HTTP_403_FORBIDDEN, msg="Not authorized to update this shipment")
+
+    client = s3.client()
+    key_prefix = f"{shipment.id}/bol"
+    response = client.find_obejct_keys(key_prefix)
+
+    try:
+        file_key = response.get("Contents", [])[0]["Key"]
+        presigned_url = client.get_presigned_url_read(file_key)
+
+        return CustomORJSONResponse(BolDoc(doc_url=presigned_url), code=status.HTTP_200_OK, msg="BOL Retrived")
+
+    except Exception:
+        raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="No BOL found")

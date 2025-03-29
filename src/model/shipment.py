@@ -43,6 +43,7 @@ class Shipment(Base):
     delivery_facility: Mapped[FacilityDetails] = mapped_column(PydanticJSONB(FacilityDetails), nullable=False)
     shipment_details: Mapped[ShipmentDetails] = mapped_column(PydanticJSONB(ShipmentDetails), nullable=False)
     is_finalized: Mapped[bool] = mapped_column(default=False)
+    uploaded_bol: Mapped[bool] = mapped_column(default=False)
 
     created_at: Mapped[datetime] = mapped_column(default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(default=now_utc, onupdate=now_utc)

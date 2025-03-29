@@ -112,6 +112,7 @@ class Shipment(ShipmentBase):
     delivery_facility: FacilityDetails
     shipment_details: Optional[ShipmentDetails] = None
     is_finalized: bool
+    uploaded_bol: bool
 
     created_by: int
     updated_by: int
@@ -126,3 +127,7 @@ class ShipmentCount(CommonBaseModel):
     past: int
     canceled: int
     upcoming: int
+
+
+class BolDoc(CommonBaseModel):
+    doc_url: str

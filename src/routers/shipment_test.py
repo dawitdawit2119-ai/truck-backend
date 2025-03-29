@@ -1,6 +1,7 @@
 import json
 from datetime import date
 from datetime import timedelta
+from unittest.mock import MagicMock
 
 import pytest
 from sqlalchemy.orm import Session
@@ -672,8 +673,8 @@ def test_shipment_cancel_failed_within_24_hours(
     assert response.status_code == 403, response.text
     response_body = response.json()
     assert (
-        response_body["msg"]
-        == "Finalized shipment cannot be canceled within 24 hours, please contact customer service for further assistance"
+        response_body["msg"] == "Finalized shipment cannot be canceled within 24 hours, "
+        "please contact customer service for further assistance"
     )
     assert response_body["data"] is None
 
@@ -705,3 +706,57 @@ def test_shipment_cancel_needs_attention_good(
     response_body = response.json()
     assert response_body["msg"] == "Shipment Canceled"
     assert response_body["data"]["shippingStatus"] == 4
+
+
+def test_upload_bol_doc(
+    test_db_session: Session,
+    base_shippers: tuple[Shipper, ...],
+    shipments: tuple[Shipment, ...],
+    s3_client_mock: MagicMock,
+) -> None:
+    shipper = base_shippers[0]
+    shipment = shipments[0]
+
+    access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=1))
+
+    s3_client_mock.upload_file = MagicMock()
+
+    file = {"bol_doc": ("bol.pdf", b"fake-pdf-content", "application/pdf")}
+
+    response = get_test_client(cookies=dict(webToken=access_token)).put(
+        f"/api/v1/shipments/{shipment.id}/bolDoc",
+        files=file,
+    )
+
+    assert response.status_code == 200, response.text
+    response_data = response.json()
+    assert response_data["code"] == 200
+    assert response_data["msg"] == "BOL uploaded"
+    s3_client_mock.upload_file.assert_called_once()
+
+    test_db_session.refresh(shipment)
+    assert shipment.uploaded_bol is True
+
+
+def test_get_bol_doc(
+    test_db_session: Session,
+    base_shippers: tuple[Shipper, ...],
+    shipments: tuple[Shipment, ...],
+    s3_client_mock: MagicMock,
+) -> None:
+    shipper = base_shippers[0]
+    shipment = shipments[0]
+
+    access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=1))
+
+    key = f"{shipment.id}/bol/bol-doc.pdf"
+    s3_client_mock.find_obejct_keys.return_value = {"Contents": [{"Key": key}]}
+    s3_client_mock.get_presigned_url_read = lambda k: f"https://mock-s3/{k}"
+
+    response = get_test_client(cookies=dict(webToken=access_token)).get(f"/api/v1/shipments/{shipment.id}/bolDoc")
+
+    assert response.status_code == 200, response.text
+    response_data = response.json()
+    assert response_data["code"] == 200
+    assert response_data["msg"] == "BOL Retrived"
+    assert response_data["data"]["docUrl"] == f"https://mock-s3/{key}"
