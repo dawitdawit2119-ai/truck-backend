@@ -29,7 +29,7 @@ from src.schemas.shipper import ShipperCreate
 from src.schemas.shipper import ShipperUpdate
 from src.schemas.shipper import VerificationFileUrl
 
-ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "application/pdf", "image/heic", "image/heif", "text/html"}
+ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "application/pdf", "image/heic", "image/heif"}
 router = APIRouter(
     prefix="/shippers",
     tags=["shippers"],
