@@ -11,9 +11,11 @@ from fastapi import Query
 from fastapi import UploadFile
 from fastapi import status
 from sqlalchemy.orm import Session
+from sqlalchemy.orm import joinedload
 
 from src.clients import google_maps
 from src.clients import s3
+from src.constants import ShipmentActivityType
 from src.constants import ShippingStatus
 from src.constants import TruckType
 from src.core.db import get_session
@@ -23,6 +25,7 @@ from src.core.str import convert_pascal_to_snake
 from src.middlewares.auth_user import auth_user
 from src.model.address_book_entry import AddressBookEntry
 from src.model.shipment import Shipment
+from src.model.shipment_activity import ShipmentActivity
 from src.model.shipper import Shipper
 from src.routers.responses import CustomORJSONResponse
 from src.schemas.common import PageParams
@@ -163,7 +166,7 @@ def get_shipments(
     auth_user: Shipper = Depends(auth_user),
     shipping_status: Optional[ShippingStatus] = Query(default=None, alias="shippingStatus"),
 ) -> CustomORJSONResponse:
-    query = sess.query(Shipment).filter(Shipment.shipper_id == auth_user.id)
+    query = sess.query(Shipment).options(joinedload(Shipment.activities)).filter(Shipment.shipper_id == auth_user.id)
     if shipping_status:
         query = query.filter(Shipment.shipping_status == shipping_status)
 
@@ -209,7 +212,10 @@ def get_shipment(
     shipment_id: UUID, sess: Session = Depends(get_session), auth_user: Shipper = Depends(auth_user)
 ) -> CustomORJSONResponse:
     shipment = (
-        sess.query(Shipment).filter(Shipment.id == shipment_id, Shipment.shipper_id == auth_user.id).one_or_none()
+        sess.query(Shipment)
+        .options(joinedload(Shipment.activities))
+        .filter(Shipment.id == shipment_id, Shipment.shipper_id == auth_user.id)
+        .one_or_none()
     )
 
     if not shipment:
@@ -266,7 +272,9 @@ def create_shipment(
         created_by=1,
         updated_by=1,
     )
-
+    shipment.activities = [
+        ShipmentActivity(shipment_id=shipment.id, type=ShipmentActivityType.ShipmentCreated, created_by=1, updated_by=1)
+    ]
     sess.add(shipment)
     sess.flush()
 
@@ -297,7 +305,7 @@ def update_shipment_facilities(
     shipment.pickup_facility = facility_update.pickup_facility
     shipment.delivery_facility = facility_update.delivery_facility
 
-    sess.commit()
+    sess.flush()
     shipment_resp = ShipmentSchema.model_validate(shipment)
     return CustomORJSONResponse(
         shipment_resp,
@@ -329,6 +337,11 @@ def finalize_shipment(
     shipment.is_finalized = True
     shipment.shipping_status = ShippingStatus.Upcoming
 
+    shipment.activities = [
+        ShipmentActivity(
+            shipment_id=shipment.id, type=ShipmentActivityType.ShipmentFinalized, created_by=1, updated_by=1
+        )
+    ]
     sess.commit()
 
     return CustomORJSONResponse(

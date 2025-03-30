@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from src.clients.google_maps import GoogleMapsClient
 from src.conftest import get_test_client
 from src.constants import LoadPriority
+from src.constants import ShipmentActivityType
 from src.constants import ShippingStatus
 from src.constants import TruckType
 from src.core.dt import now_utc_date
@@ -190,6 +191,9 @@ def test_create_shipment(test_db_session: Session, base_shippers: tuple[Shipper,
     assert response.status_code == 200, response.text
 
     response_body = response.json()
+
+    assert response_body["data"]["activities"][0]["type"] == ShipmentActivityType.ShipmentCreated.value
+
     shipment = test_db_session.query(Shipment).filter(Shipment.id == response_body["data"]["id"]).one()
     assert shipment.shipper_id == base_shippers[0].id
     assert shipment.shipping_status == ShippingStatus.NeedsAttention
@@ -420,6 +424,7 @@ def test_finalize_shipment_successful(
     assert response_body["data"]["shipmentDetails"]["pickupNumber"] == "PU789"
     assert response_body["data"]["shipmentDetails"]["deliveryNumber"] == "DE012"
     assert response_body["data"]["shippingStatus"] == ShippingStatus.Upcoming.value
+    assert response_body["data"]["activities"][0]["type"] == ShipmentActivityType.ShipmentFinalized.value
 
     test_db_session.refresh(updated_shipment1)
     assert updated_shipment1.is_finalized is True

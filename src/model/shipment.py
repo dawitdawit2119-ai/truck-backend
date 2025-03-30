@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import typing
 from datetime import date
 from datetime import datetime
 from uuid import UUID
@@ -10,6 +11,7 @@ from sqlalchemy import text
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped
 from sqlalchemy.orm import mapped_column
+from sqlalchemy.orm import relationship
 
 from src.constants import LoadPriority
 from src.constants import ShippingStatus
@@ -20,6 +22,9 @@ from src.model.base import PydanticJSONB
 from src.schemas.shipment import FacilityDetails
 from src.schemas.shipment import RouteInfo
 from src.schemas.shipment import ShipmentDetails
+
+if typing.TYPE_CHECKING:
+    from src.model.shipment_activity import ShipmentActivity
 
 
 class Shipment(Base):
@@ -49,3 +54,5 @@ class Shipment(Base):
     updated_at: Mapped[datetime] = mapped_column(default=now_utc, onupdate=now_utc)
     created_by: Mapped[int]
     updated_by: Mapped[int]
+
+    activities: Mapped[list["ShipmentActivity"]] = relationship(back_populates="shipment", uselist=True, lazy="select")

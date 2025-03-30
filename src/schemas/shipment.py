@@ -12,6 +12,7 @@ from pydantic import field_validator
 from src.constants import LoadPriority
 from src.constants import TruckType
 from src.schemas.common import CommonBaseModel
+from src.schemas.shipment_activity import ShipmentActivity
 
 
 class FacilityDetails(CommonBaseModel):
@@ -118,6 +119,8 @@ class Shipment(ShipmentBase):
     updated_by: int
     created_at: datetime
     updated_at: datetime
+
+    activities: Optional[list[ShipmentActivity]] = []
 
 
 class ShipmentCount(CommonBaseModel):
