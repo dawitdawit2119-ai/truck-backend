@@ -55,4 +55,6 @@ class Shipment(Base):
     created_by: Mapped[int]
     updated_by: Mapped[int]
 
-    activities: Mapped[list["ShipmentActivity"]] = relationship(back_populates="shipment", uselist=True, lazy="select")
+    activities: Mapped[list["ShipmentActivity"]] = relationship(
+        back_populates="shipment", uselist=True, lazy="selectin"
+    )
