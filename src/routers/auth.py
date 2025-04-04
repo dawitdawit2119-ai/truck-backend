@@ -108,10 +108,12 @@ def create_access_token(data: dict[str, str | datetime], expires_delta: Optional
     return encoded_jwt
 
 
-def response_with_login(shipper: Shipper, req: Request, access_token: str) -> CustomORJSONResponse:
+def response_with_login(shipper: Shipper, req: Request) -> CustomORJSONResponse:
     user_agent = req.headers.get("User-Agent", "").lower()
 
     if "mobile" in user_agent:
+        access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=30))
+        shipper.logged_out = False
         return CustomORJSONResponse(
             model=LoginRespMobile(id=shipper.id, access_token=access_token),
             code=status.HTTP_200_OK,
@@ -119,6 +121,8 @@ def response_with_login(shipper: Shipper, req: Request, access_token: str) -> Cu
         )
 
     else:
+        access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=7))
+        shipper.logged_out = False
         response = CustomORJSONResponse(
             model=LoginRespWeb(id=shipper.id), code=status.HTTP_200_OK, msg="Login Successful"
         )
@@ -126,8 +130,8 @@ def response_with_login(shipper: Shipper, req: Request, access_token: str) -> Cu
             key="webToken",
             value=access_token,
             httponly=True,
-            max_age=1 * 24 * 60 * 60,
-            expires=1 * 24 * 60 * 60,
+            max_age=7 * 24 * 60 * 60,
+            expires=7 * 24 * 60 * 60,
             secure=not CONFIG.INSECURE_COOKIE_INSECURE,
             samesite="strict",
             domain=CONFIG.COOKIE_DOMAIN,
@@ -147,10 +151,7 @@ def login(login_req: LoginReq, req: Request, sess: Session = Depends(get_session
     if not verify_password(login_req.password, shipper.account_password):
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid login credentials")
 
-    access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=1))
-    shipper.logged_out = False
-
-    return response_with_login(shipper, req, access_token)
+    return response_with_login(shipper, req)
 
 
 def validate_code(
@@ -194,10 +195,7 @@ def login_with_code(
 
     sess.flush()
 
-    access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=1))
-    shipper.logged_out = False
-
-    return response_with_login(shipper, req, access_token)
+    return response_with_login(shipper, req)
 
 
 @router.put("/changePassword")
