@@ -337,12 +337,13 @@ def finalize_shipment(
     shipment.is_finalized = True
     shipment.shipping_status = ShippingStatus.Upcoming
 
-    shipment.activities = [
+    shipment.activities.append(
         ShipmentActivity(
             shipment_id=shipment.id, type=ShipmentActivityType.ShipmentFinalized, created_by=1, updated_by=1
         )
-    ]
-    sess.commit()
+    )
+
+    sess.flush()
 
     return CustomORJSONResponse(
         ShipmentSchema.model_validate(shipment),
@@ -372,7 +373,13 @@ def cancel_shipment(
         )
 
     shipment.shipping_status = ShippingStatus.Canceled
+    shipment.activities.append(
+        ShipmentActivity(
+            shipment_id=shipment.id, type=ShipmentActivityType.ShipmentCanceled, created_by=1, updated_by=1
+        )
+    )
 
+    sess.flush()
     return CustomORJSONResponse(
         ShipmentSchema.model_validate(shipment),
         code=status.HTTP_200_OK,
@@ -380,7 +387,7 @@ def cancel_shipment(
     )
 
 
-@router.put("/{shipment_id}/bolDoc")
+@router.post("/{shipment_id}/bolDoc")
 def upload_bol_docs(
     shipment_id: UUID,
     bol_doc: UploadFile = File(...),
@@ -400,7 +407,7 @@ def upload_bol_docs(
     client.upload_file(bol_doc, key)
 
     shipment.uploaded_bol = True
-    sess.commit()
+    sess.flush()
 
     return CustomORJSONResponse(
         code=status.HTTP_200_OK,

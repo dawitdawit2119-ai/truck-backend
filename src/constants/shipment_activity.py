@@ -10,3 +10,4 @@ class ShipmentActivityType(str, Enum):
     InTransitToDelivery = "In transit to delivery"
     AtDelivery = "At delivery"
     DeliveryComplete = "Delivery Complete"
+    ShipmentCanceled = "Shipment Canceled"

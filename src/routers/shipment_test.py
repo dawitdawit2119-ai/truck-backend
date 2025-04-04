@@ -199,6 +199,8 @@ def test_create_shipment(test_db_session: Session, base_shippers: tuple[Shipper,
     assert shipment.shipping_status == ShippingStatus.NeedsAttention
     assert shipment.base_rate == shipment_create.base_rate
     assert shipment.pickup_date == shipment_create.pickup_date
+    assert len(shipment.activities) == 1
+    assert shipment.activities[0].type == ShipmentActivityType.ShipmentCreated
 
 
 def test_create_shipment_failed(test_db_session: Session, base_shippers: tuple[Shipper, ...]) -> None:
@@ -437,6 +439,8 @@ def test_finalize_shipment_successful(
     assert updated_shipment1.shipment_details.pickup_number == "PU789"
     assert updated_shipment1.shipment_details.delivery_number == "DE012"
     assert updated_shipment1.shipping_status == ShippingStatus.Upcoming
+    assert len(updated_shipment1.activities) == 1
+    assert updated_shipment1.activities[0].type == ShipmentActivityType.ShipmentFinalized
 
 
 def test_finalize_shipment_not_found(base_shippers: tuple[Shipper, ...]) -> None:
@@ -699,6 +703,9 @@ def test_shipment_cancel_success(
     test_db_session.refresh(updated_shipment)
     assert updated_shipment.shipping_status == ShippingStatus.Canceled
 
+    assert len(updated_shipment.activities) == 1
+    assert updated_shipment.activities[0].type == ShipmentActivityType.ShipmentCanceled
+
 
 def test_shipment_cancel_needs_attention_good(
     test_db_session: Session, base_shippers: tuple[Shipper, ...], shipments: tuple[Shipment, ...]
@@ -728,7 +735,7 @@ def test_upload_bol_doc(
 
     file = {"bol_doc": ("bol.pdf", b"fake-pdf-content", "application/pdf")}
 
-    response = get_test_client(cookies=dict(webToken=access_token)).put(
+    response = get_test_client(cookies=dict(webToken=access_token)).post(
         f"/api/v1/shipments/{shipment.id}/bolDoc",
         files=file,
     )
