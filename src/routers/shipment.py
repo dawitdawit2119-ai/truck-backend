@@ -433,7 +433,8 @@ def get_bol_doc(
     response = client.find_obejct_keys(key_prefix)
 
     try:
-        file_key = response.get("Contents", [])[0]["Key"]
+        sorted_contents = sorted(response.get("Contents", []), key=lambda x: x["LastModified"], reverse=True)
+        file_key = sorted_contents[0]["Key"]
         presigned_url = client.get_presigned_url_read(file_key)
 
         return CustomORJSONResponse(BolDoc(doc_url=presigned_url), code=status.HTTP_200_OK, msg="BOL Retrived")
