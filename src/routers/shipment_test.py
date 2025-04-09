@@ -12,6 +12,7 @@ from src.constants import LoadPriority
 from src.constants import ShipmentActivityType
 from src.constants import ShippingStatus
 from src.constants import TruckType
+from src.core.dt import now_utc
 from src.core.dt import now_utc_date
 from src.model.shipment import Shipment
 from src.model.shipper import Shipper
@@ -426,7 +427,7 @@ def test_finalize_shipment_successful(
     assert response_body["data"]["shipmentDetails"]["pickupNumber"] == "PU789"
     assert response_body["data"]["shipmentDetails"]["deliveryNumber"] == "DE012"
     assert response_body["data"]["shippingStatus"] == ShippingStatus.Upcoming.value
-    assert response_body["data"]["activities"][0]["type"] == ShipmentActivityType.ShipmentFinalized.value
+    assert response_body["data"]["activities"][0]["type"] == ShipmentActivityType.MatchingCarrier.value
 
     test_db_session.refresh(updated_shipment1)
     assert updated_shipment1.is_finalized is True
@@ -440,7 +441,7 @@ def test_finalize_shipment_successful(
     assert updated_shipment1.shipment_details.delivery_number == "DE012"
     assert updated_shipment1.shipping_status == ShippingStatus.Upcoming
     assert len(updated_shipment1.activities) == 1
-    assert updated_shipment1.activities[0].type == ShipmentActivityType.ShipmentFinalized
+    assert updated_shipment1.activities[0].type == ShipmentActivityType.MatchingCarrier
 
 
 def test_finalize_shipment_not_found(base_shippers: tuple[Shipper, ...]) -> None:
@@ -762,7 +763,10 @@ def test_get_bol_doc(
     access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=1))
 
     key = f"{shipment.id}/bol/bol-doc.pdf"
-    s3_client_mock.find_obejct_keys.return_value = {"Contents": [{"Key": key}]}
+
+    s3_client_mock.find_obejct_keys.return_value = {
+        "Contents": [{"Key": key, "LastModified": now_utc() - timedelta(days=1)}]
+    }
     s3_client_mock.get_presigned_url_read = lambda k: f"https://mock-s3/{k}"
 
     response = get_test_client(cookies=dict(webToken=access_token)).get(f"/api/v1/shipments/{shipment.id}/bolDoc")

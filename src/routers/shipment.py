@@ -338,9 +338,7 @@ def finalize_shipment(
     shipment.shipping_status = ShippingStatus.Upcoming
 
     shipment.activities.append(
-        ShipmentActivity(
-            shipment_id=shipment.id, type=ShipmentActivityType.ShipmentFinalized, created_by=1, updated_by=1
-        )
+        ShipmentActivity(shipment_id=shipment.id, type=ShipmentActivityType.MatchingCarrier, created_by=1, updated_by=1)
     )
 
     sess.flush()

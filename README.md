@@ -60,3 +60,17 @@ cd ~/wetruck/deploy
 ```bash
 docker compose up -d --build --force-recreate
 ```
+
+### Renew SSL Certificate in EC2
+```bash
+1. docker stop my-nginx
+```
+```bash
+sudo certbot certonly --standalone \
+  -d wetruck.ai -d www.wetruck.ai -d dev-api.wetruck.ai \
+  --non-interactive --agree-tos \
+  --email todd@wetruck.ai
+```
+```bash
+docker start my-nginx
+```

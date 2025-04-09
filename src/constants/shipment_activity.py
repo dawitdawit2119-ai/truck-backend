@@ -3,7 +3,7 @@ from enum import Enum
 
 class ShipmentActivityType(str, Enum):
     ShipmentCreated = "Shipment created"
-    ShipmentFinalized = "Shipment finalized"
+    MatchingCarrier = "Matching Carriers"
     DriverAssigned = "Driver assigned"
     InTransitToPickup = "In transit to pickup"
     AtPickup = "At pickup"
