@@ -19,9 +19,16 @@ def send_email(to_email: EmailStr, subject: str, message: str) -> None:
         msg.attach(MIMEText(message, "html"))
 
         with smtplib.SMTP(CONFIG.MAIL_SERVER, CONFIG.MAIL_PORT) as server:
+            server.ehlo()
             server.starttls()
+            server.ehlo()
             server.login(CONFIG.MAIL_USERNAME, CONFIG.MAIL_PASSWORD)  # Log in to the server
             server.sendmail(CONFIG.MAIL_FROM, to_email, msg.as_string())  # Send the email
+            logger.info(f"Email sent to {to_email} successfully")
+
+    except smtplib.SMTPAuthenticationError:
+        logger.error("Authentication failed. Check your username and app password.")
+        raise
 
     except Exception:
         logger.exception(f"Failed to send email to {to_email}.")
