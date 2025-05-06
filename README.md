@@ -47,6 +47,7 @@ docker run --name binary-builder app-builder
 docker cp binary-builder:/app/dist/main ../backend_deploy/main
 docker stop binary-builder
 docker rm binary-builder
+cp dotenv/dev.env ../backend_deploy/dotenv/dev.env
 ```
 2. upload files to server
 ```bash
