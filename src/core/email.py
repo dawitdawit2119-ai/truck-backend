@@ -1,7 +1,8 @@
 import smtplib
+import ssl
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
-import ssl
+
 from pydantic import EmailStr
 
 from src.core.config import CONFIG

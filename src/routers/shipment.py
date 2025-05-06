@@ -4,6 +4,7 @@ from datetime import timedelta
 from typing import Optional
 from uuid import UUID
 
+from botocore.exceptions import NoCredentialsError
 from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import File
@@ -21,6 +22,7 @@ from src.constants import TruckType
 from src.core.db import get_session
 from src.core.dt import now_utc_date
 from src.core.exceptions import CustomHTTPException
+from src.core.logging import logger
 from src.core.str import convert_pascal_to_snake
 from src.middlewares.auth_user import auth_user
 from src.model.address_book_entry import AddressBookEntry
@@ -40,8 +42,6 @@ from src.schemas.shipment import ShipmentCount
 from src.schemas.shipment import ShipmentCreate
 from src.schemas.shipment import ShipmentDetails
 from src.schemas.shipment import ShipmentFacilityUpdate
-from botocore.exceptions import NoCredentialsError
-from src.core.logging import logger
 
 ALLOWED_CONTENT_TYPES = {"application/pdf"}
 

@@ -5,9 +5,6 @@ from fastapi import Depends
 from fastapi import File
 from fastapi import UploadFile
 from fastapi import status
-
-from sqlalchemy import asc
-from sqlalchemy import desc
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
@@ -21,8 +18,6 @@ from src.model.shipper import Shipper
 from src.model.verification_code import VerificationCode
 from src.routers.auth import hash_password
 from src.routers.responses import CustomORJSONResponse
-from src.schemas.common import PageParams
-from src.schemas.common import SortParams
 from src.schemas.shipper import Shipper as ShipperSchema
 from src.schemas.shipper import ShipperCreate
 from src.schemas.shipper import ShipperUpdate

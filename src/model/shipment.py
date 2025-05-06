@@ -3,6 +3,7 @@ from __future__ import annotations
 import typing
 from datetime import date
 from datetime import datetime
+from typing import Optional
 from uuid import UUID
 
 from sqlalchemy import ForeignKey
@@ -13,6 +14,7 @@ from sqlalchemy.orm import Mapped
 from sqlalchemy.orm import mapped_column
 from sqlalchemy.orm import relationship
 
+from src.constants import AssignmentStatus
 from src.constants import LoadPriority
 from src.constants import ShippingStatus
 from src.constants import TruckType
@@ -22,8 +24,6 @@ from src.model.base import PydanticJSONB
 from src.schemas.shipment import FacilityDetails
 from src.schemas.shipment import RouteInfo
 from src.schemas.shipment import ShipmentDetails
-from typing import Optional
-from src.constants import AssignmentStatus
 
 if typing.TYPE_CHECKING:
     from src.model.shipment_activity import ShipmentActivity
