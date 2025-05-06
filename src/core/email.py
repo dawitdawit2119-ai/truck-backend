@@ -1,7 +1,7 @@
 import smtplib
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
-
+import ssl
 from pydantic import EmailStr
 
 from src.core.config import CONFIG
@@ -17,12 +17,9 @@ def send_email(to_email: EmailStr, subject: str, message: str) -> None:
         msg["Subject"] = subject
 
         msg.attach(MIMEText(message, "html"))
-
-        with smtplib.SMTP(CONFIG.MAIL_SERVER, CONFIG.MAIL_PORT) as server:
-            server.ehlo()
-            server.starttls()
-            server.ehlo()
-            server.login(CONFIG.MAIL_USERNAME, CONFIG.MAIL_PASSWORD)  # Log in to the server
+        context = ssl.create_default_context()
+        with smtplib.SMTP_SSL(CONFIG.MAIL_SERVER, CONFIG.MAIL_PORT, context=context) as server:
+            server.login(CONFIG.MAIL_USERNAME, CONFIG.MAIL_PASSWORD)
             server.sendmail(CONFIG.MAIL_FROM, to_email, msg.as_string())  # Send the email
             logger.info(f"Email sent to {to_email} successfully")
 

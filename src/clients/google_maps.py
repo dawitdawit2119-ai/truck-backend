@@ -74,10 +74,8 @@ class GoogleMapsClient(CommonHTTPClient):
             data = response.json()
             if "routes" in data and len(data["routes"]) > 0:
                 route = data["routes"][0]
-                distance_km = route["distanceMeters"] // 1000  # Convert meters to km
-                duration_days = (
-                    int(route["duration"].replace("s", "")) // (60 * 60 * 8) + 1
-                )  # Convert seconds to minutes
+                distance_km = route.get("distanceMeters", 0) // 1000  # Convert meters to km
+                duration_days = int(route["duration"].replace("s", "")) // (60 * 60 * 8) + 1  # Convert seconds to days
                 # origin_coords = route["legs"][0]["startLocation"]["latLng"]
                 # destination_coords = route["legs"][-1]["endLocation"]["latLng"]
                 return RouteInfo(

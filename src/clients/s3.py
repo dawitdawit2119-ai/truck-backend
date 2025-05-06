@@ -5,6 +5,7 @@ from fastapi import UploadFile
 
 from src.core.config import CONFIG
 from src.core.config import Env
+from src.core.logging import logger
 
 
 class S3Client:
@@ -20,8 +21,8 @@ class S3Client:
             boto_session = boto3.Session(
                 region_name="us-east-1",
             )
-
         self.client = boto_session.client("s3", region_name=region_name)
+        logger.info(f"Creating S3 Client in {CONFIG.ENV.value} environment")
 
     def upload_file(self, file: UploadFile, key_prefix: str) -> None:
         file_ext = file.filename.split(".")[-1]  # type: ignore[union-attr]

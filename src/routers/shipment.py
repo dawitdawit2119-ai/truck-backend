@@ -40,6 +40,8 @@ from src.schemas.shipment import ShipmentCount
 from src.schemas.shipment import ShipmentCreate
 from src.schemas.shipment import ShipmentDetails
 from src.schemas.shipment import ShipmentFacilityUpdate
+from botocore.exceptions import NoCredentialsError
+from src.core.logging import logger
 
 ALLOWED_CONTENT_TYPES = {"application/pdf"}
 
@@ -91,6 +93,8 @@ def get_initial_base_rate(
                 base_rate += weights * DJIBOUTI_KALITY_BASE
             elif MOJO in delivery_facility.address.lower():
                 base_rate += weights * DJIBOUTI_MOJO_BASE
+            else:
+                return None
         else:
             return None
         if returning_container:
@@ -399,11 +403,17 @@ def upload_bol_docs(
     if shipment.shipper_id != auth_user.id:
         raise CustomHTTPException(status_code=status.HTTP_403_FORBIDDEN, msg="Not authorized to update this shipment")
     validate_file_type(bol_doc)
-    client = s3.client()
+
     file_name = "".join(bol_doc.filename.split(".")[:-1]) if bol_doc.filename else "bol"
     key = f"{shipment.id}/bol/{file_name}"
-    client.upload_file(bol_doc, key)
-
+    try:
+        client = s3.client()
+        client.upload_file(bol_doc, key)
+    except NoCredentialsError:
+        logger.exception("No AWS credentials found")
+        raise CustomHTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, msg="AWS credentials not found")
+    except Exception as e:
+        raise CustomHTTPException(status_code=status.HTTP_400_BAD_REQUEST, msg=str(e))
     shipment.uploaded_bol = True
     sess.flush()
 

@@ -40,7 +40,7 @@ if CONFIG.ENV == Env.DEV:
         CORSMiddleware,
         allow_origins=[
             "https://dev.web.wetruck.ai",
-            "https://wetruck.ai",
+            "https://www.wetruck.ai",
             "http://dev.web.wetruck.ai:8991",
             "http://localhost:8991",
         ],

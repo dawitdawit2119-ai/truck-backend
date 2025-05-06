@@ -6,7 +6,6 @@ from fastapi import File
 from fastapi import UploadFile
 from fastapi import status
 
-# from fastapi.responses import RedirectResponse
 from sqlalchemy import asc
 from sqlalchemy import desc
 from sqlalchemy import update
@@ -47,39 +46,40 @@ def validate_file_type(file: UploadFile) -> None:
 def get_by_id(
     id: UUID, sess: Session = Depends(get_session), auth_user: Shipper = Depends(auth_user)
 ) -> CustomORJSONResponse:
+    if auth_user.id != id:
+        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
+
     shipper = sess.query(Shipper).filter(Shipper.id == id).first()
     if shipper is None:
         raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Shipper not found")
-    if auth_user.id != shipper.id:
-        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
 
     return CustomORJSONResponse(ShipperSchema.model_validate(shipper))
 
 
-@router.get("")
-def get_shippers(
-    page_params: PageParams = Depends(),
-    sort_params: SortParams = Depends(),
-    sess: Session = Depends(get_session),
-    auth_user: Shipper = Depends(auth_user),
-) -> CustomORJSONResponse:
-    # TODO: add check access for user type/role
-    query = sess.query(Shipper)
-    query = (
-        query.order_by(asc(Shipper.updated_at) if sort_params.sort_order == "asc" else desc(Shipper.updated_at))
-        .offset(page_params.to_raw_params().offset)
-        .limit(page_params.to_raw_params().limit)
-    )
+# @router.get("")
+# def get_shippers(
+#     page_params: PageParams = Depends(),
+#     sort_params: SortParams = Depends(),
+#     sess: Session = Depends(get_session),
+#     auth_user: Shipper = Depends(auth_user),
+# ) -> CustomORJSONResponse:
+#     # TODO: add check access for user type/role
+#     query = sess.query(Shipper)
+#     query = (
+#         query.order_by(asc(Shipper.updated_at) if sort_params.sort_order == "asc" else desc(Shipper.updated_at))
+#         .offset(page_params.to_raw_params().offset)
+#         .limit(page_params.to_raw_params().limit)
+#     )
 
-    shippers = query.all()
-    shippers_schema = [ShipperSchema.model_validate(shipper) for shipper in shippers]
+#     shippers = query.all()
+#     shippers_schema = [ShipperSchema.model_validate(shipper) for shipper in shippers]
 
-    return CustomORJSONResponse(
-        shippers_schema,
-        page_params=page_params,
-        code=status.HTTP_200_OK,
-        msg="Shippers retrieved",
-    )
+#     return CustomORJSONResponse(
+#         shippers_schema,
+#         page_params=page_params,
+#         code=status.HTTP_200_OK,
+#         msg="Shippers retrieved",
+#     )
 
 
 @router.put("/{id}")
