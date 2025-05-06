@@ -22,6 +22,8 @@ from src.model.base import PydanticJSONB
 from src.schemas.shipment import FacilityDetails
 from src.schemas.shipment import RouteInfo
 from src.schemas.shipment import ShipmentDetails
+from typing import Optional
+from src.constants import AssignmentStatus
 
 if typing.TYPE_CHECKING:
     from src.model.shipment_activity import ShipmentActivity
@@ -49,6 +51,10 @@ class Shipment(Base):
     shipment_details: Mapped[ShipmentDetails] = mapped_column(PydanticJSONB(ShipmentDetails), nullable=False)
     is_finalized: Mapped[bool] = mapped_column(default=False)
     uploaded_bol: Mapped[bool] = mapped_column(default=False)
+    assignment_status: Mapped[Optional[AssignmentStatus]]
+    assigned_transporter_id: Mapped[Optional[int]] = mapped_column(ForeignKey("transporters.id"))
+    assigned_driver_id: Mapped[Optional[int]] = mapped_column(ForeignKey("drivers.id"))
+    assigned_truck_id: Mapped[Optional[int]] = mapped_column(ForeignKey("trucks.id"))
 
     created_at: Mapped[datetime] = mapped_column(default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(default=now_utc, onupdate=now_utc)

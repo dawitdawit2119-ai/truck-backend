@@ -45,18 +45,17 @@ from src.core.logging import logger
 
 ALLOWED_CONTENT_TYPES = {"application/pdf"}
 
+router = APIRouter(
+    prefix="/shipments",
+    tags=["shipments"],
+)
+
 
 def validate_file_type(file: UploadFile) -> None:
     if file.content_type not in ALLOWED_CONTENT_TYPES:
         raise CustomHTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, msg=f"Unsupported file type: {file.content_type}"
         )
-
-
-router = APIRouter(
-    prefix="/shipments",
-    tags=["shipments"],
-)
 
 
 BASE_RATE = 70000

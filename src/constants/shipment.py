@@ -1,4 +1,5 @@
 from enum import IntEnum
+from enum import Enum
 
 
 class TruckType(IntEnum):
@@ -26,3 +27,10 @@ class ShippingStatus(IntEnum):
     Past = 3
     Canceled = 4
     NeedsAttention = 5
+
+
+class AssignmentStatus(Enum):
+    Pending = "pending"
+    Offered = "offered"
+    Accepted = "accepted"
+    Declined = "declined"
