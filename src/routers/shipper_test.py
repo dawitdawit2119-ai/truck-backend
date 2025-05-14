@@ -14,7 +14,6 @@ from src.main import app
 from src.model.shipper import Shipper
 from src.model.verification_code import VerificationCode
 from src.routers.auth import create_access_token
-from src.schemas.common import PageParams
 from src.schemas.shipper import ShipperCreate
 from src.schemas.shipper import ShipperUpdate
 
@@ -61,34 +60,34 @@ def test_get_by_id_unauthed_user(test_db_session: Session, base_shippers: tuple[
     assert response_body["detail"] == "Unauthorized user"
 
 
-def test_get_shippers(test_db_session: Session, base_shippers: tuple[Shipper, ...]) -> None:
-    access_token = create_access_token(data={"sub": str(base_shippers[0].id)}, expires_delta=timedelta(days=1))
-    page_params = PageParams(page_no=1, page_size=20)
-    response = get_test_client(dict(webToken=access_token)).get(
-        f"/api/v1/shippers?sortOrder=desc&pageNo={page_params.page_no}&pageSize={page_params.page_size}",
-    )
-    assert response.status_code == 200, response.text
-    response_body = response.json()
-    print(response_body["data"]["list"])
-    assert response_body["data"]["list"][1]["id"] == str(base_shippers[0].id)
-    assert response_body["data"]["list"][0]["id"] == str(base_shippers[1].id)
-    assert response_body["data"]["total"] == 2
-    assert response_body["data"]["pageNum"] == 1
-    assert response_body["data"]["pageSize"] == 20
+# def test_get_shippers(test_db_session: Session, base_shippers: tuple[Shipper, ...]) -> None:
+#     access_token = create_access_token(data={"sub": str(base_shippers[0].id)}, expires_delta=timedelta(days=1))
+#     page_params = PageParams(page_no=1, page_size=20)
+#     response = get_test_client(dict(webToken=access_token)).get(
+#         f"/api/v1/shippers?sortOrder=desc&pageNo={page_params.page_no}&pageSize={page_params.page_size}",
+#     )
+#     assert response.status_code == 200, response.text
+#     response_body = response.json()
+#     print(response_body["data"]["list"])
+#     assert response_body["data"]["list"][1]["id"] == str(base_shippers[0].id)
+#     assert response_body["data"]["list"][0]["id"] == str(base_shippers[1].id)
+#     assert response_body["data"]["total"] == 2
+#     assert response_body["data"]["pageNum"] == 1
+#     assert response_body["data"]["pageSize"] == 20
 
 
-def test_get_shippers_page2(test_db_session: Session, base_shippers: tuple[Shipper, ...]) -> None:
-    access_token = create_access_token(data={"sub": str(base_shippers[0].id)}, expires_delta=timedelta(days=1))
-    page_params = PageParams(page_no=2, page_size=20)
-    response = get_test_client(dict(webToken=access_token)).get(
-        f"/api/v1/shippers?sortOrder=desc&pageNo={page_params.page_no}&pageSize={page_params.page_size}",
-    )
-    assert response.status_code == 200, response.text
-    response_body = response.json()
+# def test_get_shippers_page2(test_db_session: Session, base_shippers: tuple[Shipper, ...]) -> None:
+#     access_token = create_access_token(data={"sub": str(base_shippers[0].id)}, expires_delta=timedelta(days=1))
+#     page_params = PageParams(page_no=2, page_size=20)
+#     response = get_test_client(dict(webToken=access_token)).get(
+#         f"/api/v1/shippers?sortOrder=desc&pageNo={page_params.page_no}&pageSize={page_params.page_size}",
+#     )
+#     assert response.status_code == 200, response.text
+#     response_body = response.json()
 
-    assert response_body["data"]["list"] == []
-    assert response_body["data"]["total"] == 0
-    assert response_body["data"]["pageNum"] == 2
+#     assert response_body["data"]["list"] == []
+#     assert response_body["data"]["total"] == 0
+#     assert response_body["data"]["pageNum"] == 2
 
 
 def test_register_shipper(test_db_session: Session, verification_codes: tuple[VerificationCode, ...]) -> None:

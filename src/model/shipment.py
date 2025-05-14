@@ -21,6 +21,8 @@ from src.constants import TruckType
 from src.core.dt import now_utc
 from src.model.base import Base
 from src.model.base import PydanticJSONB
+from src.model.driver import Driver
+from src.model.transporter import Transporter
 from src.schemas.shipment import FacilityDetails
 from src.schemas.shipment import RouteInfo
 from src.schemas.shipment import ShipmentDetails
@@ -64,3 +66,6 @@ class Shipment(Base):
     activities: Mapped[list["ShipmentActivity"]] = relationship(
         back_populates="shipment", uselist=True, lazy="selectin"
     )
+
+    transporter: Mapped["Transporter"] = relationship(back_populates="shipments", lazy="raise")
+    driver: Mapped["Driver"] = relationship(back_populates="shipments", lazy="raise")

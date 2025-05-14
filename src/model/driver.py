@@ -1,0 +1,40 @@
+from __future__ import annotations
+
+import typing
+from datetime import datetime
+
+from sqlalchemy import ForeignKey
+from sqlalchemy.orm import Mapped
+from sqlalchemy.orm import mapped_column
+from sqlalchemy.orm import relationship
+
+from src.constants import DriverStatus
+from src.core.dt import now_utc
+from src.model.base import Base
+from src.model.base import StringEnum
+from src.model.transporter import Transporter
+
+if typing.TYPE_CHECKING:
+    from src.model.shipment import Shipment
+
+
+class Driver(Base):
+    __tablename__ = "drivers"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    first_name: Mapped[str]
+    last_name: Mapped[str]
+    phone_number: Mapped[str]
+    email: Mapped[str]
+    driver_license_number: Mapped[str]
+    transporter_id: Mapped[int] = mapped_column(ForeignKey("transporters.id"))
+    status: Mapped[DriverStatus] = mapped_column(StringEnum(DriverStatus), default=DriverStatus.REGISTERED)
+    is_verified: Mapped[bool] = mapped_column(default=False)
+
+    created_at: Mapped[datetime] = mapped_column(default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(default=now_utc, onupdate=now_utc)
+    created_by: Mapped[int]
+    updated_by: Mapped[int]
+
+    transporter: Mapped["Transporter"] = relationship(back_populates="drivers", lazy="raise")
+    shipments: Mapped[list["Shipment"]] = relationship(back_populates="driver", uselist=True, lazy="selectin")

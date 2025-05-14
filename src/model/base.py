@@ -1,3 +1,5 @@
+from enum import Enum as EnumClass
+from enum import IntEnum as IntEnumClass
 from typing import Any
 from typing import Optional
 from typing import Type
@@ -6,6 +8,8 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase
 from sqlalchemy.orm import Session
 from sqlalchemy.types import JSON
+from sqlalchemy.types import Integer
+from sqlalchemy.types import String
 from sqlalchemy.types import TypeDecorator
 
 from src.schemas.common import CommonBaseModel
@@ -59,3 +63,53 @@ class PydanticJSONB(TypeDecorator[Any]):
         if value is not None:
             return self.pydantic_model.model_validate(value)
         return value
+
+
+class IntEnum(TypeDecorator):  # type: ignore[type-arg]
+    impl = Integer
+    cache_ok = True
+
+    def __init__(self, enum_type: Any) -> None:
+        if not issubclass(enum_type, IntEnumClass):
+            raise ValueError("expected class that inherits from enum.IntEnum")
+        super(IntEnum, self).__init__()
+        print("enum type")
+        print(enum_type)
+        self.enum_type = enum_type
+
+    def process_bind_param(self, value: Any | None, dialect: Any) -> Any:
+        if value is None:
+            return None
+        if isinstance(value, self.enum_type):
+            return value.value
+        raise ValueError("expected %s value, got %s" % (self.enum_type.__name__, value.__class__.__name__))
+
+    def process_result_value(self, value: int | None, dialect: Any) -> Any:
+        return self.enum_type(value) if isinstance(value, int) else None
+
+    def copy(self, **kwargs: Any) -> Any:
+        return IntEnum(self.enum_type)
+
+
+class StringEnum(TypeDecorator):  # type: ignore[type-arg]
+    impl = String
+    cache_ok = True
+
+    def __init__(self, enum_type: Any) -> None:
+        if not issubclass(enum_type, EnumClass):
+            raise ValueError("expected class that inherits from enum.Enum")
+        super(StringEnum, self).__init__()
+        self.enum_type = enum_type
+
+    def process_bind_param(self, value: Any | None, dialect: Any) -> Any:
+        if value is None:
+            return None
+        if isinstance(value, self.enum_type):
+            return value.value
+        raise ValueError("expected %s value, got %s" % (self.enum_type.__name__, value.__class__.__name__))
+
+    def process_result_value(self, value: str | None, dialect: Any) -> Any:
+        return self.enum_type(value) if value else None
+
+    def copy(self, **kwargs: Any) -> Any:
+        return StringEnum(self.enum_type)
