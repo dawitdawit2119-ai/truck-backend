@@ -42,6 +42,7 @@ from src.schemas.shipment import ShipmentCount
 from src.schemas.shipment import ShipmentCreate
 from src.schemas.shipment import ShipmentDetails
 from src.schemas.shipment import ShipmentFacilityUpdate
+from src.constants import AssignmentStatus
 
 ALLOWED_CONTENT_TYPES = {"application/pdf"}
 
@@ -343,6 +344,7 @@ def finalize_shipment(
     shipment.activities.append(
         ShipmentActivity(shipment_id=shipment.id, type=ShipmentActivityType.MatchingCarrier, created_by=1, updated_by=1)
     )
+    shipment.assignment_status = AssignmentStatus.Pending
 
     sess.flush()
 

@@ -43,6 +43,8 @@ if CONFIG.ENV == Env.DEV:
             "https://www.wetruck.ai",
             "http://dev.web.wetruck.ai:8991",
             "http://localhost:8991",
+            "http://localhost:8992",
+            "http://localhost:8993",
         ],
         allow_credentials=True,
         allow_methods=["*"],

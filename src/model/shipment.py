@@ -26,6 +26,7 @@ from src.model.transporter import Transporter
 from src.schemas.shipment import FacilityDetails
 from src.schemas.shipment import RouteInfo
 from src.schemas.shipment import ShipmentDetails
+from src.model.truck import Truck
 
 if typing.TYPE_CHECKING:
     from src.model.shipment_activity import ShipmentActivity
@@ -69,3 +70,4 @@ class Shipment(Base):
 
     transporter: Mapped["Transporter"] = relationship(back_populates="shipments", lazy="raise")
     driver: Mapped["Driver"] = relationship(back_populates="shipments", lazy="raise")
+    truck: Mapped["Truck"] = relationship(back_populates="shipments", lazy="raise")

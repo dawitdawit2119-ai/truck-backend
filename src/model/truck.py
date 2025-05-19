@@ -18,6 +18,7 @@ from src.model.base import Base
 from src.model.base import StringEnum
 
 if typing.TYPE_CHECKING:
+    from src.model.shipment import Shipment
     from src.model.transporter import Transporter
 
 
@@ -47,3 +48,4 @@ class Truck(Base):
     updated_by: Mapped[int]
 
     transporter: Mapped["Transporter"] = relationship(back_populates="trucks", lazy="raise")
+    shipments: Mapped[list["Shipment"]] = relationship(back_populates="truck", uselist=True, lazy="selectin")

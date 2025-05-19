@@ -73,8 +73,6 @@ class IntEnum(TypeDecorator):  # type: ignore[type-arg]
         if not issubclass(enum_type, IntEnumClass):
             raise ValueError("expected class that inherits from enum.IntEnum")
         super(IntEnum, self).__init__()
-        print("enum type")
-        print(enum_type)
         self.enum_type = enum_type
 
     def process_bind_param(self, value: Any | None, dialect: Any) -> Any:

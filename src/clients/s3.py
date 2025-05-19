@@ -19,7 +19,7 @@ class S3Client:
             )
         else:
             boto_session = boto3.Session(
-                region_name="us-east-1",
+                region_name=region_name,
             )
         self.client = boto_session.client("s3", region_name=region_name)
         logger.info(f"Creating S3 Client in {CONFIG.ENV.value} environment")
@@ -27,14 +27,14 @@ class S3Client:
     def upload_file(self, file: UploadFile, key_prefix: str) -> None:
         file_ext = file.filename.split(".")[-1]  # type: ignore[union-attr]
         file_key = f"{key_prefix}.{file_ext}"
-        self.client.upload_fileobj(file.file, CONFIG.SHIPPER_S3_BUCKET, file_key, ExtraArgs={"ACL": "private"})
+        self.client.upload_fileobj(file.file, CONFIG.S3_BUCKET, file_key, ExtraArgs={"ACL": "private"})
 
     def find_obejct_keys(self, key_prefix: str) -> Any:
-        return self.client.list_objects_v2(Bucket=CONFIG.SHIPPER_S3_BUCKET, Prefix=key_prefix)
+        return self.client.list_objects_v2(Bucket=CONFIG.S3_BUCKET, Prefix=key_prefix)
 
     def get_presigned_url_read(self, key: str, expiration_seconds: int = 3600) -> Any:
         return self.client.generate_presigned_url(
-            "get_object", Params={"Bucket": CONFIG.SHIPPER_S3_BUCKET, "Key": key}, ExpiresIn=expiration_seconds
+            "get_object", Params={"Bucket": CONFIG.S3_BUCKET, "Key": key}, ExpiresIn=expiration_seconds
         )
 
 

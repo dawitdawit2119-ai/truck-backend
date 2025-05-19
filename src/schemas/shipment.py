@@ -9,6 +9,7 @@ from pydantic import EmailStr
 from pydantic import Field
 from pydantic import field_validator
 
+from src.constants import AssignmentStatus
 from src.constants import LoadPriority
 from src.constants import TruckType
 from src.schemas.common import CommonBaseModel
@@ -114,6 +115,10 @@ class Shipment(ShipmentBase):
     shipment_details: Optional[ShipmentDetails] = None
     is_finalized: bool
     uploaded_bol: bool
+    assignment_status: Optional[AssignmentStatus]
+    assigned_transporter_id: Optional[int]
+    assigned_driver_id: Optional[int]
+    assigned_truck_id: Optional[int]
 
     created_by: int
     updated_by: int
@@ -134,3 +139,8 @@ class ShipmentCount(CommonBaseModel):
 
 class BolDoc(CommonBaseModel):
     doc_url: str
+
+
+class Assignment(CommonBaseModel):
+    driver_id: int
+    truck_id: int

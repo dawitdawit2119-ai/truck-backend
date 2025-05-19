@@ -30,6 +30,7 @@ from src.schemas.auth import LoginReq
 from src.schemas.auth import LoginRespMobile
 from src.schemas.auth import LoginRespWeb
 from src.schemas.auth import VerificationCodeReq
+from src.constants import UserType
 
 router = APIRouter(
     prefix="/auth",

@@ -2,11 +2,6 @@ from enum import Enum
 from enum import IntEnum
 
 
-class TruckType(IntEnum):
-    Flatbed = 1
-    Trailer = 2
-
-
 class LoadPriority(IntEnum):
     Low = 1
     Normal = 2
@@ -31,6 +26,4 @@ class ShippingStatus(IntEnum):
 
 class AssignmentStatus(Enum):
     Pending = "pending"
-    Offered = "offered"
     Accepted = "accepted"
-    Declined = "declined"
