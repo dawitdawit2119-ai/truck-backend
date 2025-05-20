@@ -31,6 +31,10 @@ from src.schemas.auth import LoginRespMobile
 from src.schemas.auth import LoginRespWeb
 from src.schemas.auth import VerificationCodeReq
 from src.constants import UserType
+from src.model.driver import Driver
+from src.model.transporter import Transporter
+from typing import Union
+from src.middlewares.auth_user import get_user_by_type
 
 router = APIRouter(
     prefix="/auth",
@@ -48,25 +52,22 @@ def send_verification_code_email(email_to: str, code: int) -> None:
 
 
 @router.post("/sendVerificationCode")
-def send_verification_code_to_shipper(
+def send_verification_code_to_user(
     verification_code_req: VerificationCodeReq, sess: Session = Depends(get_session)
 ) -> CustomORJSONResponse:
-    if verification_code_req.code_type == VerificationCodeType.Login:
-        shipper = sess.query(Shipper).filter(Shipper.email == verification_code_req.email).first()
+    user = get_user_by_type(verification_code_req.user_type, verification_code_req.email, sess)
 
-        if not shipper:
-            raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Account not found")
+    match verification_code_req.code_type:
+        case VerificationCodeType.Register:
+            if user:
+                raise CustomHTTPException(status_code=status.HTTP_409_CONFLICT, msg="User exists already")
+        case VerificationCodeType.Login:
+            if not user:
+                raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Account not found")
+        case VerificationCodeType.ForgetPassword:
+            if not user:
+                raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Account not found")
 
-    elif verification_code_req.code_type == VerificationCodeType.Register:
-        shipper = sess.query(Shipper).filter(Shipper.email == verification_code_req.email).first()
-        if shipper:
-            raise CustomHTTPException(status_code=status.HTTP_400_BAD_REQUEST, msg="Email already registered")
-
-    elif verification_code_req.code_type == VerificationCodeType.ForgetPassword:
-        shipper = sess.query(Shipper).filter(Shipper.email == verification_code_req.email).first()
-
-        if not shipper:
-            raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Account not found")
     # Step 3: Generate a 6-digit verification code
     random_code = random.randint(100000, 999999)
 
@@ -74,7 +75,8 @@ def send_verification_code_to_shipper(
     verification_code = VerificationCode(
         code=random_code,
         email=verification_code_req.email,
-        code_type=verification_code_req.code_type.value,
+        user_type=verification_code_req.user_type,
+        code_type=verification_code_req.code_type,
         expires_at=now_utc()
         + timedelta(
             minutes=15,
@@ -84,7 +86,7 @@ def send_verification_code_to_shipper(
     )
 
     sess.add(verification_code)
-    sess.commit()
+    sess.flush()
 
     try:
         send_verification_code_email(verification_code_req.email, random_code)
@@ -109,24 +111,43 @@ def create_access_token(data: dict[str, str | datetime], expires_delta: Optional
     return encoded_jwt
 
 
-def response_with_login(shipper: Shipper, req: Request) -> CustomORJSONResponse:
+def response_with_login(
+    user: Union[Shipper, Driver, Transporter], req: Request, user_type: UserType
+) -> CustomORJSONResponse:
     user_agent = req.headers.get("User-Agent", "").lower()
 
     if "mobile" in user_agent:
-        access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=30))
-        shipper.logged_out = False
+        access_token = create_access_token(
+            data={
+                "sub": str(user.id),
+                "user_type": user_type.value,
+                "email": user.company_email if user_type == UserType.Transporter else user.email,
+            },
+            expires_delta=timedelta(days=30),
+        )
+
         return CustomORJSONResponse(
-            model=LoginRespMobile(id=shipper.id, access_token=access_token),
+            model=LoginRespMobile(id=user.id, user_type=user_type, access_token=access_token),
             code=status.HTTP_200_OK,
             msg="Login Successful",
         )
 
     else:
-        access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=7))
-        shipper.logged_out = False
-        response = CustomORJSONResponse(
-            model=LoginRespWeb(id=shipper.id), code=status.HTTP_200_OK, msg="Login Successful"
+        access_token = create_access_token(
+            data={
+                "sub": str(user.id),
+                "user_type": user_type.value,
+                "email": user.company_email if user_type == UserType.Transporter else user.email,
+            },
+            expires_delta=timedelta(days=7),
         )
+
+        response = CustomORJSONResponse(
+            model=LoginRespWeb(id=user.id, user_type=user_type),
+            code=status.HTTP_200_OK,
+            msg="Login Successful",
+        )
+
         response.set_cookie(
             key="webToken",
             value=access_token,
@@ -144,35 +165,35 @@ def response_with_login(shipper: Shipper, req: Request) -> CustomORJSONResponse:
 
 @router.post("/login")
 def login(login_req: LoginReq, req: Request, sess: Session = Depends(get_session)) -> CustomORJSONResponse:
-    shipper = sess.query(Shipper).filter(Shipper.email == login_req.email).first()
-
-    if not shipper:
+    user = get_user_by_type(login_req.user_type, login_req.email, sess)
+    if not user:
         raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Account not found")
 
-    if not verify_password(login_req.password, shipper.account_password):
+    if not verify_password(login_req.password, user.account_password):
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid login credentials")
 
-    return response_with_login(shipper, req)
+    return response_with_login(user, req, login_req.user_type)
 
 
 def validate_code(
     email: EmailStr,
+    user_type: UserType,
+    code: int,
     sess: Session,
-    verification_code: Optional[int] = None,
     code_type: Optional[VerificationCodeType] = None,
-) -> Shipper:
-    shipper = sess.query(Shipper).filter(Shipper.email == email).first()
+) -> Union[Shipper, Driver, Transporter]:
+    user = get_user_by_type(user_type, email, sess)
 
-    if not shipper:
+    if not user:
         raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Account not found")
 
-    if verification_code and code_type:
+    if code and code_type:
         login_code = (
             sess.query(VerificationCode)
             .filter(
                 VerificationCode.email == email,
-                VerificationCode.code == verification_code,
-                VerificationCode.code_type == code_type.value,
+                VerificationCode.code == code,
+                VerificationCode.code_type == code_type,
             )
             .first()
         )
@@ -185,31 +206,33 @@ def validate_code(
 
         login_code.expires_at = now_utc()
 
-    return shipper
+    return user
 
 
 @router.post("/loginWithCode")
 def login_with_code(
     login_req: LoginCodeReq, req: Request, sess: Session = Depends(get_session)
 ) -> CustomORJSONResponse:
-    shipper = validate_code(login_req.email, sess, login_req.code, code_type=VerificationCodeType.Login)
+    user = validate_code(
+        login_req.email, login_req.user_type, login_req.code, sess, code_type=VerificationCodeType.Login
+    )
 
     sess.flush()
 
-    return response_with_login(shipper, req)
+    return response_with_login(user, req, login_req.user_type)
 
 
 @router.put("/changePassword")
 def change_password(change_pass_req: ChangePassReq, sess: Session = Depends(get_session)) -> CustomORJSONResponse:
-    shipper = sess.query(Shipper).filter(Shipper.email == change_pass_req.email).first()
+    user = get_user_by_type(change_pass_req.user_type, change_pass_req.email, sess)
 
-    if not shipper:
+    if not user:
         raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Account not found")
 
-    if not verify_password(change_pass_req.password, shipper.account_password):
+    if not verify_password(change_pass_req.password, user.account_password):
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid credentials")
 
-    shipper.account_password = hash_password(change_pass_req.new_pass)
+    user.account_password = hash_password(change_pass_req.new_pass)
     sess.flush()
 
     return CustomORJSONResponse(code=status.HTTP_200_OK, msg="Password changed successfully")
@@ -217,11 +240,12 @@ def change_password(change_pass_req: ChangePassReq, sess: Session = Depends(get_
 
 @router.post("/logout")
 def logout(
-    resp: Response, sess: Session = Depends(get_session), auth_user: Shipper = Depends(auth_user)
+    sess: Session = Depends(get_session),
+    auth_user: Union[Shipper, Driver, Transporter] = Depends(auth_user),
 ) -> CustomORJSONResponse:
     response = CustomORJSONResponse(code=status.HTTP_200_OK, msg="Logout success")
     response.set_cookie(
-        key="accessToken",
+        key="webToken",
         value="",
         expires=None,
         secure=not CONFIG.INSECURE_COOKIE_INSECURE,
@@ -229,8 +253,8 @@ def logout(
         domain=CONFIG.COOKIE_DOMAIN,  # need to be updated for production
         path="/",
     )
-    auth_user.logged_out = True
-    sess.commit()
+
+    sess.flush()
 
     return response
 
@@ -238,7 +262,11 @@ def logout(
 @router.post("/forgetPassword")
 def forget_password(forget_password_req: ForgetPassReq, sess: Session = Depends(get_session)) -> CustomORJSONResponse:
     shipper = validate_code(
-        forget_password_req.email, sess, forget_password_req.code, code_type=VerificationCodeType.ForgetPassword
+        forget_password_req.email,
+        forget_password_req.user_type,
+        forget_password_req.code,
+        sess,
+        code_type=VerificationCodeType.ForgetPassword,
     )
     shipper.account_password = hash_password(forget_password_req.new_pass)
     sess.flush()

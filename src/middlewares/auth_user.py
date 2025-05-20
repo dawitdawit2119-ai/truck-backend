@@ -11,38 +11,57 @@ from sqlalchemy.orm import Session
 from src.core.config import CONFIG
 from src.core.db import get_session
 from src.model.shipper import Shipper
+from src.model.driver import Driver
+from src.model.transporter import Transporter
+from typing import Union
+from src.constants import UserType
+from src.core.exceptions import CustomHTTPException
+
+
+def get_user_by_type(
+    user_type: UserType, email: str, sess: Session = Depends(get_session)
+) -> Union[Shipper, Driver, Transporter]:
+    match user_type:
+        case UserType.Shipper:
+            return sess.query(Shipper).filter(Shipper.email == email).first()
+        case UserType.Driver:
+            return sess.query(Driver).filter(Driver.email == email).first()
+        case UserType.Transporter:
+            print("transporter user type try to login")
+            return sess.query(Transporter).filter(Transporter.company_email == email).first()
 
 
 def auth_user(
     sess: Session = Depends(get_session),
     access_token: Optional[str] = Cookie(alias="webToken", default=None),
     authorization: Optional[str] = Header(None),
-) -> Shipper:
+) -> Union[Shipper, Driver, Transporter]:
     if not access_token:
         if authorization:
             parts = authorization.split(" ")
             if len(parts) == 2 and parts[0].lower() == "bearer":
                 access_token = parts[1]
             else:
-                raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
+                raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid token")
 
         else:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Missing AccessToken")
+            raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Missing AccessToken")
 
     try:
         payload = jwt.decode(access_token, CONFIG.TOKEN_SECRET, algorithms=["HS256"])
         id = payload.get("sub")
-        if id is None:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
-        auth_user = sess.query(Shipper).filter(Shipper.id == id).first()
-        if auth_user is None:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Unauthorized user")
-    except jwt.ExpiredSignatureError:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token expired")
-    except jwt.InvalidTokenError:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
+        user_type = UserType(payload.get("user_type")) if payload.get("user_type") else payload.get("user_type")
+        email = payload.get("email")
 
-    if auth_user.logged_out:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Login expired, please login again")
+        if id is None:
+            raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid token")
+        auth_user = get_user_by_type(user_type, email, sess)
+        if auth_user is None or str(auth_user.id) != id:
+            raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Unauthorized user")
+
+    except jwt.ExpiredSignatureError:
+        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Token expired")
+    except jwt.InvalidTokenError:
+        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid token")
 
     return auth_user

@@ -8,15 +8,21 @@ from sqlalchemy.orm import mapped_column
 
 from src.core.dt import now_utc
 from src.model.base import Base
+from src.constants import UserType
+from src.model.base import StringEnum
+from typing import Optional
+from src.constants import VerificationCodeType
+from sqlalchemy import Integer
 
 
 class VerificationCode(Base):
     __tablename__ = "verification_codes"
-    __table_args__ = (UniqueConstraint("code", "email", "expires_at", name="login_email_un"),)
+    __table_args__ = (UniqueConstraint("code", "email", "user_type", "expires_at"),)
 
     code: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str]
-    code_type: Mapped[int]
+    user_type: Mapped[Optional[UserType]] = mapped_column(StringEnum(UserType))
+    code_type: Mapped[VerificationCodeType] = mapped_column(Integer)
     expires_at: Mapped[datetime]
 
     created_at: Mapped[datetime] = mapped_column(default=now_utc)

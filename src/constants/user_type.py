@@ -2,8 +2,8 @@ from enum import Enum
 
 
 class UserType(Enum):
-    System = 1
-    Shipper = 2
-    Transporter = 3
-    Driver = 4
-    Client = 5
+    System = "system"
+    Shipper = "shipper"
+    Transporter = "transporter"
+    Driver = "driver"
+    Agent = "Agent"

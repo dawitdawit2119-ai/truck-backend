@@ -7,16 +7,19 @@ from pydantic import Field
 from src.constants import UserType
 from src.constants import VerificationCodeType
 from src.schemas.common import CommonBaseModel
+from typing import Union
 
 
 class LoginReq(CommonBaseModel):
     email: EmailStr
     password: str
+    user_type: UserType
 
 
 class LoginCodeReq(CommonBaseModel):
     email: EmailStr
     code: int
+    user_type: UserType
 
 
 class ForgetPassReq(LoginCodeReq):
@@ -32,6 +35,7 @@ class VerificationCodeReq(CommonBaseModel):
     code_type: VerificationCodeType = Field(
         description="The type of verification code. Options: 1-Register, 2-Login, 3-ForgetPassword."
     )
+    user_type: UserType
 
 
 class VerifyAccountReq(CommonBaseModel):
@@ -40,7 +44,8 @@ class VerifyAccountReq(CommonBaseModel):
 
 
 class LoginRespWeb(CommonBaseModel):
-    id: UUID
+    id: Union[UUID, int]
+    user_type: UserType
 
 
 class LoginRespMobile(LoginRespWeb):
