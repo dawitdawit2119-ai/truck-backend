@@ -185,4 +185,4 @@ def get_verification_docs(id: UUID, auth_user: Shipper = Depends(auth_user)) -> 
         presigned_url = client.get_presigned_url_read(file_key)
         urls[doc_type] = presigned_url
 
-    return CustomORJSONResponse(VerificationFileUrl(**urls), code=status.HTTP_200_OK, msg="Verification Docs Retrived")
+    return CustomORJSONResponse(VerificationFileUrl(**urls), code=status.HTTP_200_OK, msg="Verification Docs Retrieved")

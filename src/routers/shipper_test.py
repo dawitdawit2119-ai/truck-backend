@@ -324,7 +324,7 @@ def test_get_verification_docs(
     assert response.status_code == 200, response.text
     response_data = response.json()
     assert response_data["code"] == 200
-    assert response_data["msg"] == "Verification Docs Retrived"
+    assert response_data["msg"] == "Verification Docs Retrieved"
 
     data = response_data["data"]
     assert data["idFront"] == f"https://mock-s3/{shipper.id}/{timestamp}/id_front.jpg"

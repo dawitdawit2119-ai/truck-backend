@@ -446,7 +446,7 @@ def get_bol_doc(
         file_key = sorted_contents[0]["Key"]
         presigned_url = client.get_presigned_url_read(file_key)
 
-        return CustomORJSONResponse(BolDoc(doc_url=presigned_url), code=status.HTTP_200_OK, msg="BOL Retrived")
+        return CustomORJSONResponse(BolDoc(doc_url=presigned_url), code=status.HTTP_200_OK, msg="BOL Retrieved")
 
     except Exception:
         raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="No BOL found")
