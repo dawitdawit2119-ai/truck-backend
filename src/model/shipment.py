@@ -21,6 +21,7 @@ from src.constants import TruckType
 from src.core.dt import now_utc
 from src.model.base import Base
 from src.model.base import PydanticJSONB
+from src.model.base import StringEnum
 from src.model.driver import Driver
 from src.model.transporter import Transporter
 from src.model.truck import Truck
@@ -54,7 +55,7 @@ class Shipment(Base):
     shipment_details: Mapped[ShipmentDetails] = mapped_column(PydanticJSONB(ShipmentDetails), nullable=False)
     is_finalized: Mapped[bool] = mapped_column(default=False)
     uploaded_bol: Mapped[bool] = mapped_column(default=False)
-    assignment_status: Mapped[Optional[AssignmentStatus]]
+    assignment_status: Mapped[Optional[AssignmentStatus]] = mapped_column(StringEnum(AssignmentStatus))
     assigned_transporter_id: Mapped[Optional[int]] = mapped_column(ForeignKey("transporters.id"))
     assigned_driver_id: Mapped[Optional[int]] = mapped_column(ForeignKey("drivers.id"))
     assigned_truck_id: Mapped[Optional[int]] = mapped_column(ForeignKey("trucks.id"))
