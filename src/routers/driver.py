@@ -29,7 +29,7 @@ def generate_driver_register_link(driver_id: int) -> str:
     serializer = URLSafeTimedSerializer(CONFIG.TOKEN_SECRET)
     token = serializer.dumps(dict(driver_id=driver_id), salt="driver-registration")
 
-    return f"https://{CONFIG.ENV.value}-driver.wetruck.ai/register?token={token}"
+    return f"https://{CONFIG.ENV.value}-app.wetruck.ai/register?token={token}"
 
 
 def send_driver_register_email(driver_id: int, email: str) -> None:
@@ -164,4 +164,3 @@ def activate_driver(
     sess.flush()
 
     return CustomORJSONResponse(DriverSchema.model_validate(driver), msg="Driver activated")
-

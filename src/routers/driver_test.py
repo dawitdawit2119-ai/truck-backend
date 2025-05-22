@@ -18,7 +18,14 @@ def test_get_driver_list(
     base_drivers: tuple[Driver, ...],
     base_transporters: tuple[Transporter, ...],
 ) -> None:
-    access_token = create_access_token(data={"sub": str(base_transporters[0].id)}, expires_delta=timedelta(days=1))
+    access_token = create_access_token(
+        data={
+            "sub": str(base_transporters[0].id),
+            "email": base_transporters[0].company_email,
+            "user_type": "transporter",
+        },
+        expires_delta=timedelta(days=1),
+    )
     response = get_test_client(dict(webToken=access_token)).get(
         "/api/v1/drivers",
     )
@@ -37,7 +44,14 @@ def test_get_driver_by_id(
     base_shipments: tuple[Shipment, ...],
 ) -> None:
     driver = base_drivers[0]
-    access_token = create_access_token(data={"sub": str(base_transporters[0].id)}, expires_delta=timedelta(days=1))
+    access_token = create_access_token(
+        data={
+            "sub": str(base_transporters[0].id),
+            "email": base_transporters[0].company_email,
+            "user_type": "transporter",
+        },
+        expires_delta=timedelta(days=1),
+    )
     response = get_test_client(dict(webToken=access_token)).get(
         f"/api/v1/drivers/{driver.id}",
     )
@@ -49,7 +63,14 @@ def test_get_driver_by_id(
 
 
 def test_get_driver_by_id_not_found(test_db_session: Session, base_transporters: tuple[Transporter, ...]) -> None:
-    access_token = create_access_token(data={"sub": str(base_transporters[0].id)}, expires_delta=timedelta(days=1))
+    access_token = create_access_token(
+        data={
+            "sub": str(base_transporters[0].id),
+            "email": base_transporters[0].company_email,
+            "user_type": "transporter",
+        },
+        expires_delta=timedelta(days=1),
+    )
     response = get_test_client(dict(webToken=access_token)).get(
         "/api/v1/drivers/999999",
     )
@@ -63,7 +84,14 @@ def test_add_driver_success(
     base_transporters: tuple[Transporter, ...],
     mock_driver_send_email: Iterator[MagicMock],
 ) -> None:
-    access_token = create_access_token(data={"sub": str(base_transporters[0].id)}, expires_delta=timedelta(days=1))
+    access_token = create_access_token(
+        data={
+            "sub": str(base_transporters[0].id),
+            "email": base_transporters[0].company_email,
+            "user_type": "transporter",
+        },
+        expires_delta=timedelta(days=1),
+    )
 
     driver_create = DriverCreate(
         first_name="Jane",
@@ -89,7 +117,14 @@ def test_add_driver_duplicate_email(
     base_transporters: tuple[Transporter, ...],
     base_drivers: tuple[Driver, ...],
 ) -> None:
-    access_token = create_access_token(data={"sub": str(base_transporters[0].id)}, expires_delta=timedelta(days=1))
+    access_token = create_access_token(
+        data={
+            "sub": str(base_transporters[0].id),
+            "email": base_transporters[0].company_email,
+            "user_type": "transporter",
+        },
+        expires_delta=timedelta(days=1),
+    )
 
     driver_create = DriverCreate(
         first_name="John",
@@ -115,7 +150,14 @@ def test_add_driver_invited_duplicate_email(
     base_drivers: tuple[Driver, ...],
     mock_driver_send_email: Iterator[MagicMock],
 ) -> None:
-    access_token = create_access_token(data={"sub": str(base_transporters[0].id)}, expires_delta=timedelta(days=1))
+    access_token = create_access_token(
+        data={
+            "sub": str(base_transporters[0].id),
+            "email": base_transporters[0].company_email,
+            "user_type": "transporter",
+        },
+        expires_delta=timedelta(days=1),
+    )
 
     driver_create = DriverCreate(
         first_name="John",
@@ -136,7 +178,14 @@ def test_add_driver_invited_duplicate_email(
 
 
 def test_add_driver_not_authorized(test_db_session: Session, base_transporters: tuple[Transporter, ...]) -> None:
-    access_token = create_access_token(data={"sub": str(base_transporters[0].id)}, expires_delta=timedelta(days=1))
+    access_token = create_access_token(
+        data={
+            "sub": str(base_transporters[0].id),
+            "email": base_transporters[0].company_email,
+            "user_type": "transporter",
+        },
+        expires_delta=timedelta(days=1),
+    )
 
     driver_create = DriverCreate(
         first_name="Fake",
@@ -163,7 +212,14 @@ def test_deactivate_driver_not_verified(
 ) -> None:
     driver = base_drivers[0]
     assert not driver.is_verified
-    access_token = create_access_token(data={"sub": str(base_transporters[0].id)}, expires_delta=timedelta(days=1))
+    access_token = create_access_token(
+        data={
+            "sub": str(base_transporters[0].id),
+            "email": base_transporters[0].company_email,
+            "user_type": "transporter",
+        },
+        expires_delta=timedelta(days=1),
+    )
 
     response = get_test_client(dict(webToken=access_token)).patch(
         f"/api/v1/drivers/{driver.id}/deactivate",
@@ -181,7 +237,14 @@ def test_deactivate_driver_success(
     driver = base_drivers[0]
     driver.is_verified = True
     test_db_session.commit()
-    access_token = create_access_token(data={"sub": str(base_transporters[0].id)}, expires_delta=timedelta(days=1))
+    access_token = create_access_token(
+        data={
+            "sub": str(base_transporters[0].id),
+            "email": base_transporters[0].company_email,
+            "user_type": "transporter",
+        },
+        expires_delta=timedelta(days=1),
+    )
 
     response = get_test_client(dict(webToken=access_token)).patch(
         f"/api/v1/drivers/{driver.id}/deactivate",
@@ -199,7 +262,14 @@ def test_activate_driver_not_verified(
 ) -> None:
     driver = base_drivers[1]
     assert not driver.is_verified
-    access_token = create_access_token(data={"sub": str(base_transporters[1].id)}, expires_delta=timedelta(days=1))
+    access_token = create_access_token(
+        data={
+            "sub": str(base_transporters[1].id),
+            "email": base_transporters[1].company_email,
+            "user_type": "transporter",
+        },
+        expires_delta=timedelta(days=1),
+    )
 
     response = get_test_client(dict(webToken=access_token)).patch(
         f"/api/v1/drivers/{driver.id}/activate",
@@ -218,7 +288,14 @@ def test_activate_driver_success(
     driver.is_verified = True
     driver.status = DriverStatus.INACTIVE
     test_db_session.commit()
-    access_token = create_access_token(data={"sub": str(base_transporters[1].id)}, expires_delta=timedelta(days=1))
+    access_token = create_access_token(
+        data={
+            "sub": str(base_transporters[1].id),
+            "email": base_transporters[1].company_email,
+            "user_type": "transporter",
+        },
+        expires_delta=timedelta(days=1),
+    )
 
     response = get_test_client(dict(webToken=access_token)).patch(
         f"/api/v1/drivers/{driver.id}/activate",

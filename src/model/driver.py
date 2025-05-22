@@ -31,7 +31,9 @@ class Driver(Base):
     status: Mapped[DriverStatus] = mapped_column(StringEnum(DriverStatus), default=DriverStatus.REGISTERED)
     is_verified: Mapped[bool] = mapped_column(default=False)
 
-    account_password: Mapped[str]
+    account_password: Mapped[str] = mapped_column(
+        nullable=False, default="$2b$12$ZInw3.pV6vbTfRzSkONfq.QOczoRDlwvGlT8DINSCM0Vqp1nvy.HK"
+    )
 
     created_at: Mapped[datetime] = mapped_column(default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(default=now_utc, onupdate=now_utc)
