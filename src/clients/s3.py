@@ -29,7 +29,7 @@ class S3Client:
         file_key = f"{key_prefix}.{file_ext}"
         self.client.upload_fileobj(file.file, CONFIG.S3_BUCKET, file_key, ExtraArgs={"ACL": "private"})
 
-    def find_obejct_keys(self, key_prefix: str) -> Any:
+    def find_object_keys(self, key_prefix: str) -> Any:
         return self.client.list_objects_v2(Bucket=CONFIG.S3_BUCKET, Prefix=key_prefix)
 
     def get_presigned_url_read(self, key: str, expiration_seconds: int = 3600) -> Any:

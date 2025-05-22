@@ -439,7 +439,7 @@ def get_bol_doc(
 
     client = s3.client()
     key_prefix = f"{shipment.id}/bol"
-    response = client.find_obejct_keys(key_prefix)
+    response = client.find_object_keys(key_prefix)
 
     try:
         sorted_contents = sorted(response.get("Contents", []), key=lambda x: x["LastModified"], reverse=True)

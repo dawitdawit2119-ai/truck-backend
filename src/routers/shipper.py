@@ -177,7 +177,7 @@ def get_verification_docs(id: UUID, auth_user: Shipper = Depends(auth_user)) -> 
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
 
     client = s3.client()
-    response = client.find_obejct_keys(f"{auth_user.id}/{auth_user.verification_docs_key}")
+    response = client.find_object_keys(f"{auth_user.id}/{auth_user.verification_docs_key}")
     urls = {}
     for obj in response.get("Contents", []):
         file_key = obj["Key"]

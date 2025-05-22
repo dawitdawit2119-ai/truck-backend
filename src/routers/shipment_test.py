@@ -764,7 +764,7 @@ def test_get_bol_doc(
 
     key = f"{shipment.id}/bol/bol-doc.pdf"
 
-    s3_client_mock.find_obejct_keys.return_value = {
+    s3_client_mock.find_object_keys.return_value = {
         "Contents": [{"Key": key, "LastModified": now_utc() - timedelta(days=1)}]
     }
     s3_client_mock.get_presigned_url_read = lambda k: f"https://mock-s3/{k}"

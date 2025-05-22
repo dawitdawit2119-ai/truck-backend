@@ -307,7 +307,7 @@ def test_get_verification_docs(
     test_db_session.commit()
 
     # Mock S3 list and presign methods
-    s3_client_mock.find_obejct_keys.return_value = {  # type: ignore[attr-defined]
+    s3_client_mock.find_object_keys.return_value = {  # type: ignore[attr-defined]
         "Contents": [
             {"Key": f"{shipper.id}/{timestamp}/id_front.jpg"},
             {"Key": f"{shipper.id}/{timestamp}/id_back.jpg"},
