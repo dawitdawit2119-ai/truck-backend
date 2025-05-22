@@ -134,7 +134,6 @@ def test_login_code_401_email_mismatch(
         json={"email": base_shippers[1].email, "code": base_verification_codes[0].code},
     )
     assert response.status_code == 401, response.text
-    print(response.json())
     assert response.json() == {"code": 401, "msg": "Invalid verification code", "data": None}
 
 
