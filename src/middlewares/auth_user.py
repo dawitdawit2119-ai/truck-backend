@@ -1,12 +1,10 @@
 from typing import Optional
 from typing import Union
-from typing import cast
 
 import jwt
 from fastapi import Cookie
 from fastapi import Depends
 from fastapi import Header
-from fastapi import HTTPException
 from fastapi import status
 from sqlalchemy.orm import Session
 

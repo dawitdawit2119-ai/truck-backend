@@ -18,8 +18,8 @@ from src.core.exceptions import custom_http_exception_handler
 from src.middlewares.basic_auth import basic_auth
 from src.routers import address_book_entry
 from src.routers import auth
-from src.routers import ducks
 from src.routers import driver
+from src.routers import ducks
 from src.routers import shipment
 from src.routers import shipper
 from src.routers import transporter

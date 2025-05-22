@@ -5,7 +5,8 @@ from unittest.mock import MagicMock
 from sqlalchemy.orm import Session
 
 from src.conftest import get_test_client
-from src.constants import TruckStatus, TruckType
+from src.constants import TruckStatus
+from src.constants import TruckType
 from src.model.shipment import Shipment
 from src.model.transporter import Transporter
 from src.model.truck import Truck
@@ -73,7 +74,9 @@ def test_get_truck_by_id_not_found(test_db_session: Session, base_transporters: 
     assert response.json()["msg"] == "Truck not found"
 
 
-def test_add_truck_duplicate(test_db_session: Session, base_transporters: tuple[Transporter, ...], base_trucks: tuple[Truck, ...]) -> None:
+def test_add_truck_duplicate(
+    test_db_session: Session, base_transporters: tuple[Transporter, ...], base_trucks: tuple[Truck, ...]
+) -> None:
     headers = _auth_headers(base_transporters[0])
     data = {
         "truckType": TruckType.Flatbed,
@@ -103,7 +106,9 @@ def test_add_truck_not_authorized(test_db_session: Session, base_transporters: t
     assert response.json()["msg"] == "Not Authorized"
 
 
-def test_deactivate_truck_no_libre(test_db_session: Session, base_transporters: tuple[Transporter, ...], base_trucks: tuple[Truck, ...]) -> None:
+def test_deactivate_truck_no_libre(
+    test_db_session: Session, base_transporters: tuple[Transporter, ...], base_trucks: tuple[Truck, ...]
+) -> None:
     truck = base_trucks[0]
     truck.libre_key = None
     test_db_session.commit()
@@ -113,7 +118,9 @@ def test_deactivate_truck_no_libre(test_db_session: Session, base_transporters: 
     assert response.json()["msg"] == "No libre document"
 
 
-def test_deactivate_truck_success(test_db_session: Session, base_transporters: tuple[Transporter, ...], base_trucks: tuple[Truck, ...]) -> None:
+def test_deactivate_truck_success(
+    test_db_session: Session, base_transporters: tuple[Transporter, ...], base_trucks: tuple[Truck, ...]
+) -> None:
     truck = base_trucks[0]
     headers = _auth_headers(base_transporters[0])
     response = get_test_client(headers).patch(f"/api/v1/trucks/{truck.id}/deactivate")
@@ -121,7 +128,9 @@ def test_deactivate_truck_success(test_db_session: Session, base_transporters: t
     assert response.json()["data"]["status"] == TruckStatus.INACTIVE.value
 
 
-def test_activate_truck_no_libre(test_db_session: Session, base_transporters: tuple[Transporter, ...], base_trucks: tuple[Truck, ...]) -> None:
+def test_activate_truck_no_libre(
+    test_db_session: Session, base_transporters: tuple[Transporter, ...], base_trucks: tuple[Truck, ...]
+) -> None:
     truck = base_trucks[1]
     truck.libre_key = None
     test_db_session.commit()
@@ -131,7 +140,9 @@ def test_activate_truck_no_libre(test_db_session: Session, base_transporters: tu
     assert response.json()["msg"] == "No libre document"
 
 
-def test_activate_truck_success(test_db_session: Session, base_transporters: tuple[Transporter, ...], base_trucks: tuple[Truck, ...]) -> None:
+def test_activate_truck_success(
+    test_db_session: Session, base_transporters: tuple[Transporter, ...], base_trucks: tuple[Truck, ...]
+) -> None:
     truck = base_trucks[1]
     truck.status = TruckStatus.INACTIVE
     test_db_session.commit()
@@ -141,7 +152,12 @@ def test_activate_truck_success(test_db_session: Session, base_transporters: tup
     assert response.json()["data"]["status"] == TruckStatus.ACTIVE.value
 
 
-def test_upload_libre_invalid_type(test_db_session: Session, base_transporters: tuple[Transporter, ...], base_trucks: tuple[Truck, ...], s3_client_mock: Iterator[MagicMock]) -> None:
+def test_upload_libre_invalid_type(
+    test_db_session: Session,
+    base_transporters: tuple[Transporter, ...],
+    base_trucks: tuple[Truck, ...],
+    s3_client_mock: Iterator[MagicMock],
+) -> None:
     headers = _auth_headers(base_transporters[0])
     files = {"libre": ("libre.txt", b"fake", "text/plain")}
     response = get_test_client(headers).post(f"/api/v1/trucks/{base_trucks[0].id}/libre", files=files)
@@ -149,11 +165,15 @@ def test_upload_libre_invalid_type(test_db_session: Session, base_transporters: 
     assert "Unsupported file type" in response.json()["msg"]
 
 
-def test_upload_libre_success(test_db_session: Session, base_transporters: tuple[Transporter, ...], base_trucks: tuple[Truck, ...], s3_client_mock: Iterator[MagicMock]) -> None:
+def test_upload_libre_success(
+    test_db_session: Session,
+    base_transporters: tuple[Transporter, ...],
+    base_trucks: tuple[Truck, ...],
+    s3_client_mock: Iterator[MagicMock],
+) -> None:
     headers = _auth_headers(base_transporters[0])
     files = {"libre": ("libre.pdf", b"pdfdata", "application/pdf")}
     s3_client_mock.upload_file = MagicMock()  # type: ignore[attr-defined]
     response = get_test_client(headers).post(f"/api/v1/trucks/{base_trucks[0].id}/libre", files=files)
     assert response.status_code == 200, response.text
     s3_client_mock.upload_file.assert_called_once()  # type: ignore[attr-defined]
-

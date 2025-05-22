@@ -1,18 +1,18 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Optional
 
+from sqlalchemy import Integer
 from sqlalchemy import UniqueConstraint
 from sqlalchemy.orm import Mapped
 from sqlalchemy.orm import mapped_column
 
+from src.constants import UserType
+from src.constants import VerificationCodeType
 from src.core.dt import now_utc
 from src.model.base import Base
-from src.constants import UserType
 from src.model.base import StringEnum
-from typing import Optional
-from src.constants import VerificationCodeType
-from sqlalchemy import Integer
 
 
 class VerificationCode(Base):

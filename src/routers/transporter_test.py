@@ -63,7 +63,7 @@ def test_get_by_id_unauthed_user(test_db_session: Session, base_transporters: tu
     assert response.status_code == 401, response.text
     response_body = response.json()
 
-    assert response_body["detail"] == "Unauthorized user"
+    assert response_body["msg"] == "Unauthorized user"
 
 
 def test_register_transporter_existed_email(

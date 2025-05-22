@@ -1,3 +1,4 @@
+import uuid
 from datetime import timedelta
 from typing import Iterator
 from unittest import mock
@@ -15,27 +16,6 @@ from src.clients import google_maps
 from src.clients import s3
 from src.clients.google_maps import GoogleMapsClient
 from src.clients.s3 import S3Client
-from src.constants import VerificationCodeType
-from src.core.db import get_session_registry
-from src.core.dt import now_utc
-from src.main import app
-from src.model.base import Base
-from src.model.shipper import Shipper
-from src.model.verification_code import VerificationCode
-from src.routers.auth import hash_password
-import uuid
-from datetime import timedelta
-from typing import Iterator
-from unittest.mock import MagicMock
-from unittest.mock import patch
-from uuid import uuid4
-
-import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import text
-from sqlalchemy.engine import Engine
-from sqlalchemy.orm import Session
-
 from src.constants import AssignmentStatus
 from src.constants import DriverStatus
 from src.constants import LoadPriority
@@ -56,6 +36,7 @@ from src.model.transporter import Transporter
 
 # from src.model.transporter_verification_code import TransporterVerificationCode
 from src.model.truck import Truck
+from src.model.verification_code import VerificationCode
 from src.routers.auth import hash_password
 from src.schemas.shipment import FacilityDetails
 from src.schemas.shipment import LatLng

@@ -1,4 +1,5 @@
 # from typing import Optional
+from typing import Union
 from uuid import UUID
 
 from pydantic import EmailStr
@@ -7,7 +8,6 @@ from pydantic import Field
 from src.constants import UserType
 from src.constants import VerificationCodeType
 from src.schemas.common import CommonBaseModel
-from typing import Union
 
 
 class LoginReq(CommonBaseModel):
