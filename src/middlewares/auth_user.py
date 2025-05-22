@@ -1,26 +1,25 @@
 from typing import Optional
+from typing import Union
 
 import jwt
 from fastapi import Cookie
 from fastapi import Depends
 from fastapi import Header
-from fastapi import HTTPException
 from fastapi import status
 from sqlalchemy.orm import Session
 
+from src.constants import UserType
 from src.core.config import CONFIG
 from src.core.db import get_session
-from src.model.shipper import Shipper
-from src.model.driver import Driver
-from src.model.transporter import Transporter
-from typing import Union
-from src.constants import UserType
 from src.core.exceptions import CustomHTTPException
+from src.model.driver import Driver
+from src.model.shipper import Shipper
+from src.model.transporter import Transporter
 
 
 def get_user_by_type(
-    user_type: UserType, email: str, sess: Session = Depends(get_session)
-) -> Union[Shipper, Driver, Transporter]:
+    user_type: Optional[UserType], email: Optional[str], sess: Session = Depends(get_session)
+) -> Shipper | Driver | Transporter | None:
     match user_type:
         case UserType.Shipper:
             return sess.query(Shipper).filter(Shipper.email == email).first()
@@ -28,6 +27,8 @@ def get_user_by_type(
             return sess.query(Driver).filter(Driver.email == email).first()
         case UserType.Transporter:
             return sess.query(Transporter).filter(Transporter.company_email == email).first()
+        case _:
+            raise CustomHTTPException(status_code=status.HTTP_400_BAD_REQUEST, msg="Invalid user type")
 
 
 def auth_user(
@@ -64,3 +65,21 @@ def auth_user(
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid token")
 
     return auth_user
+
+
+def auth_shipper(user: Union[Shipper, Driver, Transporter] = Depends(auth_user)) -> Shipper:
+    if not isinstance(user, Shipper):
+        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Unauthorized user")
+    return user
+
+
+def auth_driver(user: Union[Shipper, Driver, Transporter] = Depends(auth_user)) -> Driver:
+    if not isinstance(user, Driver):
+        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Unauthorized user")
+    return user
+
+
+def auth_transporter(user: Union[Shipper, Driver, Transporter] = Depends(auth_user)) -> Transporter:
+    if not isinstance(user, Transporter):
+        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Unauthorized user")
+    return user

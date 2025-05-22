@@ -123,7 +123,15 @@ def test_base_rate_calculation(base_shippers: tuple[Shipper, ...], google_maps_m
         distance=880.0,
         duration=2,
     )
-    access_token = create_access_token(data={"sub": str(base_shippers[0].id)}, expires_delta=timedelta(days=1))
+
+    access_token = create_access_token(
+        data={
+            "sub": str(base_shippers[0].id),
+            "user_type": "shipper",
+            "email": base_shippers[0].email,
+        },
+        expires_delta=timedelta(days=1),
+    )
     shipment_base_rate_req = ShipmentBase(
         shipper_id=base_shippers[0].id,
         truck_type=TruckType.Flatbed,
@@ -149,7 +157,14 @@ def test_base_rate_calculation(base_shippers: tuple[Shipper, ...], google_maps_m
 
 
 def test_base_rate_calculation_failed(base_shippers: tuple[Shipper, ...]) -> None:
-    access_token = create_access_token(data={"sub": str(base_shippers[0].id)}, expires_delta=timedelta(days=1))
+    access_token = create_access_token(
+        data={
+            "sub": str(base_shippers[0].id),
+            "user_type": "shipper",
+            "email": base_shippers[0].email,
+        },
+        expires_delta=timedelta(days=1),
+    )
     shipment_base_rate_req = ShipmentBase(
         shipper_id=base_shippers[0].id,
         truck_type=TruckType.Flatbed,
@@ -168,7 +183,14 @@ def test_base_rate_calculation_failed(base_shippers: tuple[Shipper, ...]) -> Non
 
 
 def test_create_shipment(test_db_session: Session, base_shippers: tuple[Shipper, ...]) -> None:
-    access_token = create_access_token(data={"sub": str(base_shippers[0].id)}, expires_delta=timedelta(days=1))
+    access_token = create_access_token(
+        data={
+            "sub": str(base_shippers[0].id),
+            "user_type": "shipper",
+            "email": base_shippers[0].email,
+        },
+        expires_delta=timedelta(days=1),
+    )
     shipment_create = ShipmentCreate(
         shipper_id=base_shippers[0].id,
         truck_type=TruckType.Flatbed,
@@ -205,7 +227,14 @@ def test_create_shipment(test_db_session: Session, base_shippers: tuple[Shipper,
 
 
 def test_create_shipment_failed(test_db_session: Session, base_shippers: tuple[Shipper, ...]) -> None:
-    access_token = create_access_token(data={"sub": str(base_shippers[0].id)}, expires_delta=timedelta(days=1))
+    access_token = create_access_token(
+        data={
+            "sub": str(base_shippers[0].id),
+            "user_type": "shipper",
+            "email": base_shippers[0].email,
+        },
+        expires_delta=timedelta(days=1),
+    )
     shipment_create = ShipmentCreate(
         shipper_id=base_shippers[0].id,
         truck_type=TruckType.Flatbed,
@@ -233,8 +262,14 @@ def test_create_shipment_failed(test_db_session: Session, base_shippers: tuple[S
 def test_create_shipment_with_facilities_successful(
     test_db_session: Session, base_shippers: tuple[Shipper, ...]
 ) -> None:
-    access_token = create_access_token(data={"sub": str(base_shippers[0].id)}, expires_delta=timedelta(days=1))
-
+    access_token = create_access_token(
+        data={
+            "sub": str(base_shippers[0].id),
+            "user_type": "shipper",
+            "email": base_shippers[0].email,
+        },
+        expires_delta=timedelta(days=1),
+    )
     shipment_create = ShipmentCreate(
         shipper_id=base_shippers[0].id,
         truck_type=TruckType.Flatbed,
@@ -329,7 +364,14 @@ def test_update_shipment_with_facilities_successful(
         distance=880.0,
         duration=2,
     )
-    access_token = create_access_token(data={"sub": str(base_shippers[0].id)}, expires_delta=timedelta(days=1))
+    access_token = create_access_token(
+        data={
+            "sub": str(base_shippers[0].id),
+            "user_type": "shipper",
+            "email": base_shippers[0].email,
+        },
+        expires_delta=timedelta(days=1),
+    )
     shipment_facility_update = ShipmentFacilityUpdate(
         pickup_facility=FacilityDetails(
             name="Pickup name",
@@ -401,7 +443,14 @@ def test_finalize_shipment_successful(
     updated_shipment1 = shipments[0]
     assert updated_shipment1.shipping_status == ShippingStatus.NeedsAttention
     assert updated_shipment1.is_finalized is False
-    access_token = create_access_token(data={"sub": str(base_shippers[0].id)}, expires_delta=timedelta(days=1))
+    access_token = create_access_token(
+        data={
+            "sub": str(base_shippers[0].id),
+            "user_type": "shipper",
+            "email": base_shippers[0].email,
+        },
+        expires_delta=timedelta(days=1),
+    )
     shipment_details = ShipmentDetails(
         customer_reference_number="CUSTREF123",
         bill_of_lading_number="BOL456",
@@ -445,9 +494,14 @@ def test_finalize_shipment_successful(
 
 
 def test_finalize_shipment_not_found(base_shippers: tuple[Shipper, ...]) -> None:
-
-    access_token = create_access_token(data={"sub": str(base_shippers[0].id)}, expires_delta=timedelta(days=1))
-
+    access_token = create_access_token(
+        data={
+            "sub": str(base_shippers[0].id),
+            "user_type": "shipper",
+            "email": base_shippers[0].email,
+        },
+        expires_delta=timedelta(days=1),
+    )
     # Use a fake shipment ID that should not exist.
     fake_shipment_id = "00000000-0000-0000-0000-000000000000"
     shipment_details = ShipmentDetails(
@@ -479,8 +533,14 @@ def test_finalize_shipment_unauthorized(
         pytest.skip("Not enough shippers to test unauthorized access")
 
     # Create an access token for a different shipper.
-    access_token = create_access_token(data={"sub": str(base_shippers[1].id)}, expires_delta=timedelta(days=1))
-
+    access_token = create_access_token(
+        data={
+            "sub": str(base_shippers[1].id),
+            "user_type": "shipper",
+            "email": base_shippers[1].email,
+        },
+        expires_delta=timedelta(days=1),
+    )
     shipment_details = ShipmentDetails(
         customer_reference_number="CUSTREF_UNAUTH",
         bill_of_lading_number="BOL_UNAUTH",
@@ -503,8 +563,14 @@ def test_finalize_shipment_already_finalized(
     """
     Test that trying to finalize a shipment that is already finalized returns a 400.
     """
-    access_token = create_access_token(data={"sub": str(base_shippers[0].id)}, expires_delta=timedelta(days=1))
-
+    access_token = create_access_token(
+        data={
+            "sub": str(base_shippers[0].id),
+            "user_type": "shipper",
+            "email": base_shippers[0].email,
+        },
+        expires_delta=timedelta(days=1),
+    )
     shipment_id = shipments[0].id
 
     # Build the shipment details payload.
@@ -533,8 +599,14 @@ def test_get_shipments(
     test_db_session: Session, base_shippers: tuple[Shipper, ...], shipments: tuple[Shipment, ...]
 ) -> None:
     shipper = base_shippers[0]
-    access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=1))
-
+    access_token = create_access_token(
+        data={
+            "sub": str(shipper.id),
+            "user_type": "shipper",
+            "email": shipper.email,
+        },
+        expires_delta=timedelta(days=1),
+    )
     client = get_test_client(cookies={"webToken": access_token})
     response = client.get("/api/v1/shipments?pageNo=1&pageSize=20&sortOrder=desc")
 
@@ -559,8 +631,14 @@ def test_get_shipments_with_status(
     test_db_session: Session, base_shippers: tuple[Shipper, ...], shipments: tuple[Shipment, ...]
 ) -> None:
     shipper = base_shippers[0]
-    access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=1))
-
+    access_token = create_access_token(
+        data={
+            "sub": str(shipper.id),
+            "user_type": "shipper",
+            "email": shipper.email,
+        },
+        expires_delta=timedelta(days=1),
+    )
     client = get_test_client(cookies={"webToken": access_token})
     response = client.get("/api/v1/shipments?shippingStatus=1&pageNo=1&pageSize=20&sortOrder=desc")
 
@@ -582,8 +660,14 @@ def test_get_single_shipment(
     shipper = base_shippers[0]
     shipment = shipments[0]  # Assume shipments fixture provides at least one shipment
 
-    access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=1))
-
+    access_token = create_access_token(
+        data={
+            "sub": str(shipper.id),
+            "user_type": "shipper",
+            "email": shipper.email,
+        },
+        expires_delta=timedelta(days=1),
+    )
     client = get_test_client(cookies={"webToken": access_token})
     response = client.get(f"/api/v1/shipments/{shipment.id}")
 
@@ -600,8 +684,14 @@ def test_get_nonexistent_shipment(test_db_session: Session, base_shippers: tuple
     shipper = base_shippers[0]
     non_existent_shipment_id = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
 
-    access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=1))
-
+    access_token = create_access_token(
+        data={
+            "sub": str(shipper.id),
+            "user_type": "shipper",
+            "email": shipper.email,
+        },
+        expires_delta=timedelta(days=1),
+    )
     client = get_test_client(cookies={"webToken": access_token})
     response = client.get(f"/api/v1/shipments/{non_existent_shipment_id}")
 
@@ -616,8 +706,14 @@ def test_search_shipments_by_reference(
     """
     shipper = base_shippers[0]
     shipment = shipments[0]
-    access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=1))
-
+    access_token = create_access_token(
+        data={
+            "sub": str(shipper.id),
+            "user_type": "shipper",
+            "email": shipper.email,
+        },
+        expires_delta=timedelta(days=1),
+    )
     client = get_test_client(cookies={"webToken": access_token})
     response = client.get(f"/api/v1/shipments/search?q={shipment.reference_number}")
 
@@ -641,7 +737,14 @@ def test_search_shipments_no_match(test_db_session: Session, base_shippers: tupl
     shipper = base_shippers[0]
     non_existent_reference = "NONEXISTENT123"
 
-    access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=1))
+    access_token = create_access_token(
+        data={
+            "sub": str(shipper.id),
+            "user_type": "shipper",
+            "email": shipper.email,
+        },
+        expires_delta=timedelta(days=1),
+    )
 
     client = get_test_client(cookies={"webToken": access_token})
     response = client.get(f"/api/v1/shipments/search?q={non_existent_reference}")
@@ -658,7 +761,14 @@ def test_shipment_counts(
     test_db_session: Session, base_shippers: tuple[Shipper, ...], shipments: tuple[Shipment, ...]
 ) -> None:
     shipper = base_shippers[0]
-    access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=1))
+    access_token = create_access_token(
+        data={
+            "sub": str(shipper.id),
+            "user_type": "shipper",
+            "email": shipper.email,
+        },
+        expires_delta=timedelta(days=1),
+    )
     client = get_test_client(cookies={"webToken": access_token})
     response = client.get("/api/v1/shipments/counts")
     assert response.status_code == 200, response.text
@@ -677,7 +787,14 @@ def test_shipment_cancel_failed_within_24_hours(
     test_db_session: Session, base_shippers: tuple[Shipper, ...], shipments: tuple[Shipment, ...]
 ) -> None:
     shipper = base_shippers[0]
-    access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=1))
+    access_token = create_access_token(
+        data={
+            "sub": str(shipper.id),
+            "user_type": "shipper",
+            "email": shipper.email,
+        },
+        expires_delta=timedelta(days=1),
+    )
     client = get_test_client(cookies={"webToken": access_token})
     response = client.put(f"/api/v1/shipments/{shipments[2].id}/cancel")
     assert response.status_code == 403, response.text
@@ -693,7 +810,14 @@ def test_shipment_cancel_success(
     test_db_session: Session, base_shippers: tuple[Shipper, ...], shipments: tuple[Shipment, ...]
 ) -> None:
     shipper = base_shippers[0]
-    access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=1))
+    access_token = create_access_token(
+        data={
+            "sub": str(shipper.id),
+            "user_type": "shipper",
+            "email": shipper.email,
+        },
+        expires_delta=timedelta(days=1),
+    )
     client = get_test_client(cookies={"webToken": access_token})
     response = client.put(f"/api/v1/shipments/{shipments[1].id}/cancel")
     assert response.status_code == 200, response.text
@@ -712,7 +836,14 @@ def test_shipment_cancel_needs_attention_good(
     test_db_session: Session, base_shippers: tuple[Shipper, ...], shipments: tuple[Shipment, ...]
 ) -> None:
     shipper = base_shippers[0]
-    access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=1))
+    access_token = create_access_token(
+        data={
+            "sub": str(shipper.id),
+            "user_type": "shipper",
+            "email": shipper.email,
+        },
+        expires_delta=timedelta(days=1),
+    )
     client = get_test_client(cookies={"webToken": access_token})
     response = client.put(f"/api/v1/shipments/{shipments[0].id}/cancel")
     assert response.status_code == 200, response.text
@@ -730,7 +861,14 @@ def test_upload_bol_doc(
     shipper = base_shippers[0]
     shipment = shipments[0]
 
-    access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=1))
+    access_token = create_access_token(
+        data={
+            "sub": str(shipper.id),
+            "user_type": "shipper",
+            "email": shipper.email,
+        },
+        expires_delta=timedelta(days=1),
+    )
 
     s3_client_mock.upload_file = MagicMock()
 
@@ -760,7 +898,14 @@ def test_get_bol_doc(
     shipper = base_shippers[0]
     shipment = shipments[0]
 
-    access_token = create_access_token(data={"sub": str(shipper.id)}, expires_delta=timedelta(days=1))
+    access_token = create_access_token(
+        data={
+            "sub": str(shipper.id),
+            "user_type": "shipper",
+            "email": shipper.email,
+        },
+        expires_delta=timedelta(days=1),
+    )
 
     key = f"{shipment.id}/bol/bol-doc.pdf"
 

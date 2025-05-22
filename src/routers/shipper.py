@@ -13,7 +13,7 @@ from src.constants import VerificationCodeType
 from src.core.db import get_session
 from src.core.dt import now_utc
 from src.core.exceptions import CustomHTTPException
-from src.middlewares.auth_user import auth_user
+from src.middlewares.auth_user import auth_shipper
 from src.model.shipper import Shipper
 from src.model.verification_code import VerificationCode
 from src.routers.auth import hash_password
@@ -39,7 +39,7 @@ def validate_file_type(file: UploadFile) -> None:
 
 @router.get("/{id}")
 def get_by_id(
-    id: UUID, sess: Session = Depends(get_session), auth_user: Shipper = Depends(auth_user)
+    id: UUID, sess: Session = Depends(get_session), auth_user: Shipper = Depends(auth_shipper)
 ) -> CustomORJSONResponse:
     if auth_user.id != id:
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
@@ -82,7 +82,7 @@ def update_shipper(
     id: UUID,
     shipper_update: ShipperUpdate,
     sess: Session = Depends(get_session),
-    auth_user: Shipper = Depends(auth_user),
+    auth_user: Shipper = Depends(auth_shipper),
 ) -> CustomORJSONResponse:
     shipper = sess.query(Shipper).filter(Shipper.id == id).first()
 
@@ -151,7 +151,7 @@ def upload_verification_files(
     license_front: UploadFile = File(...),
     license_back: UploadFile = File(...),
     sess: Session = Depends(get_session),
-    auth_user: Shipper = Depends(auth_user),
+    auth_user: Shipper = Depends(auth_shipper),
 ) -> CustomORJSONResponse:
     if auth_user.id != id:
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
@@ -172,7 +172,7 @@ def upload_verification_files(
 
 
 @router.get("/{id}/review/verificationDocs")
-def get_verification_docs(id: UUID, auth_user: Shipper = Depends(auth_user)) -> CustomORJSONResponse:
+def get_verification_docs(id: UUID, auth_user: Shipper = Depends(auth_shipper)) -> CustomORJSONResponse:
     if auth_user.id != id:
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
 

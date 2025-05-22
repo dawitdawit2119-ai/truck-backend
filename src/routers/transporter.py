@@ -1,0 +1,141 @@
+from fastapi import APIRouter
+from fastapi import Depends
+from fastapi import File
+from fastapi import UploadFile
+from fastapi import status
+from sqlalchemy.orm import Session
+from sqlalchemy.orm import joinedload
+
+from src.clients import s3
+from src.constants import TransporterStatus
+from src.constants import UserType
+from src.constants import VerificationCodeType
+from src.core.db import get_session
+from src.core.dt import now_utc
+from src.core.exceptions import CustomHTTPException
+from src.middlewares.auth_user import auth_transporter
+from src.model.transporter import Transporter
+from src.model.verification_code import VerificationCode
+from src.routers.auth import hash_password
+from src.routers.responses import CustomORJSONResponse
+from src.schemas.transporter import Transporter as TransporterSchema
+from src.schemas.transporter import TransporterCreate
+
+ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "application/pdf", "image/heic", "image/heif"}
+router = APIRouter(prefix="/transporters", tags=["transporters"])
+
+
+def validate_file_type(file: UploadFile) -> None:
+    if file.content_type not in ALLOWED_CONTENT_TYPES:
+        raise CustomHTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, msg=f"Unsupported file type: {file.content_type}"
+        )
+
+
+@router.get("/{id}", response_model=TransporterSchema)
+def get_by_id(
+    id: int, sess: Session = Depends(get_session), auth_user: Transporter = Depends(auth_transporter)
+) -> CustomORJSONResponse:
+    if auth_user.id != id:
+        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
+    transporter = (
+        sess.query(Transporter).options(joinedload(Transporter.shipments)).filter(Transporter.id == id).first()
+    )
+    if transporter is None:
+        raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="transporter not found")
+
+    return CustomORJSONResponse(TransporterSchema.model_validate(transporter))
+
+
+@router.post("/registerTransporter")
+def register_shipper(
+    transporter_create: TransporterCreate, sess: Session = Depends(get_session)
+) -> CustomORJSONResponse:
+    transporter = sess.query(Transporter).filter(Transporter.company_email == transporter_create.company_email).first()
+    if transporter:
+        raise CustomHTTPException(status_code=status.HTTP_302_FOUND, msg="User exists already")
+
+    verification_code = (
+        sess.query(VerificationCode)
+        .filter(
+            VerificationCode.code == transporter_create.verification_code,
+            VerificationCode.email == transporter_create.company_email,
+            VerificationCode.user_type == UserType.Transporter,
+            VerificationCode.code_type == VerificationCodeType.Register,
+            VerificationCode.expires_at >= now_utc(),
+        )
+        .first()
+    )
+
+    if not verification_code:
+        raise CustomHTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid code, please request verification code again"
+        )
+
+    transporter_create.account_password = hash_password(transporter_create.account_password)
+
+    new_transporter = Transporter(
+        **transporter_create.model_dump(exclude_unset=True, exclude={"verification_code"}),
+        status_id=TransporterStatus.Registered,
+        created_by=1,
+        updated_by=1,
+    )
+
+    sess.add(new_transporter)
+    sess.flush()
+
+    return CustomORJSONResponse(code=status.HTTP_200_OK, msg="Account Registered")
+
+
+@router.post("/{id}/upload/businessDocs")
+def upload_verification_files(
+    id: int,
+    id_front: UploadFile = File(...),
+    id_back: UploadFile = File(...),
+    license_front: UploadFile = File(...),
+    license_back: UploadFile = File(...),
+    sess: Session = Depends(get_session),
+    auth_user: Transporter = Depends(auth_transporter),
+) -> CustomORJSONResponse:
+    if auth_user.id != id:
+        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
+    files = {"id_front": id_front, "id_back": id_back, "license_front": license_front, "license_back": license_back}
+    client = s3.client()
+    now = now_utc()
+    for field_key, file in files.items():
+        validate_file_type(file)
+        key_prefix = f"{auth_user.id}/business_docs/{now.isoformat()}/{field_key}"
+        client.upload_file(file, key_prefix)
+
+    auth_user.verification_docs_key = now.isoformat()
+    auth_user.uploaded_verification_docs = True
+
+    sess.flush()
+
+    return CustomORJSONResponse(code=status.HTTP_200_OK, msg="Business docs uploaded successfully")
+
+
+@router.post("/{id}/upload/insuranceDocs")
+def upload_insurance_docs(
+    id: int,
+    insurance_doc: UploadFile = File(...),
+    sess: Session = Depends(get_session),
+    auth_user: Transporter = Depends(auth_transporter),
+) -> CustomORJSONResponse:
+    if auth_user.id != id:
+        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
+    client = s3.client()
+    now = now_utc()
+
+    if insurance_doc.content_type != "application/pdf":
+        raise CustomHTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, msg=f"Unsupported file type: {insurance_doc.content_type}"
+        )
+
+    key_prefix = f"{auth_user.id}/insurance_docs/{now.isoformat()}/policy"
+    client.upload_file(insurance_doc, key_prefix)
+    auth_user.status_id = TransporterStatus.Active
+
+    sess.flush()
+
+    return CustomORJSONResponse(code=status.HTTP_200_OK, msg="Insurance doc uploaded successfully")

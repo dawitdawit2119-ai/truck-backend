@@ -2,17 +2,18 @@ import random
 from datetime import datetime
 from datetime import timedelta
 from typing import Optional
+from typing import Union
 
 import bcrypt
 import jwt
 from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import Request
-from fastapi import Response
 from fastapi import status
 from pydantic import EmailStr
 from sqlalchemy.orm import Session
 
+from src.constants import UserType
 from src.constants import VerificationCodeType
 from src.core.config import CONFIG
 from src.core.db import get_session
@@ -20,7 +21,10 @@ from src.core.dt import now_utc
 from src.core.email import send_email
 from src.core.exceptions import CustomHTTPException
 from src.middlewares.auth_user import auth_user
+from src.middlewares.auth_user import get_user_by_type
+from src.model.driver import Driver
 from src.model.shipper import Shipper
+from src.model.transporter import Transporter
 from src.model.verification_code import VerificationCode
 from src.routers.responses import CustomORJSONResponse
 from src.schemas.auth import ChangePassReq
@@ -30,11 +34,6 @@ from src.schemas.auth import LoginReq
 from src.schemas.auth import LoginRespMobile
 from src.schemas.auth import LoginRespWeb
 from src.schemas.auth import VerificationCodeReq
-from src.constants import UserType
-from src.model.driver import Driver
-from src.model.transporter import Transporter
-from typing import Union
-from src.middlewares.auth_user import get_user_by_type
 
 router = APIRouter(
     prefix="/auth",
@@ -121,7 +120,7 @@ def response_with_login(
             data={
                 "sub": str(user.id),
                 "user_type": user_type.value,
-                "email": user.company_email if user_type == UserType.Transporter else user.email,
+                "email": user.company_email if isinstance(user, Transporter) else user.email,
             },
             expires_delta=timedelta(days=30),
         )
@@ -137,7 +136,7 @@ def response_with_login(
             data={
                 "sub": str(user.id),
                 "user_type": user_type.value,
-                "email": user.company_email if user_type == UserType.Transporter else user.email,
+                "email": user.company_email if isinstance(user, Transporter) else user.email,
             },
             expires_delta=timedelta(days=7),
         )

@@ -23,10 +23,10 @@ from src.model.base import Base
 from src.model.base import PydanticJSONB
 from src.model.driver import Driver
 from src.model.transporter import Transporter
+from src.model.truck import Truck
 from src.schemas.shipment import FacilityDetails
 from src.schemas.shipment import RouteInfo
 from src.schemas.shipment import ShipmentDetails
-from src.model.truck import Truck
 
 if typing.TYPE_CHECKING:
     from src.model.shipment_activity import ShipmentActivity

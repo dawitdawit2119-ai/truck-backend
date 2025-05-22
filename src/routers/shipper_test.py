@@ -37,7 +37,14 @@ def verification_codes(test_db_session: Session) -> tuple[VerificationCode, ...]
 
 
 def test_get_by_id(test_db_session: Session, base_shippers: tuple[Shipper, ...]) -> None:
-    access_token = create_access_token(data={"sub": str(base_shippers[0].id)}, expires_delta=timedelta(days=1))
+    access_token = create_access_token(
+        data={
+            "sub": str(base_shippers[0].id),
+            "user_type": "shipper",
+            "email": base_shippers[0].email,
+        },
+        expires_delta=timedelta(days=1),
+    )
     response = get_test_client(dict(webToken=access_token)).get(
         f"/api/v1/shippers/{base_shippers[0].id}",
     )
@@ -50,44 +57,21 @@ def test_get_by_id(test_db_session: Session, base_shippers: tuple[Shipper, ...])
 
 
 def test_get_by_id_unauthed_user(test_db_session: Session, base_shippers: tuple[Shipper, ...]) -> None:
-    access_token = create_access_token(data={"sub": str(uuid.uuid4())}, expires_delta=timedelta(days=1))
+    access_token = create_access_token(
+        data={
+            "sub": str(uuid.uuid4()),
+            "user_type": "shipper",
+            "email": base_shippers[0].email,
+        },
+        expires_delta=timedelta(days=1),
+    )
     response = get_test_client(dict(webToken=access_token)).get(
         f"/api/v1/shippers/{base_shippers[0].id}",
     )
     assert response.status_code == 401, response.text
     response_body = response.json()
 
-    assert response_body["detail"] == "Unauthorized user"
-
-
-# def test_get_shippers(test_db_session: Session, base_shippers: tuple[Shipper, ...]) -> None:
-#     access_token = create_access_token(data={"sub": str(base_shippers[0].id)}, expires_delta=timedelta(days=1))
-#     page_params = PageParams(page_no=1, page_size=20)
-#     response = get_test_client(dict(webToken=access_token)).get(
-#         f"/api/v1/shippers?sortOrder=desc&pageNo={page_params.page_no}&pageSize={page_params.page_size}",
-#     )
-#     assert response.status_code == 200, response.text
-#     response_body = response.json()
-#     print(response_body["data"]["list"])
-#     assert response_body["data"]["list"][1]["id"] == str(base_shippers[0].id)
-#     assert response_body["data"]["list"][0]["id"] == str(base_shippers[1].id)
-#     assert response_body["data"]["total"] == 2
-#     assert response_body["data"]["pageNum"] == 1
-#     assert response_body["data"]["pageSize"] == 20
-
-
-# def test_get_shippers_page2(test_db_session: Session, base_shippers: tuple[Shipper, ...]) -> None:
-#     access_token = create_access_token(data={"sub": str(base_shippers[0].id)}, expires_delta=timedelta(days=1))
-#     page_params = PageParams(page_no=2, page_size=20)
-#     response = get_test_client(dict(webToken=access_token)).get(
-#         f"/api/v1/shippers?sortOrder=desc&pageNo={page_params.page_no}&pageSize={page_params.page_size}",
-#     )
-#     assert response.status_code == 200, response.text
-#     response_body = response.json()
-
-#     assert response_body["data"]["list"] == []
-#     assert response_body["data"]["total"] == 0
-#     assert response_body["data"]["pageNum"] == 2
+    assert response_body["msg"] == "Unauthorized user"
 
 
 def test_register_shipper(test_db_session: Session, verification_codes: tuple[VerificationCode, ...]) -> None:
@@ -197,7 +181,14 @@ def test_register_shipper_incorrect_email_format(test_db_session: Session) -> No
 
 
 def test_update_shipper(test_db_session: Session, base_shippers: tuple[Shipper, ...]) -> None:
-    access_token = create_access_token(data={"sub": str(base_shippers[0].id)}, expires_delta=timedelta(days=1))
+    access_token = create_access_token(
+        data={
+            "sub": str(base_shippers[0].id),
+            "user_type": "shipper",
+            "email": base_shippers[0].email,
+        },
+        expires_delta=timedelta(days=1),
+    )
     shipper_update = ShipperUpdate(
         first_name="testerfirst",
         last_name="testerlast",
@@ -228,7 +219,14 @@ def test_update_shipper(test_db_session: Session, base_shippers: tuple[Shipper, 
 
 
 def test_update_shipper_failed(test_db_session: Session, base_shippers: tuple[Shipper, ...]) -> None:
-    access_token = create_access_token(data={"sub": str(uuid.uuid4())}, expires_delta=timedelta(days=1))
+    access_token = create_access_token(
+        data={
+            "sub": str(uuid.uuid4()),
+            "user_type": "shipper",
+            "email": base_shippers[0].email,
+        },
+        expires_delta=timedelta(days=1),
+    )
     shipper_update = ShipperUpdate(
         first_name="testerfirst",
         last_name="testerlast",
@@ -246,7 +244,14 @@ def test_update_shipper_failed(test_db_session: Session, base_shippers: tuple[Sh
 
 
 def test_update_shipper_failed_extra_field(test_db_session: Session, base_shippers: tuple[Shipper, ...]) -> None:
-    access_token = create_access_token(data={"sub": str(base_shippers[0].id)}, expires_delta=timedelta(days=1))
+    access_token = create_access_token(
+        data={
+            "sub": str(base_shippers[0].id),
+            "user_type": "shipper",
+            "email": base_shippers[0].email,
+        },
+        expires_delta=timedelta(days=1),
+    )
     shipper_update = ShipperUpdate(email="hello@test.com")
     data = shipper_update.model_dump(exclude_none=True, exclude_unset=True)
     data["accountPassword"] = "2312sjfa!#$"
@@ -263,7 +268,11 @@ def test_upload_verification_docs(
     shipper = base_shippers[0]
     assert shipper.verification_docs_key is None
     access_token = create_access_token(
-        data={"sub": str(shipper.id)},
+        data={
+            "sub": str(shipper.id),
+            "user_type": "shipper",
+            "email": shipper.email,
+        },
         expires_delta=timedelta(days=1),
     )
 
@@ -298,7 +307,11 @@ def test_get_verification_docs(
 ) -> None:
     shipper = base_shippers[0]
     access_token = create_access_token(
-        data={"sub": str(shipper.id)},
+        data={
+            "sub": str(shipper.id),
+            "user_type": "shipper",
+            "email": shipper.email,
+        },
         expires_delta=timedelta(days=1),
     )
 

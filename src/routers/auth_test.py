@@ -15,7 +15,7 @@ test_client = TestClient(app)
 def test_send_code_type_2_404(test_db_session: Session, mock_send_email: Iterator[MagicMock]) -> None:
     response = test_client.post(
         "api/v1/auth/sendVerificationCode",
-        json={"email": "test@example.com", "codeType": 2},
+        json={"email": "test@example.com", "codeType": 2, "userType": "shipper"},
     )
     assert response.status_code == 404, response.text
     assert response.json() == {"code": 404, "msg": "Account not found", "data": None}
@@ -24,16 +24,16 @@ def test_send_code_type_2_404(test_db_session: Session, mock_send_email: Iterato
 def test_send_code_type_1_400(test_db_session: Session, base_shippers: tuple[Shipper, ...]) -> None:
     response = test_client.post(
         "api/v1/auth/sendVerificationCode",
-        json={"email": base_shippers[0].email, "codeType": 1},
+        json={"email": base_shippers[0].email, "codeType": 1, "userType": "shipper"},
     )
-    assert response.status_code == 400, response.text
-    assert response.json() == {"code": 400, "msg": "Email already registered", "data": None}
+    assert response.status_code == 409, response.text
+    assert response.json() == {"code": 409, "msg": "User exists already", "data": None}
 
 
 def test_send_code_type_3_404(test_db_session: Session) -> None:
     response = test_client.post(
         "api/v1/auth/sendVerificationCode",
-        json={"email": "test@example.com", "codeType": 3},
+        json={"email": "test@example.com", "codeType": 3, "userType": "shipper"},
     )
     assert response.status_code == 404, response.text
     assert response.json() == {"code": 404, "msg": "Account not found", "data": None}
@@ -44,7 +44,7 @@ def test_send_code_type_3_ok(
 ) -> None:
     response = test_client.post(
         "api/v1/auth/sendVerificationCode",
-        json={"email": "test@example.com", "codeType": 3},
+        json={"email": "test@example.com", "codeType": 3, "userType": "shipper"},
     )
     assert response.status_code == 200, response.text
     assert response.json() == {"code": 200, "msg": "Verification code sent", "data": None}
@@ -53,7 +53,7 @@ def test_send_code_type_3_ok(
 def test_send_code_type_1_ok(test_db_session: Session, mock_send_email: Iterator[MagicMock]) -> None:
     response = test_client.post(
         "api/v1/auth/sendVerificationCode",
-        json={"email": "test@example.com", "codeType": 1},
+        json={"email": "test@example.com", "codeType": 1, "userType": "shipper"},
     )
     assert response.status_code == 200, response.text
     assert response.json() == {"code": 200, "msg": "Verification code sent", "data": None}
@@ -64,7 +64,7 @@ def test_send_code_type_2_ok(
 ) -> None:
     response = test_client.post(
         "api/v1/auth/sendVerificationCode",
-        json={"email": "test@example.com", "codeType": 2},
+        json={"email": "test@example.com", "codeType": 2, "userType": "shipper"},
     )
     assert response.status_code == 200, response.text
     assert response.json() == {"code": 200, "msg": "Verification code sent", "data": None}
@@ -73,7 +73,7 @@ def test_send_code_type_2_ok(
 def test_login_404(test_db_session: Session) -> None:
     response = test_client.post(
         "api/v1/auth/login",
-        json={"email": "test@example.com", "password": "test12314!"},
+        json={"email": "test@example.com", "password": "test12314!", "userType": "shipper"},
     )
     assert response.status_code == 404, response.text
 
@@ -81,7 +81,7 @@ def test_login_404(test_db_session: Session) -> None:
 def test_login_ok(test_db_session: Session, base_shippers: tuple[Shipper, ...]) -> None:
     response = test_client.post(
         "api/v1/auth/login",
-        json={"email": "test@example.com", "password": "testpassword1234!"},
+        json={"email": "test@example.com", "password": "testpassword1234!", "userType": "shipper"},
     )
     assert response.status_code == 200, response.text
 
@@ -89,7 +89,7 @@ def test_login_ok(test_db_session: Session, base_shippers: tuple[Shipper, ...]) 
 def test_login_401(test_db_session: Session, base_shippers: tuple[Shipper, ...]) -> None:
     response = test_client.post(
         "api/v1/auth/login",
-        json={"email": "test@example.com", "password": "testpassword1234"},
+        json={"email": "test@example.com", "password": "testpassword1234", "userType": "shipper"},
     )
     assert response.status_code == 401, response.text
 
@@ -99,7 +99,7 @@ def test_login_code_ok(
 ) -> None:
     response = test_client.post(
         "api/v1/auth/loginWithCode",
-        json={"email": "test@example.com", "code": base_verification_codes[0].code},
+        json={"email": "test@example.com", "code": base_verification_codes[0].code, "userType": "shipper"},
     )
     assert response.status_code == 200, response.text
 
@@ -109,7 +109,7 @@ def test_login_code_404(
 ) -> None:
     response = test_client.post(
         "api/v1/auth/loginWithCode",
-        json={"email": "randome@random.com", "code": 333333},
+        json={"email": "randome@random.com", "code": 333333, "userType": "shipper"},
     )
     assert response.status_code == 404, response.text
     assert response.json() == {"code": 404, "msg": "Account not found", "data": None}
@@ -120,7 +120,7 @@ def test_login_code_401(
 ) -> None:
     response = test_client.post(
         "api/v1/auth/loginWithCode",
-        json={"email": base_verification_codes[0].email, "code": 333333},
+        json={"email": base_verification_codes[0].email, "code": 333333, "userType": "shipper"},
     )
     assert response.status_code == 401, response.text
     assert response.json() == {"code": 401, "msg": "Invalid verification code", "data": None}
@@ -131,7 +131,7 @@ def test_login_code_401_email_mismatch(
 ) -> None:
     response = test_client.post(
         "api/v1/auth/loginWithCode",
-        json={"email": base_shippers[1].email, "code": base_verification_codes[0].code},
+        json={"email": base_shippers[1].email, "code": base_verification_codes[0].code, "userType": "shipper"},
     )
     assert response.status_code == 401, response.text
     assert response.json() == {"code": 401, "msg": "Invalid verification code", "data": None}
@@ -142,7 +142,7 @@ def test_login_code_401_expired_code(
 ) -> None:
     response = test_client.post(
         "api/v1/auth/loginWithCode",
-        json={"email": base_shippers[0].email, "code": base_verification_codes[1].code},
+        json={"email": base_shippers[0].email, "code": base_verification_codes[1].code, "userType": "shipper"},
     )
     assert response.status_code == 401, response.text
     assert response.json() == {"code": 401, "msg": "Expired verification code", "data": None}
@@ -151,7 +151,12 @@ def test_login_code_401_expired_code(
 def test_change_password_ok(test_db_session: Session, base_shippers: tuple[Shipper, ...]) -> None:
     response = test_client.put(
         "api/v1/auth/changePassword",
-        json={"email": base_shippers[0].email, "password": "testpassword1234!", "newPass": "newPass1234!"},
+        json={
+            "email": base_shippers[0].email,
+            "password": "testpassword1234!",
+            "newPass": "newPass1234!",
+            "userType": "shipper",
+        },
     )
     assert response.status_code == 200, response.text
     assert response.json() == {"code": 200, "msg": "Password changed successfully", "data": None}
@@ -163,7 +168,12 @@ def test_change_password_ok(test_db_session: Session, base_shippers: tuple[Shipp
 def test_change_password_failed_401(test_db_session: Session, base_shippers: tuple[Shipper, ...]) -> None:
     response = test_client.put(
         "api/v1/auth/changePassword",
-        json={"email": base_shippers[0].email, "password": "testpassword1234", "newPass": "newPass1234!"},
+        json={
+            "email": base_shippers[0].email,
+            "password": "testpassword1234",
+            "newPass": "newPass1234!",
+            "userType": "shipper",
+        },
     )
     assert response.status_code == 401, response.text
     assert response.json() == {"code": 401, "msg": "Invalid credentials", "data": None}
@@ -172,7 +182,12 @@ def test_change_password_failed_401(test_db_session: Session, base_shippers: tup
 def test_change_password_failed_404(test_db_session: Session, base_shippers: tuple[Shipper, ...]) -> None:
     response = test_client.put(
         "api/v1/auth/changePassword",
-        json={"email": "test123@test.com", "password": "testpassword1234", "newPass": "newPass1234!"},
+        json={
+            "email": "test123@test.com",
+            "password": "testpassword1234",
+            "newPass": "newPass1234!",
+            "userType": "shipper",
+        },
     )
     assert response.status_code == 404, response.text
     assert response.json() == {"code": 404, "msg": "Account not found", "data": None}
