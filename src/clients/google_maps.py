@@ -41,7 +41,7 @@ class GoogleMapsClient(CommonHTTPClient):
         :param origin: Address or (lat, lng) tuple
         :param destination: Address or (lat, lng) tuple
         :param travel_mode: 'DRIVE', 'BICYCLE', 'WALK' (Truck mode not yet supported)
-        :return: Dictionary with 'distance_km' and 'duration_min'
+        :return: ``RouteInfo`` object with distance in kilometers and driving duration in days
         """
         origin_latlng = self._get_latlng(origin)
         destination_latlng = self._get_latlng(destination)
