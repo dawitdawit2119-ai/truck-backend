@@ -73,7 +73,15 @@ def address_book_entries(test_db_session: Session, base_shippers: tuple[Shipper,
 def test_search_address_book_entries(
     test_db_session: Session, base_shippers: tuple[Shipper, ...], address_book_entries: tuple[AddressBookEntry, ...]
 ) -> None:
-    access_token = create_access_token(data={"sub": str(base_shippers[0].id)}, expires_delta=timedelta(days=1))
+    access_token = create_access_token(
+        data={
+            "sub": str(base_shippers[0].id),
+            "user_type": "shipper",
+            "email": base_shippers[0].email,
+        },
+        expires_delta=timedelta(days=1),
+    )
+
     page_params = PageParams(page_no=1, page_size=20)
     response = get_test_client(cookies=dict(webToken=access_token)).get(
         f"/api/v1/address_book_entries/search?q=addis&sortOrder=desc&pageNo={page_params.page_no}&pageSize={page_params.page_size}"  # noqa: E501
@@ -88,7 +96,14 @@ def test_search_address_book_entries(
 def test_search_address_book_entries_found_nothing(
     test_db_session: Session, base_shippers: tuple[Shipper, ...], address_book_entries: tuple[AddressBookEntry, ...]
 ) -> None:
-    access_token = create_access_token(data={"sub": str(base_shippers[0].id)}, expires_delta=timedelta(days=1))
+    access_token = create_access_token(
+        data={
+            "sub": str(base_shippers[0].id),
+            "user_type": "shipper",
+            "email": base_shippers[0].email,
+        },
+        expires_delta=timedelta(days=1),
+    )
     page_params = PageParams(page_no=1, page_size=20)
     response = get_test_client(cookies=dict(webToken=access_token)).get(
         f"/api/v1/address_book_entries/search?q=new%york&sortOrder=desc&pageNo={page_params.page_no}&pageSize={page_params.page_size}"  # noqa: E501
@@ -102,7 +117,14 @@ def test_search_address_book_entries_found_nothing(
 def test_get_addresses(
     test_db_session: Session, base_shippers: tuple[Shipper, ...], address_book_entries: tuple[AddressBookEntry, ...]
 ) -> None:
-    access_token = create_access_token(data={"sub": str(base_shippers[0].id)}, expires_delta=timedelta(days=1))
+    access_token = create_access_token(
+        data={
+            "sub": str(base_shippers[0].id),
+            "user_type": "shipper",
+            "email": base_shippers[0].email,
+        },
+        expires_delta=timedelta(days=1),
+    )
     page_params = PageParams(page_no=1, page_size=20)
     response = get_test_client(cookies=dict(webToken=access_token)).get(
         f"/api/v1/address_book_entries?sortOrder=desc&pageNo={page_params.page_no}&pageSize={page_params.page_size}"  # noqa: E501
@@ -117,7 +139,14 @@ def test_get_addresses(
 def test_get_address_by_id(
     test_db_session: Session, base_shippers: tuple[Shipper, ...], address_book_entries: tuple[AddressBookEntry, ...]
 ) -> None:
-    access_token = create_access_token(data={"sub": str(base_shippers[0].id)}, expires_delta=timedelta(days=1))
+    access_token = create_access_token(
+        data={
+            "sub": str(base_shippers[0].id),
+            "user_type": "shipper",
+            "email": base_shippers[0].email,
+        },
+        expires_delta=timedelta(days=1),
+    )
     response = get_test_client(cookies=dict(webToken=access_token)).get(
         f"/api/v1/address_book_entries/{address_book_entries[0].id}"  # noqa: E501
     )
@@ -128,7 +157,14 @@ def test_get_address_by_id(
 
 
 def test_create_address_book_entry(test_db_session: Session, base_shippers: tuple[Shipper, ...]) -> None:
-    access_token = create_access_token(data={"sub": str(base_shippers[0].id)}, expires_delta=timedelta(days=1))
+    access_token = create_access_token(
+        data={
+            "sub": str(base_shippers[0].id),
+            "user_type": "shipper",
+            "email": base_shippers[0].email,
+        },
+        expires_delta=timedelta(days=1),
+    )
     response = get_test_client(cookies=dict(webToken=access_token)).post(
         "/api/v1/address_book_entries",
         json={
@@ -152,7 +188,14 @@ def test_update_address_book_entry(
     test_db_session: Session, base_shippers: tuple[Shipper, ...], address_book_entries: tuple[AddressBookEntry, ...]
 ) -> None:
     assert address_book_entries[0].notes == "hello welcome"
-    access_token = create_access_token(data={"sub": str(base_shippers[0].id)}, expires_delta=timedelta(days=1))
+    access_token = create_access_token(
+        data={
+            "sub": str(base_shippers[0].id),
+            "user_type": "shipper",
+            "email": base_shippers[0].email,
+        },
+        expires_delta=timedelta(days=1),
+    )
 
     response = get_test_client(cookies=dict(webToken=access_token)).put(
         f"/api/v1/address_book_entries/{address_book_entries[0].id}",
@@ -180,7 +223,14 @@ def test_delete_address_book_entry(
 ) -> None:
     assert address_book_entries[0].notes == "hello welcome"
     assert not address_book_entries[0].is_deleted
-    access_token = create_access_token(data={"sub": str(base_shippers[0].id)}, expires_delta=timedelta(days=1))
+    access_token = create_access_token(
+        data={
+            "sub": str(base_shippers[0].id),
+            "user_type": "shipper",
+            "email": base_shippers[0].email,
+        },
+        expires_delta=timedelta(days=1),
+    )
 
     response = get_test_client(cookies=dict(webToken=access_token)).put(
         f"/api/v1/address_book_entries/{address_book_entries[0].id}/delete",
