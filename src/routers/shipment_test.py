@@ -774,5 +774,5 @@ def test_get_bol_doc(
     assert response.status_code == 200, response.text
     response_data = response.json()
     assert response_data["code"] == 200
-    assert response_data["msg"] == "BOL Retrived"
+    assert response_data["msg"] == "BOL Retrieved"
     assert response_data["data"]["docUrl"] == f"https://mock-s3/{key}"
