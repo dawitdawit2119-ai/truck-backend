@@ -13,7 +13,7 @@ from src.core.config import CONFIG
 from src.core.db import get_session
 from src.core.email import send_email
 from src.core.exceptions import CustomHTTPException
-from src.middlewares.auth_user import auth_user
+from src.middlewares.auth_user import auth_transporter
 from src.model.driver import Driver
 from src.model.transporter import Transporter
 from src.routers.responses import CustomORJSONResponse
@@ -42,7 +42,7 @@ def get_drivers(
     page_params: PageParams = Depends(),
     sort_params: SortParams = Depends(),
     sess: Session = Depends(get_session),
-    auth_user: Transporter = Depends(auth_user),
+    auth_user: Transporter = Depends(auth_transporter),
     driver_status: Optional[DriverStatus] = Query(default=None, alias="driverStatus"),
 ) -> CustomORJSONResponse:
     query = sess.query(Driver).filter(Driver.transporter_id == auth_user.id)
@@ -68,7 +68,7 @@ def get_drivers(
 def get_driver_by_id(
     driver_id: int,
     sess: Session = Depends(get_session),
-    auth_user: Transporter = Depends(auth_user),
+    auth_user: Transporter = Depends(auth_transporter),
 ) -> CustomORJSONResponse:
     driver = (
         sess.query(Driver)
@@ -87,7 +87,7 @@ def get_driver_by_id(
 def add_driver(
     driver_create: DriverCreate,
     sess: Session = Depends(get_session),
-    auth_user: Transporter = Depends(auth_user),
+    auth_user: Transporter = Depends(auth_transporter),
 ) -> CustomORJSONResponse:
     if driver_create.transporter_id != auth_user.id:
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
@@ -132,7 +132,7 @@ def add_driver(
 def deactivate_driver(
     driver_id: int,
     sess: Session = Depends(get_session),
-    auth_user: Transporter = Depends(auth_user),
+    auth_user: Transporter = Depends(auth_transporter),
 ) -> CustomORJSONResponse:
     driver = sess.query(Driver).filter_by(id=driver_id, transporter_id=auth_user.id).first()
     if not driver:
@@ -151,7 +151,7 @@ def deactivate_driver(
 def activate_driver(
     driver_id: int,
     sess: Session = Depends(get_session),
-    auth_user: Transporter = Depends(auth_user),
+    auth_user: Transporter = Depends(auth_transporter),
 ) -> CustomORJSONResponse:
     driver = sess.query(Driver).filter_by(id=driver_id, transporter_id=auth_user.id).first()
     if not driver:

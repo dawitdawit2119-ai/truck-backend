@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from src.core.db import get_session
 from src.core.exceptions import CustomHTTPException
-from src.middlewares.auth_user import auth_user
+from src.middlewares.auth_user import auth_shipper
 from src.model.address_book_entry import AddressBookEntry
 from src.model.shipper import Shipper
 from src.routers.responses import CustomORJSONResponse
@@ -29,7 +29,7 @@ def search_addresses(
     page_params: PageParams = Depends(),
     sort_params: SortParams = Depends(),
     sess: Session = Depends(get_session),
-    auth_user: Shipper = Depends(auth_user),
+    auth_user: Shipper = Depends(auth_shipper),
     q: str = Query(None, description="Search query, e.g. a zip code or address fragment"),
 ) -> CustomORJSONResponse:
     query = sess.query(AddressBookEntry).filter(
@@ -62,7 +62,7 @@ def get_addresses(
     page_params: PageParams = Depends(),
     sort_params: SortParams = Depends(),
     sess: Session = Depends(get_session),
-    auth_user: Shipper = Depends(auth_user),
+    auth_user: Shipper = Depends(auth_shipper),
 ) -> CustomORJSONResponse:
     query = sess.query(AddressBookEntry).filter(
         AddressBookEntry.shipper_id == auth_user.id, AddressBookEntry.is_deleted.isnot(True)
@@ -91,7 +91,7 @@ def get_addresses(
 def get_by_id(
     id: int,
     sess: Session = Depends(get_session),
-    auth_user: Shipper = Depends(auth_user),
+    auth_user: Shipper = Depends(auth_shipper),
 ) -> CustomORJSONResponse:
     address = sess.query(AddressBookEntry).filter(AddressBookEntry.id == id).first()
 
@@ -107,7 +107,7 @@ def get_by_id(
 def create_address(
     address_update: AddressBookEntryCreate,
     sess: Session = Depends(get_session),
-    auth_user: Shipper = Depends(auth_user),
+    auth_user: Shipper = Depends(auth_shipper),
 ) -> CustomORJSONResponse:
     address_book_entry = AddressBookEntry(
         **address_update.model_dump(), shipper_id=auth_user.id, created_by=1, updated_by=1
@@ -126,7 +126,7 @@ def update_address(
     id: int,
     address_update: AddressBookEntryUpdate,
     sess: Session = Depends(get_session),
-    auth_user: Shipper = Depends(auth_user),
+    auth_user: Shipper = Depends(auth_shipper),
 ) -> CustomORJSONResponse:
     stmt = (
         update(AddressBookEntry)
@@ -143,7 +143,7 @@ def update_address(
 def delete_address(
     id: int,
     sess: Session = Depends(get_session),
-    auth_user: Shipper = Depends(auth_user),
+    auth_user: Shipper = Depends(auth_shipper),
 ) -> CustomORJSONResponse:
     address = sess.query(AddressBookEntry).filter(AddressBookEntry.id == id).first()
 

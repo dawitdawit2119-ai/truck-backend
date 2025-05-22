@@ -16,6 +16,7 @@ from sqlalchemy.orm import joinedload
 
 from src.clients import google_maps
 from src.clients import s3
+from src.constants import AssignmentStatus
 from src.constants import ShipmentActivityType
 from src.constants import ShippingStatus
 from src.constants import TruckType
@@ -24,7 +25,7 @@ from src.core.dt import now_utc_date
 from src.core.exceptions import CustomHTTPException
 from src.core.logging import logger
 from src.core.str import convert_pascal_to_snake
-from src.middlewares.auth_user import auth_user
+from src.middlewares.auth_user import auth_shipper
 from src.model.address_book_entry import AddressBookEntry
 from src.model.shipment import Shipment
 from src.model.shipment_activity import ShipmentActivity
@@ -42,7 +43,6 @@ from src.schemas.shipment import ShipmentCount
 from src.schemas.shipment import ShipmentCreate
 from src.schemas.shipment import ShipmentDetails
 from src.schemas.shipment import ShipmentFacilityUpdate
-from src.constants import AssignmentStatus
 
 ALLOWED_CONTENT_TYPES = {"application/pdf"}
 
@@ -145,7 +145,7 @@ def is_address_in_same_city(city: str, address: str) -> None:
 @router.get("/counts")
 def get_shipment_counts(
     sess: Session = Depends(get_session),
-    auth_user: Shipper = Depends(auth_user),
+    auth_user: Shipper = Depends(auth_shipper),
 ) -> CustomORJSONResponse:
     query = sess.query(Shipment).filter(Shipment.shipper_id == auth_user.id)
     total = query.count()
@@ -167,7 +167,7 @@ def get_shipments(
     page_params: PageParams = Depends(),
     sort_params: SortParams = Depends(),
     sess: Session = Depends(get_session),
-    auth_user: Shipper = Depends(auth_user),
+    auth_user: Shipper = Depends(auth_shipper),
     shipping_status: Optional[ShippingStatus] = Query(default=None, alias="shippingStatus"),
 ) -> CustomORJSONResponse:
     query = sess.query(Shipment).options(joinedload(Shipment.activities)).filter(Shipment.shipper_id == auth_user.id)
@@ -195,7 +195,7 @@ def search_shipments(
     page_params: PageParams = Depends(),
     sort_params: SortParams = Depends(),
     sess: Session = Depends(get_session),
-    auth_user: Shipper = Depends(auth_user),
+    auth_user: Shipper = Depends(auth_shipper),
 ) -> CustomORJSONResponse:
     query = sess.query(Shipment).filter(Shipment.shipper_id == auth_user.id, Shipment.reference_number.ilike(f"%{q}%"))
     query = query.order_by(Shipment.updated_at.asc() if sort_params.sort_order == "asc" else Shipment.updated_at.desc())
@@ -213,7 +213,7 @@ def search_shipments(
 
 @router.get("/{shipment_id}", response_model=ShipmentSchema)
 def get_shipment(
-    shipment_id: UUID, sess: Session = Depends(get_session), auth_user: Shipper = Depends(auth_user)
+    shipment_id: UUID, sess: Session = Depends(get_session), auth_user: Shipper = Depends(auth_shipper)
 ) -> CustomORJSONResponse:
     shipment = (
         sess.query(Shipment)
@@ -231,7 +231,7 @@ def get_shipment(
 
 
 # @router.post("/getRouteInfo")
-# def get_route_info(shipment_base: ShipmentBase, auth_user: Shipper = Depends(auth_user)) -> CustomORJSONResponse:
+# def get_route_info(shipment_base: ShipmentBase, auth_user: Shipper = Depends(auth_shipper)) -> CustomORJSONResponse:
 #     route_info = calculate_route(shipment_base.pickup_facility, shipment_base.delivery_facility)
 #     return CustomORJSONResponse(
 #         ShipmentRouteInfo(**route_info.model_dump()),
@@ -241,7 +241,9 @@ def get_shipment(
 
 
 @router.post("/calculateBaseRate")
-def calculate_base_rate(shipment_base: ShipmentBase, auth_user: Shipper = Depends(auth_user)) -> CustomORJSONResponse:
+def calculate_base_rate(
+    shipment_base: ShipmentBase, auth_user: Shipper = Depends(auth_shipper)
+) -> CustomORJSONResponse:
     base_rate = get_initial_base_rate(
         shipment_base.pickup_facility,
         shipment_base.delivery_facility,
@@ -266,7 +268,7 @@ def calculate_base_rate(shipment_base: ShipmentBase, auth_user: Shipper = Depend
 
 @router.post("")
 def create_shipment(
-    shipment_create: ShipmentCreate, sess: Session = Depends(get_session), auth_user: Shipper = Depends(auth_user)
+    shipment_create: ShipmentCreate, sess: Session = Depends(get_session), auth_user: Shipper = Depends(auth_shipper)
 ) -> CustomORJSONResponse:
     reference_number = generate_reference_number()
     shipment = Shipment(
@@ -294,7 +296,7 @@ def update_shipment_facilities(
     shipment_id: UUID,
     facility_update: ShipmentFacilityUpdate,
     sess: Session = Depends(get_session),
-    auth_user: Shipper = Depends(auth_user),
+    auth_user: Shipper = Depends(auth_shipper),
 ) -> CustomORJSONResponse:
     shipment = sess.query(Shipment).filter(Shipment.id == shipment_id).one_or_none()
     if not shipment:
@@ -323,7 +325,7 @@ def finalize_shipment(
     shipment_id: UUID,
     shipment_details: ShipmentDetails,
     sess: Session = Depends(get_session),
-    auth_user: Shipper = Depends(auth_user),
+    auth_user: Shipper = Depends(auth_shipper),
 ) -> CustomORJSONResponse:
     shipment = sess.query(Shipment).filter(Shipment.id == shipment_id).one_or_none()
     if not shipment:
@@ -359,7 +361,7 @@ def finalize_shipment(
 def cancel_shipment(
     shipment_id: UUID,
     sess: Session = Depends(get_session),
-    auth_user: Shipper = Depends(auth_user),
+    auth_user: Shipper = Depends(auth_shipper),
 ) -> CustomORJSONResponse:
     shipment = sess.query(Shipment).filter(Shipment.id == shipment_id).one_or_none()
     if not shipment:
@@ -395,7 +397,7 @@ def upload_bol_docs(
     shipment_id: UUID,
     bol_doc: UploadFile = File(...),
     sess: Session = Depends(get_session),
-    auth_user: Shipper = Depends(auth_user),
+    auth_user: Shipper = Depends(auth_shipper),
 ) -> CustomORJSONResponse:
     shipment = sess.query(Shipment).filter(Shipment.id == shipment_id).one_or_none()
     if not shipment:
@@ -428,7 +430,7 @@ def upload_bol_docs(
 def get_bol_doc(
     shipment_id: UUID,
     sess: Session = Depends(get_session),
-    auth_user: Shipper = Depends(auth_user),
+    auth_user: Shipper = Depends(auth_shipper),
 ) -> CustomORJSONResponse:
     shipment = sess.query(Shipment).filter(Shipment.id == shipment_id).one_or_none()
     if not shipment:

@@ -1,0 +1,206 @@
+from datetime import timedelta
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from src.conftest import get_test_client
+from src.constants import TransporterStatus
+from src.constants import UserType
+from src.constants import VerificationCodeType
+from src.core.dt import now_utc
+from src.main import app
+from src.model.transporter import Transporter
+from src.model.verification_code import VerificationCode
+from src.routers.auth import create_access_token
+from src.schemas.transporter import TransporterCreate
+
+test_client = TestClient(app)
+
+
+@pytest.fixture
+def transporter_verification_codes(test_db_session: Session) -> tuple[VerificationCode, ...]:
+    verification_code1 = VerificationCode(
+        code=111111,
+        email="test@test.com",
+        user_type=UserType.Transporter,
+        code_type=VerificationCodeType.Register,
+        expires_at=now_utc() + timedelta(minutes=15),
+        created_by=1,
+        updated_by=1,
+    )
+    test_db_session.add(verification_code1)
+    test_db_session.commit()
+
+    return (verification_code1,)
+
+
+def test_get_by_id(test_db_session: Session, base_transporters: tuple[Transporter, ...]) -> None:
+    access_token = create_access_token(
+        data={
+            "sub": str(base_transporters[0].id),
+            "email": base_transporters[0].company_email,
+            "user_type": "transporter",
+        },
+        expires_delta=timedelta(days=1),
+    )
+    response = get_test_client(dict(webToken=access_token)).get(
+        f"/api/v1/transporters/{base_transporters[0].id}",
+    )
+    assert response.status_code == 200, response.text
+    response_body = response.json()
+    assert response_body["data"]["companyEmail"] == "test@example.com"
+
+
+def test_get_by_id_unauthed_user(test_db_session: Session, base_transporters: tuple[Transporter, ...]) -> None:
+    access_token = create_access_token(
+        data={"sub": str(1), "email": "x@example.com", "user_type": "transporter"},
+        expires_delta=timedelta(days=1),
+    )
+    response = get_test_client(dict(webToken=access_token)).get(
+        f"/api/v1/transporters/{base_transporters[0].id}",
+    )
+    assert response.status_code == 401, response.text
+    response_body = response.json()
+
+    assert response_body["detail"] == "Unauthorized user"
+
+
+def test_register_transporter_existed_email(
+    test_db_session: Session,
+    transporter_verification_codes: tuple[VerificationCode, ...],
+    base_transporters: tuple[Transporter, ...],
+) -> None:
+    transporter_create = TransporterCreate(
+        first_name="testerfirst",
+        last_name="testerlast",
+        company_email=base_transporters[0].company_email,
+        phone_number="+19999999999",
+        company_name="tester company name",
+        company_phone_number="+19999999999",
+        company_address="1 Test Dr, New York NY 11011",
+        insurance_policy_number="testpolicy123",
+        account_password="testabc!23456789",
+        verification_code=111111,
+    )
+
+    response = test_client.post(
+        "/api/v1/transporters/registerTransporter",
+        json=transporter_create.model_dump(exclude_unset=True, exclude_none=True),
+    )
+    assert response.status_code == 302, response.text
+
+
+def test_register_transporter(
+    test_db_session: Session, transporter_verification_codes: tuple[VerificationCode, ...]
+) -> None:
+    transporter_create = TransporterCreate(
+        first_name="testerfirst",
+        last_name="testerlast",
+        company_email="test@test.com",
+        phone_number="+19999999999",
+        company_name="tester company name",
+        company_phone_number="+19999999999",
+        company_address="1 Test Dr, New York NY 11011",
+        insurance_policy_number="testpolicy223",
+        account_password="testabc!23456789",
+        verification_code=111111,
+    )
+
+    response = test_client.post(
+        "/api/v1/transporters/registerTransporter",
+        json=transporter_create.model_dump(exclude_unset=True, exclude_none=True),
+    )
+    assert response.status_code == 200, response.text
+
+    transporter = (
+        test_db_session.query(Transporter).filter(Transporter.company_email == transporter_create.company_email).one()
+    )
+    assert transporter.uploaded_verification_docs is None
+    assert transporter.first_name == "testerfirst"
+    assert transporter.last_name == "testerlast"
+    assert transporter.phone_number == "+19999999999"
+    assert transporter.company_address == "1 Test Dr, New York NY 11011"
+    assert transporter.company_phone_number == "+19999999999"
+    assert transporter.company_address == "1 Test Dr, New York NY 11011"
+    assert transporter.status_id == TransporterStatus.Registered
+
+
+def test_register_transporter_failed_code(test_db_session: Session) -> None:
+    transporter_create = TransporterCreate(
+        first_name="testerfirst",
+        last_name="testerlast",
+        company_email="test@test.com",
+        phone_number="+19999999999",
+        company_name="tester company name",
+        company_phone_number="+19999999999",
+        company_address="1 Test Dr, New York NY 11011",
+        insurance_policy_number="testpolicy123",
+        account_password="testabc!23456789",
+        verification_code=111111,
+    )
+
+    response = test_client.post(
+        "/api/v1/transporters/registerTransporter",
+        json=transporter_create.model_dump(exclude_unset=True, exclude_none=True),
+    )
+    assert response.status_code == 401, response.text
+
+    response_body = response.json()
+    assert response_body["msg"] == "Invalid code, please request verification code again"
+
+
+def test_register_transporter_no_email(test_db_session: Session) -> None:
+    transporter_create = TransporterCreate(
+        first_name="testerfirst",
+        last_name="testerlast",
+        company_email="test@test.com",
+        phone_number="+19999999999",
+        company_name="tester company name",
+        company_phone_number="+19999999999",
+        company_address="1 Test Dr, New York NY 11011",
+        insurance_policy_number="testpolicy123",
+        account_password="testabc!23456789",
+        verification_code=111111,
+    )
+
+    response = test_client.post(
+        "/api/v1/transporters/registerTransporter",
+        json=transporter_create.model_dump(exclude_unset=True, exclude_none=True, exclude={"company_email"}),
+    )
+    assert response.status_code == 422, response.text
+
+    response_body = response.json()
+
+    assert response_body["detail"][0]["msg"] == "Field required"
+    assert response_body["detail"][0]["loc"] == ["body", "companyEmail"]
+
+
+def test_register_transporter_incorrect_email_format(test_db_session: Session) -> None:
+    transporter_create = TransporterCreate(
+        first_name="testerfirst",
+        last_name="testerlast",
+        company_email="test@test.com",
+        phone_number="+19999999999",
+        company_name="tester company name",
+        company_phone_number="+19999999999",
+        company_address="1 Test Dr, New York NY 11011",
+        insurance_policy_number="testpolicy123",
+        account_password="testabc!23456789",
+        verification_code=111111,
+    )
+    json_data = transporter_create.model_dump(exclude_unset=True, exclude_none=True)
+    json_data.update(company_email="testattest.com")
+
+    response = test_client.post(
+        "/api/v1/transporters/registerTransporter",
+        json=json_data,
+    )
+    assert response.status_code == 422, response.text
+
+    response_body = response.json()
+
+    assert (
+        response_body["detail"][0]["msg"] == "value is not a valid email address: An email address must have an @-sign."
+    )
+    assert response_body["detail"][0]["loc"] == ["body", "company_email"]
