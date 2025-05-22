@@ -27,7 +27,6 @@ def get_user_by_type(
         case UserType.Driver:
             return sess.query(Driver).filter(Driver.email == email).first()
         case UserType.Transporter:
-            print("transporter user type try to login")
             return sess.query(Transporter).filter(Transporter.company_email == email).first()
 
 

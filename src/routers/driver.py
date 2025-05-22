@@ -1,0 +1,166 @@
+from typing import Optional
+
+from fastapi import APIRouter
+from fastapi import Depends
+from fastapi import Query
+from fastapi import status
+from itsdangerous import URLSafeTimedSerializer
+from sqlalchemy.orm import Session
+from sqlalchemy.orm import joinedload
+
+from src.constants import DriverStatus
+from src.core.config import CONFIG
+from src.core.db import get_session
+from src.core.email import send_email
+from src.core.exceptions import CustomHTTPException
+from src.middlewares.auth_user import auth_user
+from src.model.driver import Driver
+from src.model.transporter import Transporter
+from src.routers.responses import CustomORJSONResponse
+from src.schemas.common import PageParams
+from src.schemas.common import SortParams
+from src.schemas.driver import Driver as DriverSchema
+from src.schemas.driver import DriverCreate
+
+router = APIRouter(prefix="/drivers", tags=["drivers"])
+
+
+def generate_driver_register_link(driver_id: int) -> str:
+    serializer = URLSafeTimedSerializer(CONFIG.TOKEN_SECRET)
+    token = serializer.dumps(dict(driver_id=driver_id), salt="driver-registration")
+
+    return f"https://{CONFIG.ENV.value}-app.wetruck.ai/register?token={token}"
+
+
+def send_driver_register_email(driver_id: int, email: str) -> None:
+    link = generate_driver_register_link(driver_id)
+    send_email(email, "Driver Registration", f"Please click on the link to register: {link}")
+
+
+@router.get("", response_model=DriverSchema)
+def get_drivers(
+    page_params: PageParams = Depends(),
+    sort_params: SortParams = Depends(),
+    sess: Session = Depends(get_session),
+    auth_user: Transporter = Depends(auth_user),
+    driver_status: Optional[DriverStatus] = Query(default=None, alias="driverStatus"),
+) -> CustomORJSONResponse:
+    query = sess.query(Driver).filter(Driver.transporter_id == auth_user.id)
+
+    if driver_status:
+        query = query.filter(Driver.status == driver_status)
+
+    query = query.order_by(Driver.updated_at.asc() if sort_params.sort_order == "asc" else Driver.updated_at.desc())
+    raw_params = page_params.to_raw_params()
+    query = query.offset(raw_params.offset).limit(raw_params.limit)
+
+    drivers = query.all()
+
+    return CustomORJSONResponse(
+        [DriverSchema.model_validate(driver) for driver in drivers],
+        page_params=page_params,
+        code=status.HTTP_200_OK,
+        msg="Drivers retrieved",
+    )
+
+
+@router.get("/{driver_id}", response_model=DriverSchema)
+def get_driver_by_id(
+    driver_id: int,
+    sess: Session = Depends(get_session),
+    auth_user: Transporter = Depends(auth_user),
+) -> CustomORJSONResponse:
+    driver = (
+        sess.query(Driver)
+        .options(joinedload(Driver.shipments))
+        .filter_by(id=driver_id, transporter_id=auth_user.id)
+        .first()
+    )
+
+    if not driver:
+        raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Driver not found")
+
+    return CustomORJSONResponse(DriverSchema.model_validate(driver), code=status.HTTP_200_OK, msg="Driver retrieved")
+
+
+@router.post("/", response_model=DriverSchema)
+def add_driver(
+    driver_create: DriverCreate,
+    sess: Session = Depends(get_session),
+    auth_user: Transporter = Depends(auth_user),
+) -> CustomORJSONResponse:
+    if driver_create.transporter_id != auth_user.id:
+        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
+
+    existing_driver = (
+        sess.query(Driver).filter_by(email=driver_create.email, transporter_id=driver_create.transporter_id).first()
+    )
+
+    if existing_driver:
+        if existing_driver.status in (DriverStatus.ACTIVE, DriverStatus.INACTIVE):
+            raise CustomHTTPException(
+                status_code=status.HTTP_409_CONFLICT, msg="Driver with this email already signed up"
+            )
+
+        else:
+            send_driver_register_email(existing_driver.id, existing_driver.email)
+            existing_driver.status = DriverStatus.INVITED
+
+            return CustomORJSONResponse(DriverSchema.model_validate(existing_driver))
+
+    new_driver = Driver(
+        first_name=driver_create.first_name,
+        last_name=driver_create.last_name,
+        phone_number=driver_create.phone_number,
+        email=driver_create.email,
+        driver_license_number=driver_create.driver_license_number,
+        transporter_id=driver_create.transporter_id,
+        status=DriverStatus.REGISTERED,
+        created_by=1,
+        updated_by=1,
+    )
+    sess.add(new_driver)
+    sess.flush()
+
+    send_driver_register_email(new_driver.id, new_driver.email)
+    new_driver.status = DriverStatus.INVITED
+
+    return CustomORJSONResponse(DriverSchema.model_validate(new_driver))
+
+
+@router.patch("/{driver_id}/deactivate", response_model=DriverSchema)
+def deactivate_driver(
+    driver_id: int,
+    sess: Session = Depends(get_session),
+    auth_user: Transporter = Depends(auth_user),
+) -> CustomORJSONResponse:
+    driver = sess.query(Driver).filter_by(id=driver_id, transporter_id=auth_user.id).first()
+    if not driver:
+        raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Driver not found")
+
+    if not driver.is_verified:
+        raise CustomHTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, msg="Driver not verified")
+
+    driver.status = DriverStatus.INACTIVE
+    sess.flush()
+
+    return CustomORJSONResponse(DriverSchema.model_validate(driver), msg="Driver deactivated")
+
+
+@router.patch("/{driver_id}/activate", response_model=DriverSchema)
+def activate_driver(
+    driver_id: int,
+    sess: Session = Depends(get_session),
+    auth_user: Transporter = Depends(auth_user),
+) -> CustomORJSONResponse:
+    driver = sess.query(Driver).filter_by(id=driver_id, transporter_id=auth_user.id).first()
+    if not driver:
+        raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Driver not found")
+
+    if not driver.is_verified:
+        raise CustomHTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, msg="Driver not verified")
+
+    driver.status = DriverStatus.ACTIVE
+    sess.flush()
+
+    return CustomORJSONResponse(DriverSchema.model_validate(driver), msg="Driver activated")

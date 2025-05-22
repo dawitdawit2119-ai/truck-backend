@@ -19,6 +19,7 @@ from src.middlewares.basic_auth import basic_auth
 from src.routers import address_book_entry
 from src.routers import auth
 from src.routers import ducks
+from src.routers import driver
 from src.routers import shipment
 from src.routers import shipper
 
@@ -62,7 +63,7 @@ else:
     )
 
 app.include_router(ducks.router)
-api_routers = [auth.router, shipper.router, shipment.router, address_book_entry.router]
+api_routers = [auth.router, shipper.router, driver.router, shipment.router, address_book_entry.router]
 for router in api_routers:
     app.include_router(router, prefix="/api/v1")
 
