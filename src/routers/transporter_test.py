@@ -19,7 +19,7 @@ test_client = TestClient(app)
 
 
 @pytest.fixture
-def transporter_verification_codes(test_db_session: Session) -> tuple[VerificationCode, ...]:
+def verification_codes(test_db_session: Session) -> tuple[VerificationCode, ...]:
     verification_code1 = VerificationCode(
         code=111111,
         email="test@test.com",
@@ -68,7 +68,7 @@ def test_get_by_id_unauthed_user(test_db_session: Session, base_transporters: tu
 
 def test_register_transporter_existed_email(
     test_db_session: Session,
-    transporter_verification_codes: tuple[VerificationCode, ...],
+    verification_codes: tuple[VerificationCode, ...],
     base_transporters: tuple[Transporter, ...],
 ) -> None:
     transporter_create = TransporterCreate(
@@ -91,9 +91,7 @@ def test_register_transporter_existed_email(
     assert response.status_code == 302, response.text
 
 
-def test_register_transporter(
-    test_db_session: Session, transporter_verification_codes: tuple[VerificationCode, ...]
-) -> None:
+def test_register_transporter(test_db_session: Session, verification_codes: tuple[VerificationCode, ...]) -> None:
     transporter_create = TransporterCreate(
         first_name="testerfirst",
         last_name="testerlast",
