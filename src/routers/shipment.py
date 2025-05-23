@@ -209,6 +209,7 @@ def search_shipments(
     query = (
         sess.query(Shipment)
         .options(
+            joinedload(Shipment.activities),
             joinedload(Shipment.transporter),
             joinedload(Shipment.driver),
             joinedload(Shipment.truck),
@@ -323,6 +324,7 @@ def update_shipment_facilities(
     shipment = (
         sess.query(Shipment)
         .options(
+            joinedload(Shipment.activities),
             joinedload(Shipment.transporter),
             joinedload(Shipment.driver),
             joinedload(Shipment.truck),
@@ -361,6 +363,7 @@ def finalize_shipment(
     shipment = (
         sess.query(Shipment)
         .options(
+            joinedload(Shipment.activities),
             joinedload(Shipment.transporter),
             joinedload(Shipment.driver),
             joinedload(Shipment.truck),
@@ -406,6 +409,7 @@ def cancel_shipment(
     shipment = (
         sess.query(Shipment)
         .options(
+            joinedload(Shipment.activities),
             joinedload(Shipment.transporter),
             joinedload(Shipment.driver),
             joinedload(Shipment.truck),
@@ -451,6 +455,7 @@ def upload_bol_docs(
     shipment = (
         sess.query(Shipment)
         .options(
+            joinedload(Shipment.activities),
             joinedload(Shipment.transporter),
             joinedload(Shipment.driver),
             joinedload(Shipment.truck),
@@ -493,6 +498,7 @@ def get_bol_doc(
     shipment = (
         sess.query(Shipment)
         .options(
+            joinedload(Shipment.activities),
             joinedload(Shipment.transporter),
             joinedload(Shipment.driver),
             joinedload(Shipment.truck),
