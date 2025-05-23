@@ -4,7 +4,7 @@ from pydantic import EmailStr
 
 from src.constants import DriverStatus
 from src.schemas.common import CommonBaseModel
-from src.schemas.shipment import Shipment
+from src.schemas.summary import ShipmentSummary
 
 
 class DriverBase(CommonBaseModel):
@@ -23,7 +23,7 @@ class DriverCreate(DriverBase):
 class Driver(DriverBase):
     id: int
     status: DriverStatus
-    shipments: list[Shipment] = []
+    shipments: list[ShipmentSummary] = []
 
     created_by: int
     updated_by: int

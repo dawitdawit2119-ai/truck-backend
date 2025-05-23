@@ -170,7 +170,16 @@ def get_shipments(
     auth_user: Shipper = Depends(auth_shipper),
     shipping_status: Optional[ShippingStatus] = Query(default=None, alias="shippingStatus"),
 ) -> CustomORJSONResponse:
-    query = sess.query(Shipment).options(joinedload(Shipment.activities)).filter(Shipment.shipper_id == auth_user.id)
+    query = (
+        sess.query(Shipment)
+        .options(
+            joinedload(Shipment.activities),
+            joinedload(Shipment.transporter),
+            joinedload(Shipment.driver),
+            joinedload(Shipment.truck),
+        )
+        .filter(Shipment.shipper_id == auth_user.id)
+    )
     if shipping_status:
         query = query.filter(Shipment.shipping_status == shipping_status)
 
@@ -197,7 +206,15 @@ def search_shipments(
     sess: Session = Depends(get_session),
     auth_user: Shipper = Depends(auth_shipper),
 ) -> CustomORJSONResponse:
-    query = sess.query(Shipment).filter(Shipment.shipper_id == auth_user.id, Shipment.reference_number.ilike(f"%{q}%"))
+    query = (
+        sess.query(Shipment)
+        .options(
+            joinedload(Shipment.transporter),
+            joinedload(Shipment.driver),
+            joinedload(Shipment.truck),
+        )
+        .filter(Shipment.shipper_id == auth_user.id, Shipment.reference_number.ilike(f"%{q}%"))
+    )
     query = query.order_by(Shipment.updated_at.asc() if sort_params.sort_order == "asc" else Shipment.updated_at.desc())
     raw_params = page_params.to_raw_params()
     query = query.offset(raw_params.offset).limit(raw_params.limit)
@@ -217,7 +234,12 @@ def get_shipment(
 ) -> CustomORJSONResponse:
     shipment = (
         sess.query(Shipment)
-        .options(joinedload(Shipment.activities))
+        .options(
+            joinedload(Shipment.activities),
+            joinedload(Shipment.transporter),
+            joinedload(Shipment.driver),
+            joinedload(Shipment.truck),
+        )
         .filter(Shipment.id == shipment_id, Shipment.shipper_id == auth_user.id)
         .one_or_none()
     )
@@ -298,7 +320,16 @@ def update_shipment_facilities(
     sess: Session = Depends(get_session),
     auth_user: Shipper = Depends(auth_shipper),
 ) -> CustomORJSONResponse:
-    shipment = sess.query(Shipment).filter(Shipment.id == shipment_id).one_or_none()
+    shipment = (
+        sess.query(Shipment)
+        .options(
+            joinedload(Shipment.transporter),
+            joinedload(Shipment.driver),
+            joinedload(Shipment.truck),
+        )
+        .filter(Shipment.id == shipment_id)
+        .one_or_none()
+    )
     if not shipment:
         raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Shipment not found")
 
@@ -327,7 +358,16 @@ def finalize_shipment(
     sess: Session = Depends(get_session),
     auth_user: Shipper = Depends(auth_shipper),
 ) -> CustomORJSONResponse:
-    shipment = sess.query(Shipment).filter(Shipment.id == shipment_id).one_or_none()
+    shipment = (
+        sess.query(Shipment)
+        .options(
+            joinedload(Shipment.transporter),
+            joinedload(Shipment.driver),
+            joinedload(Shipment.truck),
+        )
+        .filter(Shipment.id == shipment_id)
+        .one_or_none()
+    )
     if not shipment:
         raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Shipment not found")
 
@@ -363,7 +403,16 @@ def cancel_shipment(
     sess: Session = Depends(get_session),
     auth_user: Shipper = Depends(auth_shipper),
 ) -> CustomORJSONResponse:
-    shipment = sess.query(Shipment).filter(Shipment.id == shipment_id).one_or_none()
+    shipment = (
+        sess.query(Shipment)
+        .options(
+            joinedload(Shipment.transporter),
+            joinedload(Shipment.driver),
+            joinedload(Shipment.truck),
+        )
+        .filter(Shipment.id == shipment_id)
+        .one_or_none()
+    )
     if not shipment:
         raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Shipment not found")
 
@@ -399,7 +448,16 @@ def upload_bol_docs(
     sess: Session = Depends(get_session),
     auth_user: Shipper = Depends(auth_shipper),
 ) -> CustomORJSONResponse:
-    shipment = sess.query(Shipment).filter(Shipment.id == shipment_id).one_or_none()
+    shipment = (
+        sess.query(Shipment)
+        .options(
+            joinedload(Shipment.transporter),
+            joinedload(Shipment.driver),
+            joinedload(Shipment.truck),
+        )
+        .filter(Shipment.id == shipment_id)
+        .one_or_none()
+    )
     if not shipment:
         raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Shipment not found")
 
@@ -432,7 +490,16 @@ def get_bol_doc(
     sess: Session = Depends(get_session),
     auth_user: Shipper = Depends(auth_shipper),
 ) -> CustomORJSONResponse:
-    shipment = sess.query(Shipment).filter(Shipment.id == shipment_id).one_or_none()
+    shipment = (
+        sess.query(Shipment)
+        .options(
+            joinedload(Shipment.transporter),
+            joinedload(Shipment.driver),
+            joinedload(Shipment.truck),
+        )
+        .filter(Shipment.id == shipment_id)
+        .one_or_none()
+    )
     if not shipment:
         raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Shipment not found")
 

@@ -14,6 +14,7 @@ from src.constants import LoadPriority
 from src.constants import TruckType
 from src.schemas.common import CommonBaseModel
 from src.schemas.shipment_activity import ShipmentActivity
+from src.schemas.summary import DriverInfo, TransporterInfo, TruckInfo
 
 
 class FacilityDetails(CommonBaseModel):
@@ -119,6 +120,10 @@ class Shipment(ShipmentBase):
     assigned_transporter_id: Optional[int]
     assigned_driver_id: Optional[int]
     assigned_truck_id: Optional[int]
+
+    transporter: Optional[TransporterInfo] = None
+    driver: Optional[DriverInfo] = None
+    truck: Optional[TruckInfo] = None
 
     created_by: int
     updated_by: int
