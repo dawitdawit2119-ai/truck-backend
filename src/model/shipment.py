@@ -69,6 +69,6 @@ class Shipment(Base):
         back_populates="shipment", uselist=True, lazy="selectin"
     )
 
-    transporter: Mapped["Transporter"] = relationship(back_populates="shipments", lazy="raise")
-    driver: Mapped["Driver"] = relationship(back_populates="shipments", lazy="raise")
-    truck: Mapped["Truck"] = relationship(back_populates="shipments", lazy="raise")
+    transporter: Mapped[Optional["Transporter"]] = relationship(back_populates="shipments", lazy="selectin")
+    driver: Mapped[Optional["Driver"]] = relationship(back_populates="shipments", lazy="selectin")
+    truck: Mapped[Optional["Truck"]] = relationship(back_populates="shipments", lazy="selectin")

@@ -19,8 +19,8 @@ from src.model.transporter import Transporter
 from src.routers.responses import CustomORJSONResponse
 from src.schemas.common import PageParams
 from src.schemas.common import SortParams
-from src.schemas.driver import Driver as DriverSchema
 from src.schemas.driver import DriverCreate
+from src.schemas.driver import TransporterDriver
 
 router = APIRouter(prefix="/drivers", tags=["drivers"])
 
@@ -37,7 +37,7 @@ def send_driver_register_email(driver_id: int, email: str) -> None:
     send_email(email, "Driver Registration", f"Please click on the link to register: {link}")
 
 
-@router.get("", response_model=DriverSchema)
+@router.get("", response_model=TransporterDriver)
 def get_drivers(
     page_params: PageParams = Depends(),
     sort_params: SortParams = Depends(),
@@ -57,14 +57,14 @@ def get_drivers(
     drivers = query.all()
 
     return CustomORJSONResponse(
-        [DriverSchema.model_validate(driver) for driver in drivers],
+        [TransporterDriver.model_validate(driver) for driver in drivers],
         page_params=page_params,
         code=status.HTTP_200_OK,
         msg="Drivers retrieved",
     )
 
 
-@router.get("/{driver_id}", response_model=DriverSchema)
+@router.get("/{driver_id}", response_model=TransporterDriver)
 def get_driver_by_id(
     driver_id: int,
     sess: Session = Depends(get_session),
@@ -80,10 +80,12 @@ def get_driver_by_id(
     if not driver:
         raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Driver not found")
 
-    return CustomORJSONResponse(DriverSchema.model_validate(driver), code=status.HTTP_200_OK, msg="Driver retrieved")
+    return CustomORJSONResponse(
+        TransporterDriver.model_validate(driver), code=status.HTTP_200_OK, msg="Driver retrieved"
+    )
 
 
-@router.post("/", response_model=DriverSchema)
+@router.post("/", response_model=TransporterDriver)
 def add_driver(
     driver_create: DriverCreate,
     sess: Session = Depends(get_session),
@@ -106,7 +108,7 @@ def add_driver(
             send_driver_register_email(existing_driver.id, existing_driver.email)
             existing_driver.status = DriverStatus.INVITED
 
-            return CustomORJSONResponse(DriverSchema.model_validate(existing_driver))
+            return CustomORJSONResponse(TransporterDriver.model_validate(existing_driver))
 
     new_driver = Driver(
         first_name=driver_create.first_name,
@@ -125,10 +127,10 @@ def add_driver(
     send_driver_register_email(new_driver.id, new_driver.email)
     new_driver.status = DriverStatus.INVITED
 
-    return CustomORJSONResponse(DriverSchema.model_validate(new_driver))
+    return CustomORJSONResponse(TransporterDriver.model_validate(new_driver))
 
 
-@router.patch("/{driver_id}/deactivate", response_model=DriverSchema)
+@router.patch("/{driver_id}/deactivate", response_model=TransporterDriver)
 def deactivate_driver(
     driver_id: int,
     sess: Session = Depends(get_session),
@@ -144,10 +146,10 @@ def deactivate_driver(
     driver.status = DriverStatus.INACTIVE
     sess.flush()
 
-    return CustomORJSONResponse(DriverSchema.model_validate(driver), msg="Driver deactivated")
+    return CustomORJSONResponse(TransporterDriver.model_validate(driver), msg="Driver deactivated")
 
 
-@router.patch("/{driver_id}/activate", response_model=DriverSchema)
+@router.patch("/{driver_id}/activate", response_model=TransporterDriver)
 def activate_driver(
     driver_id: int,
     sess: Session = Depends(get_session),
@@ -163,4 +165,4 @@ def activate_driver(
     driver.status = DriverStatus.ACTIVE
     sess.flush()
 
-    return CustomORJSONResponse(DriverSchema.model_validate(driver), msg="Driver activated")
+    return CustomORJSONResponse(TransporterDriver.model_validate(driver), msg="Driver activated")
