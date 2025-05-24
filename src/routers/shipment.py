@@ -1,7 +1,7 @@
 import random
 import string
 from datetime import timedelta
-from typing import Optional
+from typing import Optional, Union
 from uuid import UUID
 
 from botocore.exceptions import NoCredentialsError
@@ -26,10 +26,12 @@ from src.core.exceptions import CustomHTTPException
 from src.core.logging import logger
 from src.core.str import convert_pascal_to_snake
 from src.middlewares.auth_user import auth_shipper
+from src.middlewares.auth_user import auth_user
 from src.model.address_book_entry import AddressBookEntry
 from src.model.shipment import Shipment
 from src.model.shipment_activity import ShipmentActivity
 from src.model.shipper import Shipper
+from src.model.transporter import Transporter
 from src.routers.responses import CustomORJSONResponse
 from src.schemas.common import PageParams
 from src.schemas.common import SortParams
@@ -467,7 +469,7 @@ def upload_bol_docs(
         raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Shipment not found")
 
     if shipment.shipper_id != auth_user.id:
-        raise CustomHTTPException(status_code=status.HTTP_403_FORBIDDEN, msg="Not authorized to update this shipment")
+        raise CustomHTTPException(status_code=status.HTTP_403_FORBIDDEN, msg="Not authorized to upload BOL")
     validate_file_type(bol_doc)
 
     file_name = "".join(bol_doc.filename.split(".")[:-1]) if bol_doc.filename else "bol"
@@ -493,7 +495,7 @@ def upload_bol_docs(
 def get_bol_doc(
     shipment_id: UUID,
     sess: Session = Depends(get_session),
-    auth_user: Shipper = Depends(auth_shipper),
+    auth_user_obj: Union[Shipper, Transporter] = Depends(auth_user),
 ) -> CustomORJSONResponse:
     shipment = (
         sess.query(Shipment)
@@ -509,8 +511,15 @@ def get_bol_doc(
     if not shipment:
         raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Shipment not found")
 
-    if shipment.shipper_id != auth_user.id:
-        raise CustomHTTPException(status_code=status.HTTP_403_FORBIDDEN, msg="Not authorized to update this shipment")
+    if isinstance(auth_user_obj, Shipper):
+        authorized = shipment.shipper_id == auth_user_obj.id
+    elif isinstance(auth_user_obj, Transporter):
+        authorized = shipment.assigned_transporter_id == auth_user_obj.id
+    else:
+        authorized = False
+
+    if not authorized:
+        raise CustomHTTPException(status_code=status.HTTP_403_FORBIDDEN, msg="Not authorized to retrieve BOL")
 
     client = s3.client()
     key_prefix = f"{shipment.id}/bol"

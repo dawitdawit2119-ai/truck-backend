@@ -16,6 +16,7 @@ from src.core.dt import now_utc
 from src.core.dt import now_utc_date
 from src.model.shipment import Shipment
 from src.model.shipper import Shipper
+from src.model.transporter import Transporter
 from src.routers.auth import create_access_token
 from src.routers.shipment import generate_reference_number
 from src.schemas.shipment import FacilityDetails
@@ -921,3 +922,64 @@ def test_get_bol_doc(
     assert response_data["code"] == 200
     assert response_data["msg"] == "BOL Retrieved"
     assert response_data["data"]["docUrl"] == f"https://mock-s3/{key}"
+
+
+def test_get_bol_doc_transporter_assigned(
+    test_db_session: Session,
+    base_transporters: tuple[Transporter, ...],
+    base_shipments: tuple[Shipment, ...],
+    s3_client_mock: MagicMock,
+) -> None:
+    transporter = base_transporters[0]
+    shipment = base_shipments[0]
+
+    access_token = create_access_token(
+        data={
+            "sub": str(transporter.id),
+            "user_type": "transporter",
+            "email": transporter.company_email,
+        },
+        expires_delta=timedelta(days=1),
+    )
+
+    key = f"{shipment.id}/bol/bol-doc.pdf"
+
+    s3_client_mock.find_object_keys.return_value = {
+        "Contents": [{"Key": key, "LastModified": now_utc() - timedelta(days=1)}]
+    }
+    s3_client_mock.get_presigned_url_read = lambda k: f"https://mock-s3/{k}"
+
+    response = get_test_client(cookies=dict(webToken=access_token)).get(
+        f"/api/v1/shipments/{shipment.id}/bolDoc"
+    )
+
+    assert response.status_code == 200, response.text
+    response_data = response.json()
+    assert response_data["code"] == 200
+    assert response_data["msg"] == "BOL Retrieved"
+    assert response_data["data"]["docUrl"] == f"https://mock-s3/{key}"
+
+
+def test_get_bol_doc_transporter_unassigned(
+    test_db_session: Session,
+    base_transporters: tuple[Transporter, ...],
+    base_shipments: tuple[Shipment, ...],
+    s3_client_mock: MagicMock,
+) -> None:
+    transporter = base_transporters[1]
+    shipment = base_shipments[0]
+
+    access_token = create_access_token(
+        data={
+            "sub": str(transporter.id),
+            "user_type": "transporter",
+            "email": transporter.company_email,
+        },
+        expires_delta=timedelta(days=1),
+    )
+
+    response = get_test_client(cookies=dict(webToken=access_token)).get(
+        f"/api/v1/shipments/{shipment.id}/bolDoc"
+    )
+
+    assert response.status_code == 403, response.text
