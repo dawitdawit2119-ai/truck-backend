@@ -469,7 +469,7 @@ def upload_bol_docs(
         raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Shipment not found")
 
     if shipment.shipper_id != auth_user.id:
-        raise CustomHTTPException(status_code=status.HTTP_403_FORBIDDEN, msg="Not authorized to update this shipment")
+        raise CustomHTTPException(status_code=status.HTTP_403_FORBIDDEN, msg="Not authorized to upload BOL")
     validate_file_type(bol_doc)
 
     file_name = "".join(bol_doc.filename.split(".")[:-1]) if bol_doc.filename else "bol"
@@ -519,7 +519,7 @@ def get_bol_doc(
         authorized = False
 
     if not authorized:
-        raise CustomHTTPException(status_code=status.HTTP_403_FORBIDDEN, msg="Not authorized to update this shipment")
+        raise CustomHTTPException(status_code=status.HTTP_403_FORBIDDEN, msg="Not authorized to retrieve BOL")
 
     client = s3.client()
     key_prefix = f"{shipment.id}/bol"
