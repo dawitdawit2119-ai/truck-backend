@@ -6,7 +6,6 @@ from fastapi import Query
 from fastapi import status
 from itsdangerous import URLSafeTimedSerializer
 from sqlalchemy.orm import Session
-from sqlalchemy.orm import joinedload
 
 from src.constants import DriverStatus
 from src.core.config import CONFIG
@@ -15,11 +14,14 @@ from src.core.email import send_email
 from src.core.exceptions import CustomHTTPException
 from src.middlewares.auth_user import auth_transporter
 from src.model.driver import Driver
+from src.model.shipment import Shipment
 from src.model.transporter import Transporter
 from src.routers.responses import CustomORJSONResponse
 from src.schemas.common import PageParams
 from src.schemas.common import SortParams
+from src.schemas.driver import Driver as DriverSchema
 from src.schemas.driver import DriverCreate
+from src.schemas.driver import DriverShipment
 from src.schemas.driver import TransporterDriver
 
 router = APIRouter(prefix="/drivers", tags=["drivers"])
@@ -64,25 +66,18 @@ def get_drivers(
     )
 
 
-@router.get("/{driver_id}", response_model=TransporterDriver)
+@router.get("/{driver_id}", response_model=DriverSchema)
 def get_driver_by_id(
     driver_id: int,
     sess: Session = Depends(get_session),
     auth_user: Transporter = Depends(auth_transporter),
 ) -> CustomORJSONResponse:
-    driver = (
-        sess.query(Driver)
-        .options(joinedload(Driver.shipments))
-        .filter_by(id=driver_id, transporter_id=auth_user.id)
-        .first()
-    )
+    driver = sess.query(Driver).filter_by(id=driver_id, transporter_id=auth_user.id).first()
 
     if not driver:
         raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Driver not found")
 
-    return CustomORJSONResponse(
-        TransporterDriver.model_validate(driver), code=status.HTTP_200_OK, msg="Driver retrieved"
-    )
+    return CustomORJSONResponse(DriverSchema.model_validate(driver), code=status.HTTP_200_OK, msg="Driver retrieved")
 
 
 @router.post("/", response_model=TransporterDriver)
@@ -166,3 +161,28 @@ def activate_driver(
     sess.flush()
 
     return CustomORJSONResponse(TransporterDriver.model_validate(driver), msg="Driver activated")
+
+
+@router.get("/{driver_id}/shipments", response_model=DriverShipment)
+def get_driver_shipments(
+    driver_id: int,
+    page_params: PageParams = Depends(),
+    sort_params: SortParams = Depends(),
+    sess: Session = Depends(get_session),
+    auth_user: Transporter = Depends(auth_transporter),
+) -> CustomORJSONResponse:
+    driver = sess.query(Driver).filter_by(id=driver_id, transporter_id=auth_user.id).first()
+    if not driver:
+        raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Driver not found")
+
+    query = sess.query(Shipment).filter(Shipment.assigned_driver_id == driver_id)
+    query = query.order_by(Shipment.updated_at.asc() if sort_params.sort_order == "asc" else Shipment.updated_at.desc())
+    raw = page_params.to_raw_params()
+    shipments = query.offset(raw.offset).limit(raw.limit).all()
+
+    return CustomORJSONResponse(
+        [DriverShipment.model_validate(s) for s in shipments],
+        page_params=page_params,
+        code=status.HTTP_200_OK,
+        msg="Shipments retrieved",
+    )

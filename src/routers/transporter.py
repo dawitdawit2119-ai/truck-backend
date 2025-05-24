@@ -18,8 +18,12 @@ from src.model.transporter import Transporter
 from src.model.verification_code import VerificationCode
 from src.routers.auth import hash_password
 from src.routers.responses import CustomORJSONResponse
+from src.schemas.common import PageParams, SortParams
+from src.schemas.shipment import TransporterShipment
 from src.schemas.transporter import Transporter as TransporterSchema
 from src.schemas.transporter import TransporterCreate
+from src.schemas.transporter import TransporterNoShipments
+from src.model.shipment import Shipment
 
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "application/pdf", "image/heic", "image/heif"}
 router = APIRouter(prefix="/transporters", tags=["transporters"])
@@ -32,19 +36,17 @@ def validate_file_type(file: UploadFile) -> None:
         )
 
 
-@router.get("/{id}", response_model=TransporterSchema)
+@router.get("/{id}", response_model=TransporterNoShipments)
 def get_by_id(
     id: int, sess: Session = Depends(get_session), auth_user: Transporter = Depends(auth_transporter)
 ) -> CustomORJSONResponse:
     if auth_user.id != id:
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
-    transporter = (
-        sess.query(Transporter).options(joinedload(Transporter.shipments)).filter(Transporter.id == id).first()
-    )
+    transporter = sess.query(Transporter).filter(Transporter.id == id).first()
     if transporter is None:
         raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="transporter not found")
 
-    return CustomORJSONResponse(TransporterSchema.model_validate(transporter))
+    return CustomORJSONResponse(TransporterNoShipments.model_validate(transporter))
 
 
 @router.post("/registerTransporter")
@@ -139,3 +141,27 @@ def upload_insurance_docs(
     sess.flush()
 
     return CustomORJSONResponse(code=status.HTTP_200_OK, msg="Insurance doc uploaded successfully")
+
+
+@router.get("/{id}/shipments", response_model=TransporterShipment)
+def get_transporter_shipments(
+    id: int,
+    page_params: PageParams = Depends(),
+    sort_params: SortParams = Depends(),
+    sess: Session = Depends(get_session),
+    auth_user: Transporter = Depends(auth_transporter),
+) -> CustomORJSONResponse:
+    if auth_user.id != id:
+        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
+
+    query = sess.query(Shipment).filter(Shipment.assigned_transporter_id == id)
+    query = query.order_by(Shipment.updated_at.asc() if sort_params.sort_order == "asc" else Shipment.updated_at.desc())
+    raw = page_params.to_raw_params()
+    shipments = query.offset(raw.offset).limit(raw.limit).all()
+
+    return CustomORJSONResponse(
+        [TransporterShipment.model_validate(s) for s in shipments],
+        page_params=page_params,
+        code=status.HTTP_200_OK,
+        msg="Shipments retrieved",
+    )

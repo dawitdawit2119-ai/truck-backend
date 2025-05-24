@@ -37,3 +37,13 @@ class Truck(TruckBase):
     updated_by: int
     created_at: datetime
     updated_at: datetime
+
+
+class TruckNoShipments(TruckBase):
+    id: int
+    status: TruckStatus
+    libre_key: Optional[str]
+    created_by: int
+    updated_by: int
+    created_at: datetime
+    updated_at: datetime

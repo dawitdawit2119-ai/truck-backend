@@ -52,3 +52,8 @@ class Transporter(TransporterBase):
     id: int
     status_id: TransporterStatus
     shipments: list[TransporterShipment] = []
+
+
+class TransporterNoShipments(TransporterBase):
+    id: int
+    status_id: TransporterStatus
