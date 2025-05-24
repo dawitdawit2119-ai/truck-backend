@@ -14,7 +14,9 @@ from src.constants import LoadPriority
 from src.constants import TruckType
 from src.schemas.common import CommonBaseModel
 from src.schemas.shipment_activity import ShipmentActivity
-from src.schemas.summary import DriverInfo, TransporterInfo, TruckInfo
+from src.schemas.summary import DriverInfo
+from src.schemas.summary import TransporterInfo
+from src.schemas.summary import TruckInfo
 
 
 class FacilityDetails(CommonBaseModel):
@@ -104,6 +106,33 @@ class ShipmentCreate(ShipmentBaseRate):
     delivery_date: date
 
 
+class TransporterShipment(ShipmentBase):
+    id: UUID
+    reference_number: str
+    base_rate: float
+    pickup_date: date
+    delivery_date: date
+    shipment_details: Optional[ShipmentDetails] = None
+    uploaded_bol: bool
+    assignment_status: Optional[AssignmentStatus]
+    assigned_transporter_id: Optional[int]
+    assigned_driver_id: Optional[int]
+    assigned_truck_id: Optional[int]
+
+    driver: Optional[DriverInfo] = None
+    truck: Optional[TruckInfo] = None
+
+
+class DriverShipment(ShipmentBase):
+    id: UUID
+    reference_number: str
+    pickup_date: date
+    delivery_date: date
+    shipment_details: Optional[ShipmentDetails] = None
+    assigned_driver_id: Optional[int]
+    assigned_truck_id: Optional[int]
+
+
 class Shipment(ShipmentBase):
     id: UUID
     reference_number: str
@@ -111,8 +140,6 @@ class Shipment(ShipmentBase):
     base_rate: float
     pickup_date: date
     delivery_date: date
-    pickup_facility: FacilityDetails
-    delivery_facility: FacilityDetails
     shipment_details: Optional[ShipmentDetails] = None
     is_finalized: bool
     uploaded_bol: bool

@@ -5,7 +5,7 @@ from typing import Optional
 from src.constants import TruckStatus
 from src.constants import TruckType
 from src.schemas.common import CommonBaseModel
-from src.schemas.summary import ShipmentSummary
+from src.schemas.shipment import TransporterShipment
 
 
 class TruckBase(CommonBaseModel):
@@ -32,7 +32,7 @@ class Truck(TruckBase):
     id: int
     status: TruckStatus
     libre_key: Optional[str]
-    shipments: list[ShipmentSummary] = []
+    shipments: list[TransporterShipment] = []
     created_by: int
     updated_by: int
     created_at: datetime
