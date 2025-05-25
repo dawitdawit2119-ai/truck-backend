@@ -1,12 +1,15 @@
+from typing import Optional
+
 from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import File
+from fastapi import Query
 from fastapi import UploadFile
 from fastapi import status
 from sqlalchemy.orm import Session
-from sqlalchemy.orm import joinedload
 
 from src.clients import s3
+from src.constants import ShippingStatus
 from src.constants import TransporterStatus
 from src.constants import UserType
 from src.constants import VerificationCodeType
@@ -14,10 +17,14 @@ from src.core.db import get_session
 from src.core.dt import now_utc
 from src.core.exceptions import CustomHTTPException
 from src.middlewares.auth_user import auth_transporter
+from src.model.shipment import Shipment
 from src.model.transporter import Transporter
 from src.model.verification_code import VerificationCode
 from src.routers.auth import hash_password
 from src.routers.responses import CustomORJSONResponse
+from src.schemas.common import PageParams
+from src.schemas.common import SortParams
+from src.schemas.shipment import TransporterShipment
 from src.schemas.transporter import Transporter as TransporterSchema
 from src.schemas.transporter import TransporterCreate
 
@@ -38,9 +45,7 @@ def get_by_id(
 ) -> CustomORJSONResponse:
     if auth_user.id != id:
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
-    transporter = (
-        sess.query(Transporter).options(joinedload(Transporter.shipments)).filter(Transporter.id == id).first()
-    )
+    transporter = sess.query(Transporter).filter(Transporter.id == id).first()
     if transporter is None:
         raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="transporter not found")
 
@@ -48,7 +53,7 @@ def get_by_id(
 
 
 @router.post("/registerTransporter")
-def register_shipper(
+def register_transporter(
     transporter_create: TransporterCreate, sess: Session = Depends(get_session)
 ) -> CustomORJSONResponse:
     transporter = sess.query(Transporter).filter(Transporter.company_email == transporter_create.company_email).first()
@@ -139,3 +144,32 @@ def upload_insurance_docs(
     sess.flush()
 
     return CustomORJSONResponse(code=status.HTTP_200_OK, msg="Insurance doc uploaded successfully")
+
+
+@router.get("/{id}/shipments", response_model=TransporterShipment)
+def get_transporter_shipments(
+    id: int,
+    page_params: PageParams = Depends(),
+    sort_params: SortParams = Depends(),
+    sess: Session = Depends(get_session),
+    auth_user: Transporter = Depends(auth_transporter),
+    shipping_status: Optional[list[ShippingStatus]] = Query(default=[], alias="shippingStatus"),
+) -> CustomORJSONResponse:
+    if auth_user.id != id:
+        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
+
+    query = sess.query(Shipment).filter(Shipment.assigned_transporter_id == id)
+
+    if shipping_status:
+        query = query.filter(Shipment.shipping_status.in_(shipping_status))
+
+    query = query.order_by(Shipment.updated_at.asc() if sort_params.sort_order == "asc" else Shipment.updated_at.desc())
+    raw = page_params.to_raw_params()
+    shipments = query.offset(raw.offset).limit(raw.limit).all()
+
+    return CustomORJSONResponse(
+        [TransporterShipment.model_validate(s) for s in shipments],
+        page_params=page_params,
+        code=status.HTTP_200_OK,
+        msg="Shipments retrieved",
+    )

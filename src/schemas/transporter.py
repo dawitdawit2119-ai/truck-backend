@@ -6,7 +6,6 @@ from pydantic import field_validator
 
 from src.constants import TransporterStatus
 from src.schemas.common import CommonBaseModel
-from src.schemas.shipment import TransporterShipment
 
 
 class TransporterBase(CommonBaseModel):
@@ -51,4 +50,3 @@ class TransporterUpdate(TransporterBase):
 class Transporter(TransporterBase):
     id: int
     status_id: TransporterStatus
-    shipments: list[TransporterShipment] = []

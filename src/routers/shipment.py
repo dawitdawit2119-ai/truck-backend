@@ -1,7 +1,8 @@
 import random
 import string
 from datetime import timedelta
-from typing import Optional, Union
+from typing import Optional
+from typing import Union
 from uuid import UUID
 
 from botocore.exceptions import NoCredentialsError

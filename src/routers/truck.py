@@ -7,19 +7,21 @@ from fastapi import Query
 from fastapi import UploadFile
 from fastapi import status
 from sqlalchemy.orm import Session
-from sqlalchemy.orm import joinedload
 
 from src.clients import s3
+from src.constants import ShippingStatus
 from src.constants import TruckStatus
 from src.core.db import get_session
 from src.core.dt import now_utc
 from src.core.exceptions import CustomHTTPException
 from src.middlewares.auth_user import auth_transporter
+from src.model.shipment import Shipment
 from src.model.transporter import Transporter
 from src.model.truck import Truck
 from src.routers.responses import CustomORJSONResponse
 from src.schemas.common import PageParams
 from src.schemas.common import SortParams
+from src.schemas.shipment import TransporterShipment
 from src.schemas.truck import Truck as TruckSchema
 from src.schemas.truck import TruckCreate
 
@@ -57,12 +59,7 @@ def get_truck_by_id(
     sess: Session = Depends(get_session),
     auth_user: Transporter = Depends(auth_transporter),
 ) -> CustomORJSONResponse:
-    truck = (
-        sess.query(Truck)
-        .options(joinedload(Truck.shipments))
-        .filter_by(id=truck_id, transporter_id=auth_user.id)
-        .first()
-    )
+    truck = sess.query(Truck).filter_by(id=truck_id, transporter_id=auth_user.id).first()
 
     if not truck:
         raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Truck not found")
@@ -168,3 +165,31 @@ def upload_libre(
     sess.flush()
 
     return CustomORJSONResponse(code=status.HTTP_200_OK, msg="Libre uploaded successfully")
+
+
+@router.get("/{truck_id}/shipments", response_model=TransporterShipment)
+def get_truck_shipments(
+    truck_id: int,
+    page_params: PageParams = Depends(),
+    sort_params: SortParams = Depends(),
+    sess: Session = Depends(get_session),
+    auth_user: Transporter = Depends(auth_transporter),
+    shipping_status: Optional[list[ShippingStatus]] = Query(default=[], alias="shippingStatus"),
+) -> CustomORJSONResponse:
+    query = sess.query(Shipment).filter(
+        Shipment.assigned_transporter_id == auth_user.id, Shipment.assigned_truck_id == truck_id
+    )
+    query = query.order_by(Shipment.updated_at.asc() if sort_params.sort_order == "asc" else Shipment.updated_at.desc())
+
+    if shipping_status:
+        query = query.filter(Shipment.shipping_status.in_(shipping_status))
+
+    raw = page_params.to_raw_params()
+    shipments = query.offset(raw.offset).limit(raw.limit).all()
+
+    return CustomORJSONResponse(
+        [TransporterShipment.model_validate(s) for s in shipments],
+        page_params=page_params,
+        code=status.HTTP_200_OK,
+        msg="Shipments retrieved",
+    )

@@ -10,6 +10,7 @@ from src.constants import UserType
 from src.constants import VerificationCodeType
 from src.core.dt import now_utc
 from src.main import app
+from src.model.shipment import Shipment
 from src.model.transporter import Transporter
 from src.model.verification_code import VerificationCode
 from src.routers.auth import create_access_token
@@ -202,3 +203,24 @@ def test_register_transporter_incorrect_email_format(test_db_session: Session) -
         response_body["detail"][0]["msg"] == "value is not a valid email address: An email address must have an @-sign."
     )
     assert response_body["detail"][0]["loc"] == ["body", "company_email"]
+
+
+def test_get_transporter_shipments(
+    test_db_session: Session,
+    base_transporters: tuple[Transporter, ...],
+    base_shipments: tuple[Shipment, ...],
+) -> None:
+    access_token = create_access_token(
+        data={
+            "sub": str(base_transporters[0].id),
+            "email": base_transporters[0].company_email,
+            "user_type": "transporter",
+        },
+        expires_delta=timedelta(days=1),
+    )
+    response = get_test_client(dict(webToken=access_token)).get(
+        f"/api/v1/transporters/{base_transporters[0].id}/shipments"
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert len(body["data"]["list"]) >= 1

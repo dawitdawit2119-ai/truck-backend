@@ -949,9 +949,7 @@ def test_get_bol_doc_transporter_assigned(
     }
     s3_client_mock.get_presigned_url_read = lambda k: f"https://mock-s3/{k}"
 
-    response = get_test_client(cookies=dict(webToken=access_token)).get(
-        f"/api/v1/shipments/{shipment.id}/bolDoc"
-    )
+    response = get_test_client(cookies=dict(webToken=access_token)).get(f"/api/v1/shipments/{shipment.id}/bolDoc")
 
     assert response.status_code == 200, response.text
     response_data = response.json()
@@ -978,8 +976,6 @@ def test_get_bol_doc_transporter_unassigned(
         expires_delta=timedelta(days=1),
     )
 
-    response = get_test_client(cookies=dict(webToken=access_token)).get(
-        f"/api/v1/shipments/{shipment.id}/bolDoc"
-    )
+    response = get_test_client(cookies=dict(webToken=access_token)).get(f"/api/v1/shipments/{shipment.id}/bolDoc")
 
     assert response.status_code == 403, response.text

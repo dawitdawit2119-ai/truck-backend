@@ -177,3 +177,17 @@ def test_upload_libre_success(
     response = get_test_client(headers).post(f"/api/v1/trucks/{base_trucks[0].id}/libre", files=files)
     assert response.status_code == 200, response.text
     s3_client_mock.upload_file.assert_called_once()  # type: ignore[attr-defined]
+
+
+def test_get_truck_shipments(
+    test_db_session: Session,
+    base_transporters: tuple[Transporter, ...],
+    base_trucks: tuple[Truck, ...],
+    base_shipments: tuple[Shipment, ...],
+) -> None:
+    truck = base_trucks[0]
+    headers = _auth_headers(base_transporters[0])
+    response = get_test_client(headers).get(f"/api/v1/trucks/{truck.id}/shipments")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert len(body["data"]["list"]) >= 1
