@@ -224,3 +224,66 @@ def test_get_transporter_shipments(
     assert response.status_code == 200, response.text
     body = response.json()
     assert len(body["data"]["list"]) >= 1
+
+
+def test_get_transporter_shipments_by_assignemnt_status(
+    test_db_session: Session,
+    base_transporters: tuple[Transporter, ...],
+    base_shipments: tuple[Shipment, ...],
+) -> None:
+    access_token = create_access_token(
+        data={
+            "sub": str(base_transporters[0].id),
+            "email": base_transporters[0].company_email,
+            "user_type": "transporter",
+        },
+        expires_delta=timedelta(days=1),
+    )
+    response = get_test_client(dict(webToken=access_token)).get(
+        f"/api/v1/transporters/{base_transporters[0].id}/shipments?assignmentStatus=pending"
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert len(body["data"]["list"]) == 1
+
+
+def test_get_transporter_shipments_by_shipping_status(
+    test_db_session: Session,
+    base_transporters: tuple[Transporter, ...],
+    base_shipments: tuple[Shipment, ...],
+) -> None:
+    access_token = create_access_token(
+        data={
+            "sub": str(base_transporters[0].id),
+            "email": base_transporters[0].company_email,
+            "user_type": "transporter",
+        },
+        expires_delta=timedelta(days=1),
+    )
+    response = get_test_client(dict(webToken=access_token)).get(
+        f"/api/v1/transporters/{base_transporters[0].id}/shipments?shippingStatus=3"
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert len(body["data"]["list"]) == 1
+
+
+def test_get_transporter_shipment_by_id(
+    test_db_session: Session,
+    base_transporters: tuple[Transporter, ...],
+    base_shipments: tuple[Shipment, ...],
+) -> None:
+    access_token = create_access_token(
+        data={
+            "sub": str(base_transporters[0].id),
+            "email": base_transporters[0].company_email,
+            "user_type": "transporter",
+        },
+        expires_delta=timedelta(days=1),
+    )
+    response = get_test_client(dict(webToken=access_token)).get(
+        f"/api/v1/transporters/{base_transporters[0].id}/shipments/{base_shipments[0].id}"
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["data"]["id"] == str(base_shipments[0].id)

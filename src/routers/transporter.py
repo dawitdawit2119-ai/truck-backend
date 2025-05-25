@@ -1,4 +1,5 @@
 from typing import Optional
+from uuid import UUID
 
 from fastapi import APIRouter
 from fastapi import Depends
@@ -9,6 +10,7 @@ from fastapi import status
 from sqlalchemy.orm import Session
 
 from src.clients import s3
+from src.constants import AssignmentStatus
 from src.constants import ShippingStatus
 from src.constants import TransporterStatus
 from src.constants import UserType
@@ -154,6 +156,7 @@ def get_transporter_shipments(
     sess: Session = Depends(get_session),
     auth_user: Transporter = Depends(auth_transporter),
     shipping_status: Optional[list[ShippingStatus]] = Query(default=[], alias="shippingStatus"),
+    assignment_status: Optional[AssignmentStatus] = Query(default=None, alias="assignmentStatus"),
 ) -> CustomORJSONResponse:
     if auth_user.id != id:
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
@@ -162,6 +165,8 @@ def get_transporter_shipments(
 
     if shipping_status:
         query = query.filter(Shipment.shipping_status.in_(shipping_status))
+    if assignment_status:
+        query = query.filter(Shipment.assignment_status == assignment_status)
 
     query = query.order_by(Shipment.updated_at.asc() if sort_params.sort_order == "asc" else Shipment.updated_at.desc())
     raw = page_params.to_raw_params()
@@ -172,4 +177,25 @@ def get_transporter_shipments(
         page_params=page_params,
         code=status.HTTP_200_OK,
         msg="Shipments retrieved",
+    )
+
+
+@router.get("/{id}/shipments/{shipment_id}", response_model=TransporterShipment)
+def get_transporter_shipment_by_id(
+    id: int,
+    shipment_id: UUID,
+    sess: Session = Depends(get_session),
+    auth_user: Transporter = Depends(auth_transporter),
+) -> CustomORJSONResponse:
+    if auth_user.id != id:
+        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
+
+    shipment = (
+        sess.query(Shipment).filter(Shipment.assigned_transporter_id == id, Shipment.id == shipment_id).one_or_none()
+    )
+    if not shipment:
+        raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Shipment not found")
+
+    return CustomORJSONResponse(
+        TransporterShipment.model_validate(shipment), code=status.HTTP_200_OK, msg="Shipment retrieved"
     )

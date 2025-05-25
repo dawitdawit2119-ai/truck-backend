@@ -397,8 +397,58 @@ def base_shipments(
         updated_by=1,
     )
 
+    shipment3 = Shipment(
+        id=uuid.uuid4(),
+        reference_number="WT3141241414199",
+        shipper_id=base_shippers[0].id,
+        truck_type=TruckType.Trailer,
+        load_priority=LoadPriority.Normal,
+        shipping_status=ShippingStatus.Past,
+        base_rate=11000000,
+        weights=400,
+        returning_container=True,
+        pickup_date=now_utc_date() - timedelta(days=8),
+        delivery_date=now_utc_date() - timedelta(days=12),
+        route_info=RouteInfo(
+            origin_coords=LatLng(latitude=0, longitude=0),
+            destination_coords=LatLng(latitude=0, longitude=0),
+            distance=10000,
+            duration=4,
+        ),
+        pickup_facility=FacilityDetails(
+            country="Djibouti",
+            region="Djibouti City",
+            address="456 Main St",
+        ),
+        delivery_facility=FacilityDetails(
+            country="Ethiopia",
+            region="Addis Ababa",
+            address="123 Main St",
+        ),
+        shipment_details=ShipmentDetails(
+            customer_reference_number="crn123",
+            bill_of_lading_number="bol123",
+            commodity="Fruits",  # noqa: E501
+            packaging=PackagingDetails(
+                packaging_type=PackagingType.Container,
+                amount=2,
+            ),
+            pickup_number="pickup456",
+            delivery_number="delivery456",
+        ),
+        is_finalized=True,
+        uploaded_bol=True,
+        assignment_status=AssignmentStatus.Accepted,
+        assigned_transporter_id=base_transporters[0].id,
+        assigned_driver_id=base_drivers[0].id,
+        assigned_truck_id=base_trucks[0].id,
+        created_by=1,
+        updated_by=1,
+    )
+
     test_db_session.add(shipment1)
     test_db_session.add(shipment2)
+    test_db_session.add(shipment3)
     test_db_session.commit()
 
-    return (shipment1, shipment2)
+    return (shipment1, shipment2, shipment3)
