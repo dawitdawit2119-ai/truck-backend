@@ -9,21 +9,21 @@ from fastapi import status
 from sqlalchemy.orm import Session
 
 from src.clients import s3
+from src.constants import ShippingStatus
 from src.constants import TruckStatus
 from src.core.db import get_session
 from src.core.dt import now_utc
 from src.core.exceptions import CustomHTTPException
 from src.middlewares.auth_user import auth_transporter
+from src.model.shipment import Shipment
 from src.model.transporter import Transporter
 from src.model.truck import Truck
-from src.model.shipment import Shipment
 from src.routers.responses import CustomORJSONResponse
 from src.schemas.common import PageParams
 from src.schemas.common import SortParams
+from src.schemas.shipment import TransporterShipment
 from src.schemas.truck import Truck as TruckSchema
 from src.schemas.truck import TruckCreate
-from src.schemas.truck import TruckNoShipments
-from src.schemas.shipment import TransporterShipment
 
 router = APIRouter(prefix="/trucks", tags=["trucks"])
 
@@ -53,7 +53,7 @@ def get_trucks(
     )
 
 
-@router.get("/{truck_id}", response_model=TruckNoShipments)
+@router.get("/{truck_id}", response_model=TruckSchema)
 def get_truck_by_id(
     truck_id: int,
     sess: Session = Depends(get_session),
@@ -64,7 +64,7 @@ def get_truck_by_id(
     if not truck:
         raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Truck not found")
 
-    return CustomORJSONResponse(TruckNoShipments.model_validate(truck), code=status.HTTP_200_OK, msg="Truck retrieved")
+    return CustomORJSONResponse(TruckSchema.model_validate(truck), code=status.HTTP_200_OK, msg="Truck retrieved")
 
 
 @router.post("", response_model=TruckSchema)
@@ -174,13 +174,16 @@ def get_truck_shipments(
     sort_params: SortParams = Depends(),
     sess: Session = Depends(get_session),
     auth_user: Transporter = Depends(auth_transporter),
+    shipping_status: Optional[list[ShippingStatus]] = Query(default=[], alias="shippingStatus"),
 ) -> CustomORJSONResponse:
-    truck = sess.query(Truck).filter_by(id=truck_id, transporter_id=auth_user.id).first()
-    if not truck:
-        raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Truck not found")
-
-    query = sess.query(Shipment).filter(Shipment.assigned_truck_id == truck_id)
+    query = sess.query(Shipment).filter(
+        Shipment.assigned_transporter_id == auth_user.id, Shipment.assigned_truck_id == truck_id
+    )
     query = query.order_by(Shipment.updated_at.asc() if sort_params.sort_order == "asc" else Shipment.updated_at.desc())
+
+    if shipping_status:
+        query = query.filter(Shipment.shipping_status.in_(shipping_status))
+
     raw = page_params.to_raw_params()
     shipments = query.offset(raw.offset).limit(raw.limit).all()
 

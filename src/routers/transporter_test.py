@@ -10,8 +10,8 @@ from src.constants import UserType
 from src.constants import VerificationCodeType
 from src.core.dt import now_utc
 from src.main import app
-from src.model.transporter import Transporter
 from src.model.shipment import Shipment
+from src.model.transporter import Transporter
 from src.model.verification_code import VerificationCode
 from src.routers.auth import create_access_token
 from src.schemas.transporter import TransporterCreate

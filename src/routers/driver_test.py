@@ -321,9 +321,7 @@ def test_get_driver_shipments(
         },
         expires_delta=timedelta(days=1),
     )
-    response = get_test_client(dict(webToken=access_token)).get(
-        f"/api/v1/drivers/{driver.id}/shipments"
-    )
+    response = get_test_client(dict(webToken=access_token)).get(f"/api/v1/drivers/{driver.id}/shipments")
     assert response.status_code == 200, response.text
     body = response.json()
     assert len(body["data"]["list"]) >= 1
