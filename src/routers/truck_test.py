@@ -191,3 +191,17 @@ def test_get_truck_shipments(
     assert response.status_code == 200, response.text
     body = response.json()
     assert len(body["data"]["list"]) >= 1
+
+
+def test_get_truck_shipment_by_id(
+    test_db_session: Session,
+    base_transporters: tuple[Transporter, ...],
+    base_trucks: tuple[Truck, ...],
+    base_shipments: tuple[Shipment, ...],
+) -> None:
+    truck = base_trucks[0]
+    headers = _auth_headers(base_transporters[0])
+    response = get_test_client(headers).get(f"/api/v1/trucks/{truck.id}/shipments/{base_shipments[0].id}")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["data"]["id"] == str(base_shipments[0].id)

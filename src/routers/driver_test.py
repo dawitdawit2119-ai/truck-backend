@@ -325,3 +325,26 @@ def test_get_driver_shipments(
     assert response.status_code == 200, response.text
     body = response.json()
     assert len(body["data"]["list"]) >= 1
+
+
+def test_get_driver_shipment_by_id(
+    test_db_session: Session,
+    base_transporters: tuple[Transporter, ...],
+    base_drivers: tuple[Driver, ...],
+    base_shipments: tuple[Shipment, ...],
+) -> None:
+    driver = base_drivers[0]
+    access_token = create_access_token(
+        data={
+            "sub": str(base_transporters[0].id),
+            "email": base_transporters[0].company_email,
+            "user_type": "transporter",
+        },
+        expires_delta=timedelta(days=1),
+    )
+    response = get_test_client(dict(webToken=access_token)).get(
+        f"/api/v1/drivers/{driver.id}/shipments/{base_shipments[0].id}"
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["data"]["id"] == str(base_shipments[0].id)
