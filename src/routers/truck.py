@@ -1,4 +1,5 @@
 from typing import Optional
+from uuid import UUID
 
 from fastapi import APIRouter
 from fastapi import Depends
@@ -193,3 +194,26 @@ def get_truck_shipments(
         code=status.HTTP_200_OK,
         msg="Shipments retrieved",
     )
+
+
+@router.get("/{truck_id}/shipments/{shipment_id}", response_model=TransporterShipment)
+def get_truck_shipment_by_id(
+    truck_id: int,
+    shipment_id: UUID,
+    sess: Session = Depends(get_session),
+    auth_user: Transporter = Depends(auth_transporter),
+) -> CustomORJSONResponse:
+    shipment = (
+        sess.query(Shipment)
+        .filter(
+            Shipment.assigned_transporter_id == auth_user.id,
+            Shipment.assigned_truck_id == truck_id,
+            Shipment.id == shipment_id,
+        )
+        .one_or_none()
+    )
+
+    if not shipment:
+        raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Shipment not found")
+
+    return CustomORJSONResponse(TransporterShipment.model_validate(shipment), msg="Shipment retrieved")
