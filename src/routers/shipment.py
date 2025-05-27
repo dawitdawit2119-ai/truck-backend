@@ -1,6 +1,8 @@
 import random
 import string
+from datetime import datetime
 from datetime import timedelta
+from datetime import timezone
 from typing import Optional
 from typing import Union
 from uuid import UUID
@@ -18,21 +20,28 @@ from sqlalchemy.orm import joinedload
 from src.clients import google_maps
 from src.clients import s3
 from src.constants import AssignmentStatus
+from src.constants import DriverStatus
 from src.constants import ShipmentActivityType
 from src.constants import ShippingStatus
+from src.constants import TruckStatus
 from src.constants import TruckType
 from src.core.db import get_session
+from src.core.dt import now_utc
 from src.core.dt import now_utc_date
+from src.core.email import send_email
 from src.core.exceptions import CustomHTTPException
 from src.core.logging import logger
 from src.core.str import convert_pascal_to_snake
 from src.middlewares.auth_user import auth_shipper
 from src.middlewares.auth_user import auth_user
 from src.model.address_book_entry import AddressBookEntry
+from src.model.dispatcher_queue import DispatcherQueue
+from src.model.driver import Driver
 from src.model.shipment import Shipment
 from src.model.shipment_activity import ShipmentActivity
 from src.model.shipper import Shipper
 from src.model.transporter import Transporter
+from src.model.truck import Truck
 from src.routers.responses import CustomORJSONResponse
 from src.schemas.common import PageParams
 from src.schemas.common import SortParams
@@ -356,6 +365,93 @@ def update_shipment_facilities(
     )
 
 
+def dispatch_shipment(sess: Session, shipment: Shipment) -> None:
+    """Assign a transporter based on driver and truck availability."""
+    window_start = shipment.pickup_date - timedelta(days=7)
+    window_end = shipment.pickup_date + timedelta(days=7)
+
+    busy = (
+        sess.query(Shipment.assigned_driver_id, Shipment.assigned_truck_id)
+        .filter(
+            Shipment.pickup_date.between(window_start, window_end),
+            Shipment.shipping_status.in_([ShippingStatus.Upcoming, ShippingStatus.InProgress]),
+        )
+        .all()
+    )
+
+    busy_drivers = {b.assigned_driver_id for b in busy if b.assigned_driver_id is not None}
+    busy_trucks = {b.assigned_truck_id for b in busy if b.assigned_truck_id is not None}
+
+    driver_tids = {
+        t_id
+        for t_id, in (
+            sess.query(Driver.transporter_id)
+            .filter(
+                Driver.status == DriverStatus.ACTIVE,
+                Driver.is_verified.is_(True),
+                ~Driver.id.in_(busy_drivers) if busy_drivers else True,
+            )
+            .distinct()
+        )
+    }
+
+    truck_tids = {
+        t_id
+        for t_id, in (
+            sess.query(Truck.transporter_id)
+            .filter(
+                Truck.status == TruckStatus.ACTIVE,
+                Truck.truck_type == shipment.truck_type,
+                ~Truck.id.in_(busy_trucks) if busy_trucks else True,
+            )
+            .distinct()
+        )
+    }
+
+    candidate_ids = driver_tids.intersection(truck_tids)
+    if not candidate_ids:
+        logger.info("No transporter available for shipment %s", shipment.id)
+        return
+
+    existing_queue_entries = {
+        q.transporter_id: q
+        for q in sess.query(DispatcherQueue).filter(DispatcherQueue.transporter_id.in_(candidate_ids))
+    }
+
+    missing_ids = candidate_ids - existing_queue_entries.keys()
+    for tid in missing_ids:
+        dq = DispatcherQueue(
+            transporter_id=tid,
+            last_dispatched_at=datetime.min.replace(tzinfo=timezone.utc),
+        )
+        sess.add(dq)
+        existing_queue_entries[tid] = dq
+
+    sess.flush()
+
+    selected = (
+        sess.query(DispatcherQueue)
+        .filter(DispatcherQueue.transporter_id.in_(candidate_ids))
+        .order_by(DispatcherQueue.last_dispatched_at.desc())
+        .first()
+    )
+
+    if not selected:
+        return
+
+    shipment.assigned_transporter_id = selected.transporter_id
+    selected.last_dispatched_at = now_utc()
+
+    try:
+        send_email(
+            selected.transporter.company_email,
+            "New Shipment Available",
+            f"Shipment {shipment.reference_number} requires your action.",
+        )
+    except Exception:
+        logger.exception("Failed to send dispatch notification to transporter %s", selected.transporter_id)
+
+
 @router.put("/{shipment_id}/finalize")
 def finalize_shipment(
     shipment_id: UUID,
@@ -394,6 +490,9 @@ def finalize_shipment(
     )
     shipment.assignment_status = AssignmentStatus.Pending
 
+    sess.flush()
+
+    dispatch_shipment(sess, shipment)
     sess.flush()
 
     return CustomORJSONResponse(
