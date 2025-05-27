@@ -19,6 +19,7 @@ from src.core.db import get_session
 from src.core.dt import now_utc
 from src.core.exceptions import CustomHTTPException
 from src.middlewares.auth_user import auth_transporter
+from src.model.dispatcher_queue import DispatcherQueue
 from src.model.shipment import Shipment
 from src.model.transporter import Transporter
 from src.model.verification_code import VerificationCode
@@ -142,6 +143,8 @@ def upload_insurance_docs(
     key_prefix = f"{auth_user.id}/insurance_docs/{now.isoformat()}/policy"
     client.upload_file(insurance_doc, key_prefix)
     auth_user.status_id = TransporterStatus.Active
+
+    sess.add(DispatcherQueue(transporter_id=auth_user.id, created_by=1, updated_by=1))
 
     sess.flush()
 

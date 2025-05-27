@@ -1,8 +1,6 @@
 import random
 import string
-from datetime import datetime
 from datetime import timedelta
-from datetime import timezone
 from typing import Optional
 from typing import Union
 from uuid import UUID
@@ -14,6 +12,7 @@ from fastapi import File
 from fastapi import Query
 from fastapi import UploadFile
 from fastapi import status
+from sqlalchemy import nullsfirst
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import joinedload
 
@@ -45,6 +44,7 @@ from src.model.truck import Truck
 from src.routers.responses import CustomORJSONResponse
 from src.schemas.common import PageParams
 from src.schemas.common import SortParams
+from src.schemas.shipment import Assignment
 from src.schemas.shipment import BolDoc
 from src.schemas.shipment import FacilityDetails
 from src.schemas.shipment import RouteInfo
@@ -389,7 +389,7 @@ def dispatch_shipment(sess: Session, shipment: Shipment) -> None:
             .filter(
                 Driver.status == DriverStatus.ACTIVE,
                 Driver.is_verified.is_(True),
-                ~Driver.id.in_(busy_drivers) if busy_drivers else True,
+                Driver.id.not_in(busy_drivers),
             )
             .distinct()
         )
@@ -402,7 +402,7 @@ def dispatch_shipment(sess: Session, shipment: Shipment) -> None:
             .filter(
                 Truck.status == TruckStatus.ACTIVE,
                 Truck.truck_type == shipment.truck_type,
-                ~Truck.id.in_(busy_trucks) if busy_trucks else True,
+                Truck.id.not_in(busy_trucks),
             )
             .distinct()
         )
@@ -410,33 +410,25 @@ def dispatch_shipment(sess: Session, shipment: Shipment) -> None:
 
     candidate_ids = driver_tids.intersection(truck_tids)
     if not candidate_ids:
-        logger.info("No transporter available for shipment %s", shipment.id)
+        logger.info(f"No transporter available for shipment {shipment.id}")
+        # TODO escalate to admin/staff
         return
-
-    existing_queue_entries = {
-        q.transporter_id: q
-        for q in sess.query(DispatcherQueue).filter(DispatcherQueue.transporter_id.in_(candidate_ids))
-    }
-
-    missing_ids = candidate_ids - existing_queue_entries.keys()
-    for tid in missing_ids:
-        dq = DispatcherQueue(
-            transporter_id=tid,
-            last_dispatched_at=datetime.min.replace(tzinfo=timezone.utc),
-        )
-        sess.add(dq)
-        existing_queue_entries[tid] = dq
 
     sess.flush()
 
     selected = (
         sess.query(DispatcherQueue)
         .filter(DispatcherQueue.transporter_id.in_(candidate_ids))
-        .order_by(DispatcherQueue.last_dispatched_at.desc())
+        .order_by(
+            nullsfirst(DispatcherQueue.last_dispatched_at.asc()),
+            DispatcherQueue.transporter_id.asc(),
+        )
         .first()
     )
 
     if not selected:
+        logger.info(f"No transporter available on dispatcher queue for shipment: {shipment.id}")
+        # TODO escalate to admin/staff
         return
 
     shipment.assigned_transporter_id = selected.transporter_id
@@ -634,3 +626,39 @@ def get_bol_doc(
 
     except Exception:
         raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="No BOL found")
+
+
+@router.patch("/{shipment_id}/assignment", status_code=200)
+def assign_driver_and_truck(
+    shipment_id: UUID,
+    assignment: Assignment,
+    sess: Session = Depends(get_session),
+    auth_user: Transporter = Depends(auth_user),
+) -> CustomORJSONResponse:
+    shipment = sess.query(Shipment).filter_by(id=shipment_id, assigned_transporter_id=auth_user.id).first()
+
+    if not shipment:
+        raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Shipment not found")
+
+    if shipment.assignment_status == AssignmentStatus.Accepted or shipment.shipping_status != ShippingStatus.Upcoming:
+        raise CustomHTTPException(status_code=status.HTTP_400_BAD_REQUEST, msg="Shipment is not allowed to be assigned")
+
+    driver = sess.query(Driver).filter_by(id=assignment.driver_id, status=DriverStatus.ACTIVE).one_or_none()
+    if not driver:
+        raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Not active driver found")
+
+    truck = sess.query(Truck).filter_by(id=assignment.truck_id, status=TruckStatus.ACTIVE).one_or_none()
+    if not truck:
+        raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Not active truck found")
+
+    shipment.assigned_driver_id = assignment.driver_id
+    shipment.assigned_truck_id = assignment.truck_id
+    shipment.assignment_status = AssignmentStatus.Accepted
+    shipment.driver = driver
+    shipment.truck = truck
+
+    sess.flush()
+
+    return CustomORJSONResponse(
+        ShipmentSchema.model_validate(shipment), code=status.HTTP_200_OK, msg="Driver and truck assigned"
+    )
