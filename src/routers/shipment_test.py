@@ -14,9 +14,11 @@ from src.constants import ShippingStatus
 from src.constants import TruckType
 from src.core.dt import now_utc
 from src.core.dt import now_utc_date
+from src.model.driver import Driver
 from src.model.shipment import Shipment
 from src.model.shipper import Shipper
 from src.model.transporter import Transporter
+from src.model.truck import Truck
 from src.routers.auth import create_access_token
 from src.routers.shipment import generate_reference_number
 from src.schemas.shipment import FacilityDetails
@@ -979,3 +981,57 @@ def test_get_bol_doc_transporter_unassigned(
     response = get_test_client(cookies=dict(webToken=access_token)).get(f"/api/v1/shipments/{shipment.id}/bolDoc")
 
     assert response.status_code == 403, response.text
+
+
+def test_shipment_assignment(
+    test_db_session: Session,
+    base_transporters: tuple[Transporter, ...],
+    base_shipments: tuple[Shipment, ...],
+    base_drivers: tuple[Driver, ...],
+    base_trucks: tuple[Truck, ...],
+) -> None:
+
+    access_token = create_access_token(
+        data={
+            "sub": str(base_transporters[0].id),
+            "user_type": "transporter",
+            "email": base_transporters[0].company_email,
+        },
+        expires_delta=timedelta(days=1),
+    )
+    response = get_test_client(cookies=dict(webToken=access_token)).patch(
+        f"/api/v1/shipments/{base_shipments[0].id}/assignment",
+        json={"driver_id": base_drivers[0].id, "truck_id": base_trucks[0].id},
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["data"]["driver"]["firstName"] == base_drivers[0].first_name
+    assert body["data"]["driver"]["lastName"] == base_drivers[0].last_name
+    assert body["data"]["truck"]["plateNumber"] == base_trucks[0].plate_number
+
+
+def test_shipment_assignment_invalid_shipping_status(
+    test_db_session: Session,
+    base_transporters: tuple[Transporter, ...],
+    base_shipments: tuple[Shipment, ...],
+    base_drivers: tuple[Driver, ...],
+    base_trucks: tuple[Truck, ...],
+) -> None:
+
+    access_token = create_access_token(
+        data={
+            "sub": str(base_transporters[0].id),
+            "user_type": "transporter",
+            "email": base_transporters[0].company_email,
+        },
+        expires_delta=timedelta(days=1),
+    )
+    response = get_test_client(cookies=dict(webToken=access_token)).patch(
+        f"/api/v1/shipments/{base_shipments[2].id}/assignment",
+        json={"driver_id": base_drivers[0].id, "truck_id": base_trucks[0].id},
+    )
+
+    assert response.status_code == 400, response.text
+    body = response.json()
+    assert body["msg"] == "Shipment is not allowed to be assigned"
