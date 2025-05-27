@@ -1035,3 +1035,28 @@ def test_shipment_assignment_invalid_shipping_status(
     assert response.status_code == 400, response.text
     body = response.json()
     assert body["msg"] == "Shipment is not allowed to be assigned"
+
+
+def test_shipment_reject(
+    test_db_session: Session,
+    base_transporters: tuple[Transporter, ...],
+    base_shipments: tuple[Shipment, ...],
+) -> None:
+    access_token = create_access_token(
+        data={
+            "sub": str(base_transporters[0].id),
+            "user_type": "transporter",
+            "email": base_transporters[0].company_email,
+        },
+        expires_delta=timedelta(days=1),
+    )
+    response = get_test_client(cookies=dict(webToken=access_token)).patch(
+        f"/api/v1/shipments/{base_shipments[0].id}/reject",
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["msg"] == "Shipment rejected"
+
+    updated = test_db_session.query(Shipment).get(base_shipments[0].id)
+    assert updated.assigned_transporter_id is None

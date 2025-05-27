@@ -41,6 +41,9 @@ from src.model.shipment_activity import ShipmentActivity
 from src.model.shipper import Shipper
 from src.model.transporter import Transporter
 from src.model.truck import Truck
+from src.model.shipment_offer import ShipmentOffer
+from src.model.shipment_offer import ShipmentOfferResponseStatus
+from src.core.config import CONFIG
 from src.routers.responses import CustomORJSONResponse
 from src.schemas.common import PageParams
 from src.schemas.common import SortParams
@@ -409,9 +412,25 @@ def dispatch_shipment(sess: Session, shipment: Shipment) -> None:
     }
 
     candidate_ids = driver_tids.intersection(truck_tids)
+    rejected_ids = {
+        r.transporter_id
+        for r in sess.query(ShipmentOffer.transporter_id)
+        .filter(
+            ShipmentOffer.shipment_id == shipment.id,
+            ShipmentOffer.response_status == ShipmentOfferResponseStatus.REJECTED,
+        )
+    }
+    candidate_ids -= rejected_ids
     if not candidate_ids:
         logger.info(f"No transporter available for shipment {shipment.id}")
-        # TODO escalate to admin/staff
+        try:
+            send_email(
+                CONFIG.MAIL_FROM,
+                "Shipment Escalation",
+                f"No transporter available for shipment {shipment.reference_number}.",
+            )
+        except Exception:
+            logger.exception("Failed to send escalation email")
         return
 
     sess.flush()
@@ -428,11 +447,39 @@ def dispatch_shipment(sess: Session, shipment: Shipment) -> None:
 
     if not selected:
         logger.info(f"No transporter available on dispatcher queue for shipment: {shipment.id}")
-        # TODO escalate to admin/staff
+        try:
+            send_email(
+                CONFIG.MAIL_FROM,
+                "Shipment Escalation",
+                f"No transporter available for shipment {shipment.reference_number}.",
+            )
+        except Exception:
+            logger.exception("Failed to send escalation email")
         return
 
     shipment.assigned_transporter_id = selected.transporter_id
     selected.last_dispatched_at = now_utc()
+
+    offer = (
+        sess.query(ShipmentOffer)
+        .filter(
+            ShipmentOffer.shipment_id == shipment.id,
+            ShipmentOffer.transporter_id == selected.transporter_id,
+        )
+        .one_or_none()
+    )
+    if not offer:
+        sess.add(
+            ShipmentOffer(
+                shipment_id=shipment.id,
+                transporter_id=selected.transporter_id,
+                created_by=1,
+                updated_by=1,
+            )
+        )
+    else:
+        offer.response_status = None
+        offer.response_at = None
 
     try:
         send_email(
@@ -651,6 +698,18 @@ def assign_driver_and_truck(
     if not truck:
         raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Not active truck found")
 
+    offer = (
+        sess.query(ShipmentOffer)
+        .filter(
+            ShipmentOffer.shipment_id == shipment_id,
+            ShipmentOffer.transporter_id == auth_user.id,
+        )
+        .one_or_none()
+    )
+    if offer:
+        offer.response_status = ShipmentOfferResponseStatus.ACCEPTED
+        offer.response_at = now_utc()
+
     shipment.assigned_driver_id = assignment.driver_id
     shipment.assigned_truck_id = assignment.truck_id
     shipment.assignment_status = AssignmentStatus.Accepted
@@ -661,4 +720,58 @@ def assign_driver_and_truck(
 
     return CustomORJSONResponse(
         ShipmentSchema.model_validate(shipment), code=status.HTTP_200_OK, msg="Driver and truck assigned"
+    )
+
+
+@router.patch("/{shipment_id}/reject", status_code=200)
+def reject_shipment(
+    shipment_id: UUID,
+    sess: Session = Depends(get_session),
+    auth_user: Transporter = Depends(auth_user),
+) -> CustomORJSONResponse:
+    shipment = sess.query(Shipment).filter_by(id=shipment_id, assigned_transporter_id=auth_user.id).first()
+
+    if not shipment:
+        raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Shipment not found")
+
+    if shipment.assignment_status == AssignmentStatus.Accepted or shipment.shipping_status != ShippingStatus.Upcoming:
+        raise CustomHTTPException(status_code=status.HTTP_400_BAD_REQUEST, msg="Shipment is not allowed to be rejected")
+
+    offer = (
+        sess.query(ShipmentOffer)
+        .filter(
+            ShipmentOffer.shipment_id == shipment_id,
+            ShipmentOffer.transporter_id == auth_user.id,
+        )
+        .one_or_none()
+    )
+    if offer:
+        offer.response_status = ShipmentOfferResponseStatus.REJECTED
+        offer.response_at = now_utc()
+    else:
+        sess.add(
+            ShipmentOffer(
+                shipment_id=shipment_id,
+                transporter_id=auth_user.id,
+                response_status=ShipmentOfferResponseStatus.REJECTED,
+                response_at=now_utc(),
+                created_by=1,
+                updated_by=1,
+            )
+        )
+
+    shipment.assigned_transporter_id = None
+    shipment.assigned_driver_id = None
+    shipment.assigned_truck_id = None
+    shipment.assignment_status = AssignmentStatus.Pending
+
+    sess.flush()
+
+    dispatch_shipment(sess, shipment)
+    sess.flush()
+
+    return CustomORJSONResponse(
+        ShipmentSchema.model_validate(shipment),
+        code=status.HTTP_200_OK,
+        msg="Shipment rejected",
     )
