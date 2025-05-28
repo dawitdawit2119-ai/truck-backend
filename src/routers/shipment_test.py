@@ -1,6 +1,7 @@
 import json
 from datetime import date
 from datetime import timedelta
+from typing import Iterator
 from unittest.mock import MagicMock
 
 import pytest
@@ -16,6 +17,7 @@ from src.core.dt import now_utc
 from src.core.dt import now_utc_date
 from src.model.driver import Driver
 from src.model.shipment import Shipment
+from src.model.shipment_offer import ShipmentOffer
 from src.model.shipper import Shipper
 from src.model.transporter import Transporter
 from src.model.truck import Truck
@@ -30,6 +32,25 @@ from src.schemas.shipment import ShipmentBase
 from src.schemas.shipment import ShipmentCreate
 from src.schemas.shipment import ShipmentDetails
 from src.schemas.shipment import ShipmentFacilityUpdate
+
+
+@pytest.fixture
+def shipment_offers(
+    test_db_session: Session,
+    base_transporters: tuple[Transporter, ...],
+    base_shipments: tuple[Shipment, ...],
+) -> tuple[ShipmentOffer, ...]:
+    shipment_offer1 = ShipmentOffer(
+        shipment_id=base_shipments[3].id,
+        transporter_id=base_transporters[0].id,
+        offered_at=now_utc(),
+        created_by=1,
+        updated_by=1,
+    )
+    test_db_session.add(shipment_offer1)
+    test_db_session.flush()
+
+    return (shipment_offer1,)
 
 
 @pytest.fixture
@@ -989,6 +1010,7 @@ def test_shipment_assignment(
     base_shipments: tuple[Shipment, ...],
     base_drivers: tuple[Driver, ...],
     base_trucks: tuple[Truck, ...],
+    shipment_offers: tuple[ShipmentOffer, ...],
 ) -> None:
 
     access_token = create_access_token(
@@ -999,8 +1021,8 @@ def test_shipment_assignment(
         },
         expires_delta=timedelta(days=1),
     )
-    response = get_test_client(cookies=dict(webToken=access_token)).patch(
-        f"/api/v1/shipments/{base_shipments[0].id}/assignment",
+    response = get_test_client(cookies=dict(webToken=access_token)).put(
+        f"/api/v1/shipments/{base_shipments[3].id}/assignment",
         json={"driver_id": base_drivers[0].id, "truck_id": base_trucks[0].id},
     )
 
@@ -1027,7 +1049,7 @@ def test_shipment_assignment_invalid_shipping_status(
         },
         expires_delta=timedelta(days=1),
     )
-    response = get_test_client(cookies=dict(webToken=access_token)).patch(
+    response = get_test_client(cookies=dict(webToken=access_token)).put(
         f"/api/v1/shipments/{base_shipments[2].id}/assignment",
         json={"driver_id": base_drivers[0].id, "truck_id": base_trucks[0].id},
     )
@@ -1035,3 +1057,33 @@ def test_shipment_assignment_invalid_shipping_status(
     assert response.status_code == 400, response.text
     body = response.json()
     assert body["msg"] == "Shipment is not allowed to be assigned"
+
+
+def test_shipment_reject(
+    test_db_session: Session,
+    base_transporters: tuple[Transporter, ...],
+    base_shipments: tuple[Shipment, ...],
+    shipment_offers: tuple[ShipmentOffer, ...],
+    mock_send_dispatch_email: Iterator[MagicMock],
+    base_drivers: tuple[Driver, ...],
+    base_trucks: tuple[Truck, ...],
+) -> None:
+    access_token = create_access_token(
+        data={
+            "sub": str(base_transporters[0].id),
+            "user_type": "transporter",
+            "email": base_transporters[0].company_email,
+        },
+        expires_delta=timedelta(days=1),
+    )
+    response = get_test_client(cookies=dict(webToken=access_token)).post(
+        f"/api/v1/shipments/{base_shipments[3].id}/reject",
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["msg"] == "Shipment rejected"
+    updated_shipment = base_shipments[3]
+    test_db_session.refresh(updated_shipment)
+
+    assert updated_shipment.assigned_transporter_id != base_transporters[0].id
