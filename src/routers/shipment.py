@@ -710,6 +710,7 @@ def assign_driver_and_truck(
         or now_utc() - offer.offered_at > timedelta(minutes=15)
     ):
         raise CustomHTTPException(status_code=status.HTTP_400_BAD_REQUEST, msg="Invalid shipment offer")
+
     offer.response_status = ShipmentOfferStatus.ACCEPTED
     offer.response_at = now_utc()
 

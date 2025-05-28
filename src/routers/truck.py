@@ -162,6 +162,7 @@ def upload_libre(
     truck.libre_key = f"{now.isoformat()}/libre"
     key_prefix = f"{auth_user.id}/libre/{truck.libre_key}"
     client.upload_file(libre, key_prefix)
+    truck.status = TruckStatus.ACTIVE
 
     sess.flush()
 
