@@ -537,8 +537,9 @@ def finalize_shipment(
     shipment.assignment_status = AssignmentStatus.Pending
 
     sess.flush()
-
+    # TODO: move the dispatch logic to a job to improve the response time for the request
     dispatch_shipment(sess, shipment)
+    # TODO: send a delayed message to trigger a job to check if the shipment has been accepted or rejected
 
     return CustomORJSONResponse(
         ShipmentSchema.model_validate(shipment),
