@@ -29,12 +29,11 @@ from src.core.dt import now_utc
 from src.core.dt import now_utc_date
 from src.main import app
 from src.model.base import Base
+from src.model.dispatcher_queue import DispatcherQueue
 from src.model.driver import Driver
 from src.model.shipment import Shipment
 from src.model.shipper import Shipper
 from src.model.transporter import Transporter
-
-# from src.model.transporter_verification_code import TransporterVerificationCode
 from src.model.truck import Truck
 from src.model.verification_code import VerificationCode
 from src.routers.auth import hash_password
@@ -122,6 +121,13 @@ def mock_driver_send_email() -> Iterator[MagicMock]:
 
 
 @pytest.fixture
+def mock_send_dispatch_email() -> Iterator[MagicMock]:
+    """Fixture to mock the email sending function."""
+    with patch("src.routers.shipment.send_dispatch_notification") as mock_email:
+        yield mock_email
+
+
+@pytest.fixture
 def base_verification_codes(test_db_session: Session) -> tuple[VerificationCode, ...]:
     verification_code1 = VerificationCode(
         code=111111,
@@ -204,7 +210,21 @@ def base_transporters(
 
     test_db_session.add(transporter1)
     test_db_session.add(transporter2)
-    test_db_session.commit()
+    test_db_session.flush()
+
+    dq1 = DispatcherQueue(
+        transporter_id=transporter1.id,
+        created_by=1,
+        updated_by=1,
+    )
+    dq2 = DispatcherQueue(
+        transporter_id=transporter2.id,
+        created_by=1,
+        updated_by=1,
+    )
+    test_db_session.add(dq1)
+    test_db_session.add(dq2)
+    test_db_session.flush()
 
     return (transporter1, transporter2)
 
@@ -244,11 +264,27 @@ def base_trucks(
         updated_at=now_utc(),
     )
 
+    truck3 = Truck(
+        truck_type=TruckType.Flatbed,
+        vin="123456700901234500",
+        plate_number="EFG2314",
+        registration_date="2024-02-01",
+        capacity_quintal=500,
+        status=TruckStatus.ACTIVE,
+        libre_key=str(uuid4()),
+        transporter_id=base_transporters[1].id,
+        created_by=1,
+        updated_by=1,
+        created_at=now_utc(),
+        updated_at=now_utc(),
+    )
+
     test_db_session.add(truck1)
     test_db_session.add(truck2)
-    test_db_session.commit()
+    test_db_session.add(truck3)
+    test_db_session.flush()
 
-    return truck1, truck2
+    return truck1, truck2, truck3
 
 
 @pytest.fixture
@@ -284,11 +320,27 @@ def base_drivers(
         updated_at=now_utc(),
     )
 
+    driver3 = Driver(
+        first_name="testFirst3",
+        last_name="testLast3",
+        phone_number="+19999999298",
+        email="test@example2.com",
+        driver_license_number="testDriverLicenseNumber3",
+        transporter_id=base_transporters[1].id,
+        status=DriverStatus.ACTIVE,
+        is_verified=True,
+        created_by=1,
+        updated_by=1,
+        created_at=now_utc(),
+        updated_at=now_utc(),
+    )
+
     test_db_session.add(driver1)
     test_db_session.add(driver2)
-    test_db_session.commit()
+    test_db_session.add(driver3)
+    test_db_session.flush()
 
-    return driver1, driver2
+    return driver1, driver2, driver3
 
 
 @pytest.fixture
@@ -446,9 +498,56 @@ def base_shipments(
         updated_by=1,
     )
 
+    shipment4 = Shipment(
+        id=uuid.uuid4(),
+        reference_number="WT22141241414124",
+        shipper_id=base_shippers[0].id,
+        truck_type=TruckType.Flatbed,
+        load_priority=LoadPriority.Normal,
+        shipping_status=ShippingStatus.Upcoming,
+        base_rate=10000000,
+        weights=300,
+        returning_container=True,
+        pickup_date=now_utc_date() + timedelta(days=4),
+        delivery_date=now_utc_date() + timedelta(days=8),
+        route_info=RouteInfo(
+            origin_coords=LatLng(latitude=0, longitude=0),
+            destination_coords=LatLng(latitude=0, longitude=0),
+            distance=10000,
+            duration=4,
+        ),
+        pickup_facility=FacilityDetails(
+            country="Djibouti",
+            region="Djibouti City",
+            address="456 Main St",
+        ),
+        delivery_facility=FacilityDetails(
+            country="Ethiopia",
+            region="Addis Ababa",
+            address="123 Main St",
+        ),
+        shipment_details=ShipmentDetails(
+            customer_reference_number="WTadfasf",
+            bill_of_lading_number="BOLsdfasfasfd",
+            commodity="Fruits",  # noqa: E501
+            packaging=PackagingDetails(
+                packaging_type=PackagingType.Container,
+                amount=2,
+            ),
+            pickup_number="123EEE",
+            delivery_number="456FFF",
+        ),
+        is_finalized=True,
+        uploaded_bol=True,
+        assigned_transporter_id=base_transporters[0].id,
+        created_by=1,
+        updated_by=1,
+    )
+
     test_db_session.add(shipment1)
     test_db_session.add(shipment2)
     test_db_session.add(shipment3)
+    test_db_session.add(shipment4)
     test_db_session.commit()
 
-    return (shipment1, shipment2, shipment3)
+    return (shipment1, shipment2, shipment3, shipment4)
