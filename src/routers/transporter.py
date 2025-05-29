@@ -112,7 +112,7 @@ def upload_verification_files(
     now = now_utc()
     for field_key, file in files.items():
         validate_file_type(file)
-        key_prefix = f"{auth_user.id}/business_docs/{now.isoformat()}/{field_key}"
+        key_prefix = f"{auth_user.get_table_name()}/{auth_user.id}/business_docs/{now.isoformat()}/{field_key}"
         client.upload_file(file, key_prefix)
 
     auth_user.verification_docs_key = now.isoformat()
@@ -121,6 +121,9 @@ def upload_verification_files(
     sess.flush()
 
     return CustomORJSONResponse(code=status.HTTP_200_OK, msg="Business docs uploaded successfully")
+
+
+from sqlalchemy.exc import IntegrityError
 
 
 @router.post("/{id}/upload/insuranceDocs")
@@ -140,11 +143,13 @@ def upload_insurance_docs(
             status_code=status.HTTP_400_BAD_REQUEST, msg=f"Unsupported file type: {insurance_doc.content_type}"
         )
 
-    key_prefix = f"{auth_user.id}/insurance_docs/{now.isoformat()}/policy"
+    key_prefix = f"{auth_user.get_table_name()}/{auth_user.id}/insurance_docs/{now.isoformat()}/policy"
     client.upload_file(insurance_doc, key_prefix)
     auth_user.status_id = TransporterStatus.Active
 
-    sess.add(DispatcherQueue(transporter_id=auth_user.id, created_by=1, updated_by=1))
+    dq = sess.query(DispatcherQueue).filter_by(transporter_id=auth_user.id).one_or_none()
+    if not dq:
+        sess.add(DispatcherQueue(transporter_id=auth_user.id, created_by=1, updated_by=1))
 
     sess.flush()
 

@@ -249,7 +249,8 @@ def upload_driver_license(
             raise CustomHTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST, msg=f"Unsupported file type: {file.content_type}"
             )
-        key_prefix = f"{auth_user.id}/driver_license/{now.isoformat()}/{key}"
+
+        key_prefix = f"{auth_user.get_table_name()}/{auth_user.id}/driver_license/{now.isoformat()}/{key}"
         client.upload_file(file, key_prefix)
 
     auth_user.is_verified = True

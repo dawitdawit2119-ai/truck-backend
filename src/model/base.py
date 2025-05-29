@@ -24,6 +24,12 @@ class Base(DeclarativeBase):
             raise Exception("Object without session")
         return sess
 
+    def get_table_name(self) -> str:
+        return self.__class__.__tablename__
+
+    def get_model_name(self) -> str:
+        return self.__class__.__name__
+
 
 class PydanticJSONB(TypeDecorator[Any]):
     """

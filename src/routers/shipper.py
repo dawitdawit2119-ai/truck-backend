@@ -160,7 +160,7 @@ def upload_verification_files(
     now = now_utc()
     for field_key, file in files.items():
         validate_file_type(file)
-        key_prefix = f"{auth_user.id}/{now.isoformat()}/{field_key}"
+        key_prefix = f"{auth_user.get_table_name()}/{auth_user.id}/{now.isoformat()}/{field_key}"
         client.upload_file(file, key_prefix)
 
     auth_user.verification_docs_key = now.isoformat()
@@ -177,11 +177,11 @@ def get_verification_docs(id: UUID, auth_user: Shipper = Depends(auth_shipper)) 
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
 
     client = s3.client()
-    response = client.find_object_keys(f"{auth_user.id}/{auth_user.verification_docs_key}")
+    response = client.find_object_keys(f"{auth_user.get_table_name()}/{auth_user.id}/{auth_user.verification_docs_key}")
     urls = {}
     for obj in response.get("Contents", []):
         file_key = obj["Key"]
-        doc_type = file_key.split("/")[2].split(".")[0]
+        doc_type = file_key.split("/")[-1].split(".")[0]
         presigned_url = client.get_presigned_url_read(file_key)
         urls[doc_type] = presigned_url
 
