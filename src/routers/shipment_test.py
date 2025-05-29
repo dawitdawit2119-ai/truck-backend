@@ -1029,6 +1029,7 @@ def test_shipment_assignment(
     body = response.json()
     assert body["data"]["driver"]["firstName"] == base_drivers[0].first_name
     assert body["data"]["driver"]["lastName"] == base_drivers[0].last_name
+    assert body["data"]["driver"]["phoneNumber"] == base_drivers[0].phone_number
     assert body["data"]["truck"]["plateNumber"] == base_trucks[0].plate_number
 
 

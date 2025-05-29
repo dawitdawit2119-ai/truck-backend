@@ -4,6 +4,7 @@ from src.schemas.common import CommonBaseModel
 class DriverInfo(CommonBaseModel):
     first_name: str
     last_name: str
+    phone_number: str
 
 
 class TransporterInfo(CommonBaseModel):
