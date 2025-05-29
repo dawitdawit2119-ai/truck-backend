@@ -123,9 +123,6 @@ def upload_verification_files(
     return CustomORJSONResponse(code=status.HTTP_200_OK, msg="Business docs uploaded successfully")
 
 
-from sqlalchemy.exc import IntegrityError
-
-
 @router.post("/{id}/upload/insuranceDocs")
 def upload_insurance_docs(
     id: int,

@@ -24,7 +24,7 @@ class Base(DeclarativeBase):
             raise Exception("Object without session")
         return sess
 
-    def get_table_name(self) -> str:
+    def get_table_name(self) -> Any:
         return self.__class__.__tablename__
 
     def get_model_name(self) -> str:

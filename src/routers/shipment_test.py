@@ -1020,7 +1020,7 @@ def test_shipment_assignment(
         },
         expires_delta=timedelta(days=1),
     )
-    response = get_test_client(cookies=dict(webToken=access_token)).put(
+    response = get_test_client(cookies=dict(webToken=access_token)).post(
         f"/api/v1/shipments/{base_shipments[3].id}/assignment",
         json={"driver_id": base_drivers[0].id, "truck_id": base_trucks[0].id},
     )
@@ -1049,7 +1049,7 @@ def test_shipment_assignment_invalid_shipping_status(
         },
         expires_delta=timedelta(days=1),
     )
-    response = get_test_client(cookies=dict(webToken=access_token)).put(
+    response = get_test_client(cookies=dict(webToken=access_token)).post(
         f"/api/v1/shipments/{base_shipments[2].id}/assignment",
         json={"driver_id": base_drivers[0].id, "truck_id": base_trucks[0].id},
     )

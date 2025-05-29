@@ -402,6 +402,8 @@ def dispatch_shipment(sess: Session, shipment: Shipment) -> None:
         .filter(
             Shipment.pickup_date.between(window_start, window_end),
             Shipment.shipping_status.in_([ShippingStatus.Upcoming, ShippingStatus.InProgress]),
+            Shipment.assigned_driver_id.isnot(None),
+            Shipment.assigned_truck_id.isnot(None),
         )
         .all()
     )
@@ -682,7 +684,7 @@ def get_bol_doc(
         raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="No BOL found")
 
 
-@router.put("/{shipment_id}/assignment", status_code=200)
+@router.post("/{shipment_id}/assignment", status_code=200)
 def assign_driver_and_truck(
     shipment_id: UUID,
     assignment: Assignment,
