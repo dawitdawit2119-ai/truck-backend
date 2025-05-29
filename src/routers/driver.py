@@ -10,28 +10,31 @@ from fastapi import status
 from itsdangerous import URLSafeTimedSerializer
 from sqlalchemy.orm import Session
 
+from src.clients import s3
 from src.constants import DriverStatus
 from src.constants import ShippingStatus
 from src.core.config import CONFIG
+from src.core.config import Env
 from src.core.db import get_session
+from src.core.dt import now_utc
 from src.core.email import send_email
 from src.core.exceptions import CustomHTTPException
-from src.clients import s3
-from src.core.dt import now_utc
 from src.middlewares.auth_user import auth_driver
 from src.middlewares.auth_user import auth_transporter
 from src.model.driver import Driver
 from src.model.shipment import Shipment
 from src.model.transporter import Transporter
+from src.routers.auth import hash_password
 from src.routers.responses import CustomORJSONResponse
 from src.schemas.common import PageParams
 from src.schemas.common import SortParams
 from src.schemas.driver import Driver as DriverSchema
 from src.schemas.driver import DriverCreate
 from src.schemas.driver import DriverUpdate
+from src.schemas.shipment import TransporterShipment
 
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "image/heic", "image/heif"}
-from src.schemas.shipment import TransporterShipment
+
 
 router = APIRouter(prefix="/drivers", tags=["drivers"])
 
@@ -40,7 +43,11 @@ def generate_driver_register_link(driver_id: int) -> str:
     serializer = URLSafeTimedSerializer(CONFIG.TOKEN_SECRET)
     token = serializer.dumps(dict(driver_id=driver_id), salt="driver-registration")
 
-    return f"https://{CONFIG.ENV.value}-app.wetruck.ai/register?token={token}"
+    return (
+        f"https://{CONFIG.ENV.value}-driver-app.wetruck.ai/register?token={token}"
+        if CONFIG.ENV != Env.PROD
+        else f"https://driver-app.wetruck.ai/register?token={token}"
+    )
 
 
 def send_driver_register_email(driver_id: int, email: str) -> None:
@@ -48,19 +55,29 @@ def send_driver_register_email(driver_id: int, email: str) -> None:
     send_email(email, "Driver Registration", f"Please click on the link to register: {link}")
 
 
-@router.get("/registerDriver", response_model=DriverSchema)
-def get_driver_for_register(token: str, sess: Session = Depends(get_session)) -> CustomORJSONResponse:
+def verify_driver_register_token(token: str) -> int:
     serializer = URLSafeTimedSerializer(CONFIG.TOKEN_SECRET)
     try:
         data = serializer.loads(token, salt="driver-registration")
     except Exception:
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid token")
 
-    driver = sess.query(Driver).filter_by(id=data.get("driver_id")).first()
+    return int(data.get("driver_id"))
+
+
+@router.get("/registerDriver", response_model=DriverSchema)
+def get_driver_for_register(token: str, sess: Session = Depends(get_session)) -> CustomORJSONResponse:
+    driver_id = verify_driver_register_token(token)
+    driver = sess.query(Driver).filter_by(id=driver_id).first()
+
     if not driver:
         raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Driver not found")
 
-    return CustomORJSONResponse(DriverSchema.model_validate(driver))
+    return CustomORJSONResponse(
+        DriverSchema.model_validate(driver),
+        code=status.HTTP_200_OK,
+        msg="Driver retrieved",
+    )
 
 
 @router.post("/registerDriver", response_model=DriverSchema)
@@ -69,23 +86,24 @@ def complete_driver_register(
     token: str = Query(...),
     sess: Session = Depends(get_session),
 ) -> CustomORJSONResponse:
-    serializer = URLSafeTimedSerializer(CONFIG.TOKEN_SECRET)
-    try:
-        data = serializer.loads(token, salt="driver-registration")
-    except Exception:
-        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid token")
-
-    driver = sess.query(Driver).filter_by(id=data.get("driver_id")).first()
+    driver_id = verify_driver_register_token(token)
+    driver = sess.query(Driver).filter_by(id=driver_id).first()
     if not driver:
         raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Driver not found")
 
-    for field, value in driver_update.model_dump(exclude_unset=True).items():
+    for field, value in driver_update.model_dump(exclude_unset=True, exclude={"account_password"}).items():
         setattr(driver, field, value)
 
+    driver.account_password = hash_password(driver_update.account_password)
     driver.status = DriverStatus.ACTIVE
+
     sess.flush()
 
-    return CustomORJSONResponse(DriverSchema.model_validate(driver))
+    return CustomORJSONResponse(
+        DriverSchema.model_validate(driver),
+        code=status.HTTP_200_OK,
+        msg="Driver signed up successfully",
+    )
 
 
 @router.get("", response_model=DriverSchema)

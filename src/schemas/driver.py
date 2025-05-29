@@ -21,7 +21,7 @@ class DriverCreate(DriverBase):
 
 
 class DriverUpdate(DriverBase):
-    pass
+    account_password: str
 
 
 class TransporterDriver(DriverBase):

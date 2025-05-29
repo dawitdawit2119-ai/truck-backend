@@ -224,7 +224,7 @@ def base_transporters(
     )
     test_db_session.add(dq1)
     test_db_session.add(dq2)
-    test_db_session.flush()
+    test_db_session.commit()
 
     return (transporter1, transporter2)
 
@@ -282,7 +282,7 @@ def base_trucks(
     test_db_session.add(truck1)
     test_db_session.add(truck2)
     test_db_session.add(truck3)
-    test_db_session.flush()
+    test_db_session.commit()
 
     return truck1, truck2, truck3
 
@@ -338,7 +338,7 @@ def base_drivers(
     test_db_session.add(driver1)
     test_db_session.add(driver2)
     test_db_session.add(driver3)
-    test_db_session.flush()
+    test_db_session.commit()
 
     return driver1, driver2, driver3
 

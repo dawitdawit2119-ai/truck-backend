@@ -2,19 +2,23 @@ from datetime import timedelta
 from typing import Iterator
 from unittest.mock import MagicMock
 
+from fastapi.testclient import TestClient
+from itsdangerous import URLSafeTimedSerializer
 from sqlalchemy.orm import Session
 
 from src.conftest import get_test_client
 from src.constants import DriverStatus
+from src.core.config import CONFIG
+from src.main import app
 from src.model.driver import Driver
 from src.model.shipment import Shipment
 from src.model.transporter import Transporter
-from itsdangerous import URLSafeTimedSerializer
-
-from src.core.config import CONFIG
 from src.routers.auth import create_access_token
+from src.routers.auth import verify_password
 from src.schemas.driver import DriverCreate
 from src.schemas.driver import DriverUpdate
+
+test_client = TestClient(app)
 
 
 def test_get_driver_list(
@@ -359,7 +363,7 @@ def test_get_driver_for_register(test_db_session: Session, base_drivers: tuple[D
     serializer = URLSafeTimedSerializer(CONFIG.TOKEN_SECRET)
     token = serializer.dumps(dict(driver_id=driver.id), salt="driver-registration")
 
-    response = get_test_client().get("/api/v1/drivers/registerDriver", params={"token": token})
+    response = test_client.get("/api/v1/drivers/registerDriver", params={"token": token})
 
     assert response.status_code == 200, response.text
     data = response.json()["data"]
@@ -373,11 +377,12 @@ def test_complete_driver_register(test_db_session: Session, base_drivers: tuple[
 
     driver_update = DriverUpdate(
         transporter_id=driver.transporter_id,
-        first_name="Updated",
+        first_name="UpdatedFirst",
         last_name="Driver",
         phone_number="+19999999199",
         email=driver.email,
         driver_license_number="NEW12345",
+        account_password="testpassword1234!",
     )
 
     response = get_test_client().post(
@@ -389,13 +394,12 @@ def test_complete_driver_register(test_db_session: Session, base_drivers: tuple[
     assert response.status_code == 200, response.text
     test_db_session.refresh(driver)
     assert driver.status == DriverStatus.ACTIVE
-    assert driver.first_name == "Updated"
+    assert driver.first_name == "UpdatedFirst"
+    assert verify_password(driver_update.account_password, driver.account_password)
 
 
 def test_upload_driver_license(
-    test_db_session: Session,
-    base_drivers: tuple[Driver, ...],
-    s3_client_mock: Iterator[MagicMock],
+    test_db_session: Session, base_drivers: tuple[Driver, ...], s3_client_mock: MagicMock
 ) -> None:
     driver = base_drivers[0]
     access_token = create_access_token(
