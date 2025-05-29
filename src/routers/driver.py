@@ -3,7 +3,9 @@ from uuid import UUID
 
 from fastapi import APIRouter
 from fastapi import Depends
+from fastapi import File
 from fastapi import Query
+from fastapi import UploadFile
 from fastapi import status
 from itsdangerous import URLSafeTimedSerializer
 from sqlalchemy.orm import Session
@@ -14,6 +16,9 @@ from src.core.config import CONFIG
 from src.core.db import get_session
 from src.core.email import send_email
 from src.core.exceptions import CustomHTTPException
+from src.clients import s3
+from src.core.dt import now_utc
+from src.middlewares.auth_user import auth_driver
 from src.middlewares.auth_user import auth_transporter
 from src.model.driver import Driver
 from src.model.shipment import Shipment
@@ -23,6 +28,9 @@ from src.schemas.common import PageParams
 from src.schemas.common import SortParams
 from src.schemas.driver import Driver as DriverSchema
 from src.schemas.driver import DriverCreate
+from src.schemas.driver import DriverUpdate
+
+ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "image/heic", "image/heif"}
 from src.schemas.shipment import TransporterShipment
 
 router = APIRouter(prefix="/drivers", tags=["drivers"])
@@ -38,6 +46,46 @@ def generate_driver_register_link(driver_id: int) -> str:
 def send_driver_register_email(driver_id: int, email: str) -> None:
     link = generate_driver_register_link(driver_id)
     send_email(email, "Driver Registration", f"Please click on the link to register: {link}")
+
+
+@router.get("/registerDriver", response_model=DriverSchema)
+def get_driver_for_register(token: str, sess: Session = Depends(get_session)) -> CustomORJSONResponse:
+    serializer = URLSafeTimedSerializer(CONFIG.TOKEN_SECRET)
+    try:
+        data = serializer.loads(token, salt="driver-registration")
+    except Exception:
+        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid token")
+
+    driver = sess.query(Driver).filter_by(id=data.get("driver_id")).first()
+    if not driver:
+        raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Driver not found")
+
+    return CustomORJSONResponse(DriverSchema.model_validate(driver))
+
+
+@router.post("/registerDriver", response_model=DriverSchema)
+def complete_driver_register(
+    driver_update: DriverUpdate,
+    token: str = Query(...),
+    sess: Session = Depends(get_session),
+) -> CustomORJSONResponse:
+    serializer = URLSafeTimedSerializer(CONFIG.TOKEN_SECRET)
+    try:
+        data = serializer.loads(token, salt="driver-registration")
+    except Exception:
+        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid token")
+
+    driver = sess.query(Driver).filter_by(id=data.get("driver_id")).first()
+    if not driver:
+        raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Driver not found")
+
+    for field, value in driver_update.model_dump(exclude_unset=True).items():
+        setattr(driver, field, value)
+
+    driver.status = DriverStatus.ACTIVE
+    sess.flush()
+
+    return CustomORJSONResponse(DriverSchema.model_validate(driver))
 
 
 @router.get("", response_model=DriverSchema)
@@ -162,6 +210,34 @@ def activate_driver(
     sess.flush()
 
     return CustomORJSONResponse(DriverSchema.model_validate(driver), msg="Driver activated")
+
+
+@router.post("/{driver_id}/upload/license")
+def upload_driver_license(
+    driver_id: int,
+    license_front: UploadFile = File(...),
+    license_back: UploadFile = File(...),
+    sess: Session = Depends(get_session),
+    auth_user: Driver = Depends(auth_driver),
+) -> CustomORJSONResponse:
+    if auth_user.id != driver_id:
+        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
+
+    files = {"license_front": license_front, "license_back": license_back}
+    client = s3.client()
+    now = now_utc()
+    for key, file in files.items():
+        if file.content_type not in ALLOWED_CONTENT_TYPES:
+            raise CustomHTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST, msg=f"Unsupported file type: {file.content_type}"
+            )
+        key_prefix = f"{auth_user.id}/driver_license/{now.isoformat()}/{key}"
+        client.upload_file(file, key_prefix)
+
+    auth_user.is_verified = True
+    sess.flush()
+
+    return CustomORJSONResponse(code=status.HTTP_200_OK, msg="Driver license uploaded")
 
 
 @router.get("/{driver_id}/shipments", response_model=TransporterShipment)
