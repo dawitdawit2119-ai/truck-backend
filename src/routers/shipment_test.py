@@ -48,7 +48,7 @@ def shipment_offers(
         updated_by=1,
     )
     test_db_session.add(shipment_offer1)
-    test_db_session.flush()
+    test_db_session.commit()
 
     return (shipment_offer1,)
 
@@ -1012,7 +1012,6 @@ def test_shipment_assignment(
     base_trucks: tuple[Truck, ...],
     shipment_offers: tuple[ShipmentOffer, ...],
 ) -> None:
-
     access_token = create_access_token(
         data={
             "sub": str(base_transporters[0].id),

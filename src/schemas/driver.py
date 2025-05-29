@@ -20,6 +20,10 @@ class DriverCreate(DriverBase):
     pass
 
 
+class DriverUpdate(DriverBase):
+    account_password: str
+
+
 class TransporterDriver(DriverBase):
     id: int
     status: DriverStatus
