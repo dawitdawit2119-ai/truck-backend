@@ -23,7 +23,7 @@ from src.model.base import Base
 from src.model.base import PydanticJSONB
 from src.model.base import StringEnum
 from src.model.driver import Driver
-from src.model.location import DriverLocation
+from src.model.driver_location import DriverLocation
 from src.model.transporter import Transporter
 from src.model.truck import Truck
 from src.schemas.shipment import FacilityDetails
@@ -32,7 +32,6 @@ from src.schemas.shipment import ShipmentDetails
 
 if typing.TYPE_CHECKING:
     from src.model.shipment_activity import ShipmentActivity
-    from src.model.location import DriverLocation
 
 
 class Shipment(Base):

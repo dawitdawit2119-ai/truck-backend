@@ -1,19 +1,21 @@
 from datetime import datetime
+from typing import Optional
 from uuid import UUID
 
 from src.schemas.common import CommonBaseModel
-from src.schemas.shipment import LatLng
 
 
-class DriverLocationCreate(CommonBaseModel):
-    shipment_id: UUID
-    geometry: LatLng
-    timestamp: datetime
+class DriverLocationBase(CommonBaseModel):
+    lat: float
+    lng: float
+    shipment_id: Optional[UUID] = None
+    recorded_at: datetime
 
 
-class DriverLocation(CommonBaseModel):
+class DriverLocationCreate(DriverLocationBase):
+    pass
+
+
+class DriverLocation(DriverLocationBase):
     id: int
     driver_id: int
-    shipment_id: UUID
-    geometry: LatLng
-    timestamp: datetime

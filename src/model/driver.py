@@ -13,11 +13,9 @@ from src.core.dt import now_utc
 from src.model.base import Base
 from src.model.base import StringEnum
 from src.model.transporter import Transporter
-from src.model.location import DriverLocation
 
 if typing.TYPE_CHECKING:
     from src.model.shipment import Shipment
-    from src.model.location import DriverLocation
 
 
 class Driver(Base):
@@ -44,4 +42,3 @@ class Driver(Base):
 
     transporter: Mapped["Transporter"] = relationship(back_populates="drivers", lazy="raise")
     shipments: Mapped[list["Shipment"]] = relationship(back_populates="driver", uselist=True, lazy="selectin")
-    locations: Mapped[list["DriverLocation"]] = relationship(back_populates="driver", uselist=True, lazy="selectin")
