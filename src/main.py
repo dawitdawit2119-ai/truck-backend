@@ -20,6 +20,7 @@ from src.routers import address_book_entry
 from src.routers import auth
 from src.routers import driver
 from src.routers import ducks
+from src.routers import location
 from src.routers import shipment
 from src.routers import shipper
 from src.routers import transporter
@@ -73,6 +74,7 @@ api_routers = [
     address_book_entry.router,
     transporter.router,
     truck.router,
+    location.router,
 ]
 for router in api_routers:
     app.include_router(router, prefix="/api/v1")

@@ -23,6 +23,7 @@ from src.model.base import Base
 from src.model.base import PydanticJSONB
 from src.model.base import StringEnum
 from src.model.driver import Driver
+from src.model.location import DriverLocation
 from src.model.transporter import Transporter
 from src.model.truck import Truck
 from src.schemas.shipment import FacilityDetails
@@ -31,6 +32,7 @@ from src.schemas.shipment import ShipmentDetails
 
 if typing.TYPE_CHECKING:
     from src.model.shipment_activity import ShipmentActivity
+    from src.model.location import DriverLocation
 
 
 class Shipment(Base):
@@ -72,3 +74,4 @@ class Shipment(Base):
     transporter: Mapped[Optional["Transporter"]] = relationship(back_populates="shipments", lazy="selectin")
     driver: Mapped[Optional["Driver"]] = relationship(back_populates="shipments", lazy="selectin")
     truck: Mapped[Optional["Truck"]] = relationship(back_populates="shipments", lazy="selectin")
+    locations: Mapped[list["DriverLocation"]] = relationship(back_populates="shipment", uselist=True, lazy="selectin")
