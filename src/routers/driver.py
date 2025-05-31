@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from src.clients import s3
 from src.constants import DriverStatus
+from src.constants import ShipmentActivityType
 from src.constants import ShippingStatus
 from src.core.config import CONFIG
 from src.core.config import Env
@@ -23,6 +24,7 @@ from src.middlewares.auth_user import auth_driver
 from src.middlewares.auth_user import auth_transporter
 from src.model.driver import Driver
 from src.model.shipment import Shipment
+from src.model.shipment_activity import ShipmentActivity
 from src.model.transporter import Transporter
 from src.routers.auth import hash_password
 from src.routers.responses import CustomORJSONResponse
@@ -34,7 +36,6 @@ from src.schemas.driver import DriverUpdate
 from src.schemas.shipment import TransporterShipment
 
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "image/heic", "image/heif"}
-
 
 router = APIRouter(prefix="/drivers", tags=["drivers"])
 
@@ -341,44 +342,8 @@ def mark_in_transit_to_pickup(
     sess.flush()
 
     return CustomORJSONResponse(
-        TransporterShipment.model_validate(shipment), code=status.HTTP_200_OK, msg="Marked in transit to pickup"
+        TransporterShipment.model_validate(shipment), code=status.HTTP_200_OK, msg="Driver In Transit To Pickup"
     )
-
-
-@router.patch("/{driver_id}/shipments/{shipment_id}/pickup", response_model=TransporterShipment)
-def mark_at_pickup(
-    driver_id: int,
-    shipment_id: UUID,
-    sess: Session = Depends(get_session),
-    auth_user: Driver = Depends(auth_driver),
-) -> CustomORJSONResponse:
-    if auth_user.id != driver_id:
-        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
-
-    shipment = (
-        sess.query(Shipment).filter(Shipment.id == shipment_id, Shipment.assigned_driver_id == driver_id).one_or_none()
-    )
-
-    if not shipment:
-        raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Shipment not found")
-
-    shipment.shipping_status = ShippingStatus.InProgress
-    shipment.activities.append(
-        ShipmentActivity(
-            shipment_id=shipment.id,
-            type=ShipmentActivityType.AtPickup,
-            created_by=1,
-            updated_by=1,
-        )
-    )
-    sess.flush()
-
-    return CustomORJSONResponse(
-        TransporterShipment.model_validate(shipment), code=status.HTTP_200_OK, msg="Pickup marked"
-    )
-
-
-DELIVERY_DOC_TYPES = {"application/pdf"}
 
 
 @router.post("/{driver_id}/shipments/{shipment_id}/delivery", response_model=TransporterShipment)
@@ -392,7 +357,7 @@ def mark_delivery_complete(
     if auth_user.id != driver_id:
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
 
-    if signed_doc.content_type not in DELIVERY_DOC_TYPES:
+    if signed_doc.content_type not in ALLOWED_CONTENT_TYPES:
         raise CustomHTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, msg=f"Unsupported file type: {signed_doc.content_type}"
         )
@@ -409,12 +374,13 @@ def mark_delivery_complete(
     client = s3.client()
     client.upload_file(signed_doc, key)
 
-    shipment.shipping_status = ShippingStatus.Past
+    if not shipment.returning_container:
+        shipment.shipping_status = ShippingStatus.Past
     shipment.uploaded_bol = True
     shipment.activities.append(
         ShipmentActivity(
             shipment_id=shipment.id,
-            type=ShipmentActivityType.DeliveryComplete,
+            type=ShipmentActivityType.DeliveryCompleted,
             created_by=1,
             updated_by=1,
         )
@@ -426,8 +392,8 @@ def mark_delivery_complete(
     )
 
 
-@router.patch("/{driver_id}/shipments/{shipment_id}/returning", response_model=TransporterShipment)
-def mark_returning_containers(
+@router.patch("/{driver_id}/shipments/{shipment_id}/containerReturn", response_model=TransporterShipment)
+def container_return(
     driver_id: int,
     shipment_id: UUID,
     sess: Session = Depends(get_session),
@@ -443,10 +409,14 @@ def mark_returning_containers(
     if not shipment:
         raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Shipment not found")
 
+    if not shipment.returning_container:
+        raise CustomHTTPException(status_code=status.HTTP_400_BAD_REQUEST, msg="Shipment not returning container")
+
+    shipment.shipping_status = ShippingStatus.Past
     shipment.activities.append(
         ShipmentActivity(
             shipment_id=shipment.id,
-            type=ShipmentActivityType.ReturningContainers,
+            type=ShipmentActivityType.ContainerReturned,
             created_by=1,
             updated_by=1,
         )
@@ -454,5 +424,5 @@ def mark_returning_containers(
     sess.flush()
 
     return CustomORJSONResponse(
-        TransporterShipment.model_validate(shipment), code=status.HTTP_200_OK, msg="Returning containers"
+        TransporterShipment.model_validate(shipment), code=status.HTTP_200_OK, msg="Container returned"
     )

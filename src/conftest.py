@@ -544,10 +544,59 @@ def base_shipments(
         updated_by=1,
     )
 
+    shipment5 = Shipment(
+        id=uuid.uuid4(),
+        reference_number="WT9988987777",
+        shipper_id=base_shippers[0].id,
+        truck_type=TruckType.Flatbed,
+        load_priority=LoadPriority.Normal,
+        shipping_status=ShippingStatus.InProgress,
+        base_rate=10000000,
+        weights=300,
+        returning_container=True,
+        pickup_date=now_utc_date() - timedelta(days=1),
+        delivery_date=now_utc_date() + timedelta(days=6),
+        route_info=RouteInfo(
+            origin_coords=LatLng(latitude=0, longitude=0),
+            destination_coords=LatLng(latitude=0, longitude=0),
+            distance=10000,
+            duration=4,
+        ),
+        pickup_facility=FacilityDetails(
+            country="Djibouti",
+            region="Djibouti City",
+            address="456 Main St",
+        ),
+        delivery_facility=FacilityDetails(
+            country="Ethiopia",
+            region="Addis Ababa",
+            address="123 Main St",
+        ),
+        shipment_details=ShipmentDetails(
+            customer_reference_number="WT9988987777",
+            bill_of_lading_number="BOLkkjjjii",
+            commodity="Fruits",  # noqa: E501
+            packaging=PackagingDetails(
+                packaging_type=PackagingType.Container,
+                amount=2,
+            ),
+            pickup_number="pickup838384",
+            delivery_number="delivery010101",
+        ),
+        is_finalized=True,
+        uploaded_bol=True,
+        assigned_transporter_id=base_transporters[0].id,
+        assigned_driver_id=base_drivers[0].id,
+        assigned_truck_id=base_trucks[0].id,
+        created_by=1,
+        updated_by=1,
+    )
+
     test_db_session.add(shipment1)
     test_db_session.add(shipment2)
     test_db_session.add(shipment3)
     test_db_session.add(shipment4)
+    test_db_session.add(shipment5)
     test_db_session.commit()
 
-    return (shipment1, shipment2, shipment3, shipment4)
+    return (shipment1, shipment2, shipment3, shipment4, shipment5)
