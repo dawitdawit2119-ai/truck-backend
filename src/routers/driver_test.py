@@ -8,6 +8,8 @@ from sqlalchemy.orm import Session
 
 from src.conftest import get_test_client
 from src.constants import DriverStatus
+from src.constants import ShipmentActivityType
+from src.constants import ShippingStatus
 from src.core.config import CONFIG
 from src.main import app
 from src.model.driver import Driver
@@ -423,3 +425,69 @@ def test_upload_driver_license(
     test_db_session.refresh(driver)
     assert driver.is_verified
     assert s3_client_mock.upload_file.call_count == 2
+
+
+def _driver_headers(driver: Driver) -> dict[str, str]:
+    access_token = create_access_token(
+        data={"sub": str(driver.id), "user_type": "driver", "email": driver.email},
+        expires_delta=timedelta(days=1),
+    )
+    return dict(webToken=access_token)
+
+
+def test_driver_in_transit_to_pickup(
+    test_db_session: Session,
+    base_drivers: tuple[Driver, ...],
+    base_shipments: tuple[Shipment, ...],
+) -> None:
+    driver = base_drivers[0]
+    shipment = base_shipments[1]
+    response = get_test_client(_driver_headers(driver)).patch(
+        f"/api/v1/drivers/{driver.id}/shipments/{shipment.id}/inTransitToPickup"
+    )
+
+    assert response.status_code == 200, response.text
+    test_db_session.refresh(shipment)
+    assert shipment.shipping_status == ShippingStatus.InProgress
+    assert shipment.activities[-1].type == ShipmentActivityType.InTransitToPickup
+
+
+def test_driver_delivery_with_doc(
+    test_db_session: Session,
+    base_drivers: tuple[Driver, ...],
+    base_shipments: tuple[Shipment, ...],
+    s3_client_mock: MagicMock,
+) -> None:
+    driver = base_drivers[0]
+    shipment = base_shipments[4]
+    s3_client_mock.upload_file = MagicMock()
+
+    files = {"signed_doc": ("pod.png", b"fake", "image/png")}
+
+    response = get_test_client(_driver_headers(driver)).post(
+        f"/api/v1/drivers/{driver.id}/shipments/{shipment.id}/delivery",
+        files=files,
+    )
+
+    assert response.status_code == 200, response.text
+    s3_client_mock.upload_file.assert_called_once()
+    test_db_session.refresh(shipment)
+    assert shipment.shipping_status == ShippingStatus.InProgress
+    assert shipment.activities[-1].type == ShipmentActivityType.DeliveryCompleted
+
+
+def test_driver_returning_containers(
+    test_db_session: Session,
+    base_drivers: tuple[Driver, ...],
+    base_shipments: tuple[Shipment, ...],
+) -> None:
+    driver = base_drivers[0]
+    shipment = base_shipments[4]
+    response = get_test_client(_driver_headers(driver)).patch(
+        f"/api/v1/drivers/{driver.id}/shipments/{shipment.id}/containerReturn"
+    )
+
+    assert response.status_code == 200, response.text
+    test_db_session.refresh(shipment)
+    assert shipment.shipping_status == ShippingStatus.Past
+    assert shipment.activities[-1].type == ShipmentActivityType.ContainerReturned

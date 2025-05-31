@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from src.clients import s3
 from src.constants import DriverStatus
+from src.constants import ShipmentActivityType
 from src.constants import ShippingStatus
 from src.core.config import CONFIG
 from src.core.config import Env
@@ -23,6 +24,7 @@ from src.middlewares.auth_user import auth_driver
 from src.middlewares.auth_user import auth_transporter
 from src.model.driver import Driver
 from src.model.shipment import Shipment
+from src.model.shipment_activity import ShipmentActivity
 from src.model.transporter import Transporter
 from src.routers.auth import hash_password
 from src.routers.responses import CustomORJSONResponse
@@ -34,7 +36,6 @@ from src.schemas.driver import DriverUpdate
 from src.schemas.shipment import TransporterShipment
 
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "image/heic", "image/heif"}
-
 
 router = APIRouter(prefix="/drivers", tags=["drivers"])
 
@@ -309,4 +310,119 @@ def get_driver_shipment_by_id(
 
     return CustomORJSONResponse(
         TransporterShipment.model_validate(shipment), code=status.HTTP_200_OK, msg="Shipment retrieved"
+    )
+
+
+@router.patch("/{driver_id}/shipments/{shipment_id}/inTransitToPickup", response_model=TransporterShipment)
+def mark_in_transit_to_pickup(
+    driver_id: int,
+    shipment_id: UUID,
+    sess: Session = Depends(get_session),
+    auth_user: Driver = Depends(auth_driver),
+) -> CustomORJSONResponse:
+    if auth_user.id != driver_id:
+        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
+
+    shipment = (
+        sess.query(Shipment).filter(Shipment.id == shipment_id, Shipment.assigned_driver_id == driver_id).one_or_none()
+    )
+
+    if not shipment:
+        raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Shipment not found")
+
+    shipment.shipping_status = ShippingStatus.InProgress
+    shipment.activities.append(
+        ShipmentActivity(
+            shipment_id=shipment.id,
+            type=ShipmentActivityType.InTransitToPickup,
+            created_by=1,
+            updated_by=1,
+        )
+    )
+    sess.flush()
+
+    return CustomORJSONResponse(
+        TransporterShipment.model_validate(shipment), code=status.HTTP_200_OK, msg="Driver In Transit To Pickup"
+    )
+
+
+@router.post("/{driver_id}/shipments/{shipment_id}/delivery", response_model=TransporterShipment)
+def mark_delivery_complete(
+    driver_id: int,
+    shipment_id: UUID,
+    signed_doc: UploadFile = File(...),
+    sess: Session = Depends(get_session),
+    auth_user: Driver = Depends(auth_driver),
+) -> CustomORJSONResponse:
+    if auth_user.id != driver_id:
+        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
+
+    if signed_doc.content_type not in ALLOWED_CONTENT_TYPES:
+        raise CustomHTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, msg=f"Unsupported file type: {signed_doc.content_type}"
+        )
+
+    shipment = (
+        sess.query(Shipment).filter(Shipment.id == shipment_id, Shipment.assigned_driver_id == driver_id).one_or_none()
+    )
+
+    if not shipment:
+        raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Shipment not found")
+
+    file_name = "".join(signed_doc.filename.split(".")[:-1]) if signed_doc.filename else "delivery"
+    key = f"{shipment.id}/delivery/{file_name}"
+    client = s3.client()
+    client.upload_file(signed_doc, key)
+
+    if not shipment.returning_container:
+        shipment.shipping_status = ShippingStatus.Past
+    shipment.uploaded_bol = True
+    shipment.activities.append(
+        ShipmentActivity(
+            shipment_id=shipment.id,
+            type=ShipmentActivityType.DeliveryCompleted,
+            created_by=1,
+            updated_by=1,
+        )
+    )
+    sess.flush()
+
+    return CustomORJSONResponse(
+        TransporterShipment.model_validate(shipment), code=status.HTTP_200_OK, msg="Delivery completed"
+    )
+
+
+@router.patch("/{driver_id}/shipments/{shipment_id}/containerReturn", response_model=TransporterShipment)
+def container_return(
+    driver_id: int,
+    shipment_id: UUID,
+    sess: Session = Depends(get_session),
+    auth_user: Driver = Depends(auth_driver),
+) -> CustomORJSONResponse:
+    if auth_user.id != driver_id:
+        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
+
+    shipment = (
+        sess.query(Shipment).filter(Shipment.id == shipment_id, Shipment.assigned_driver_id == driver_id).one_or_none()
+    )
+
+    if not shipment:
+        raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Shipment not found")
+
+    if not shipment.returning_container:
+        raise CustomHTTPException(status_code=status.HTTP_400_BAD_REQUEST, msg="Shipment not returning container")
+
+    shipment.shipping_status = ShippingStatus.Past
+    shipment.activities.append(
+        ShipmentActivity(
+            shipment_id=shipment.id,
+            type=ShipmentActivityType.ContainerReturned,
+            created_by=1,
+            updated_by=1,
+        )
+    )
+    sess.flush()
+
+    return CustomORJSONResponse(
+        TransporterShipment.model_validate(shipment), code=status.HTTP_200_OK, msg="Container returned"
     )
