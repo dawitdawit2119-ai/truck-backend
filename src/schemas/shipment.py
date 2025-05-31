@@ -134,6 +134,8 @@ class DriverShipment(ShipmentBase):
     assigned_driver_id: Optional[int]
     assigned_truck_id: Optional[int]
 
+    truck: Optional[TruckInfo] = None
+
 
 class Shipment(ShipmentBase):
     id: UUID

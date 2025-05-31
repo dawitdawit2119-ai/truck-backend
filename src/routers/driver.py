@@ -314,24 +314,35 @@ def get_driver_shipment_by_id(
     driver_id: int,
     shipment_id: UUID,
     sess: Session = Depends(get_session),
-    auth_user: Transporter = Depends(auth_transporter),
+    auth_user: Union[Driver, Transporter] = Depends(auth_user),
 ) -> CustomORJSONResponse:
-    shipment = (
-        sess.query(Shipment)
-        .filter(
-            Shipment.assigned_transporter_id == auth_user.id,
-            Shipment.assigned_driver_id == driver_id,
-            Shipment.id == shipment_id,
+    if isinstance(auth_user, Driver):
+        if auth_user.id != driver_id:
+            raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
+        shipment = (
+            sess.query(Shipment)
+            .filter(Shipment.assigned_driver_id == driver_id, Shipment.id == shipment_id)
+            .one_or_none()
         )
-        .one_or_none()
-    )
+    elif isinstance(auth_user, Transporter):
+        shipment = (
+            sess.query(Shipment)
+            .filter(
+                Shipment.assigned_transporter_id == auth_user.id,
+                Shipment.assigned_driver_id == driver_id,
+                Shipment.id == shipment_id,
+            )
+            .one_or_none()
+        )
 
     if not shipment:
         raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Shipment not found")
-
-    return CustomORJSONResponse(
-        TransporterShipment.model_validate(shipment), code=status.HTTP_200_OK, msg="Shipment retrieved"
+    shipment_schema = (
+        TransporterShipment.model_validate(shipment)
+        if isinstance(auth_user, Transporter)
+        else DriverShipment.model_validate(shipment)
     )
+    return CustomORJSONResponse(shipment_schema, code=status.HTTP_200_OK, msg="Shipment retrieved")
 
 
 @router.post("/{driver_id}/shipments/{shipment_id}/inTransitToPickup", response_model=TransporterShipment)

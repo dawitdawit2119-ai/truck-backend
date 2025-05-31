@@ -15,6 +15,7 @@ from src.main import app
 from src.model.driver import Driver
 from src.model.shipment import Shipment
 from src.model.transporter import Transporter
+from src.model.truck import Truck
 from src.routers.auth import create_access_token
 from src.routers.auth import verify_password
 from src.schemas.driver import DriverCreate
@@ -384,7 +385,7 @@ def test_get_driver_shipments_by_driver(
     assert body["data"]["list"][0].get("base_rate") is None
 
 
-def test_get_driver_shipment_by_id(
+def test_get_driver_shipment_by_id_by_transporter(
     test_db_session: Session,
     base_transporters: tuple[Transporter, ...],
     base_drivers: tuple[Driver, ...],
@@ -405,6 +406,32 @@ def test_get_driver_shipment_by_id(
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["data"]["id"] == str(base_shipments[0].id)
+
+
+def test_get_driver_shipment_by_id_by_driver(
+    test_db_session: Session,
+    base_transporters: tuple[Transporter, ...],
+    base_drivers: tuple[Driver, ...],
+    base_shipments: tuple[Shipment, ...],
+    base_trucks: tuple[Truck, ...],
+) -> None:
+    driver = base_drivers[0]
+    access_token = create_access_token(
+        data={
+            "sub": str(base_drivers[0].id),
+            "email": base_drivers[0].email,
+            "user_type": "driver",
+        },
+        expires_delta=timedelta(days=1),
+    )
+    response = get_test_client(dict(webToken=access_token)).get(
+        f"/api/v1/drivers/{driver.id}/shipments/{base_shipments[0].id}"
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["data"]["id"] == str(base_shipments[0].id)
+    assert body["data"].get("base_rate") is None
+    assert body["data"]["truck"]["plateNumber"] == base_trucks[0].plate_number
 
 
 def test_get_driver_for_register(test_db_session: Session, base_drivers: tuple[Driver, ...]) -> None:
