@@ -47,7 +47,7 @@ def test_get_driver_list(
     assert response_body["data"]["list"][0]["email"] == "test@example.com"
 
 
-def test_get_driver_by_id(
+def test_get_driver_by_id_by_transporter(
     test_db_session: Session,
     base_transporters: tuple[Transporter, ...],
     base_drivers: tuple[Driver, ...],
@@ -59,6 +59,31 @@ def test_get_driver_by_id(
             "sub": str(base_transporters[0].id),
             "email": base_transporters[0].company_email,
             "user_type": "transporter",
+        },
+        expires_delta=timedelta(days=1),
+    )
+    response = get_test_client(dict(webToken=access_token)).get(
+        f"/api/v1/drivers/{driver.id}",
+    )
+    assert response.status_code == 200, response.text
+    response_body = response.json()
+    assert response_body["code"] == 200
+    assert response_body["msg"] == "Driver retrieved"
+    assert response_body["data"]["email"] == driver.email
+
+
+def test_get_driver_by_id_by_driver(
+    test_db_session: Session,
+    base_transporters: tuple[Transporter, ...],
+    base_drivers: tuple[Driver, ...],
+    base_shipments: tuple[Shipment, ...],
+) -> None:
+    driver = base_drivers[0]
+    access_token = create_access_token(
+        data={
+            "sub": str(base_drivers[0].id),
+            "email": base_drivers[0].email,
+            "user_type": "driver",
         },
         expires_delta=timedelta(days=1),
     )
@@ -316,7 +341,7 @@ def test_activate_driver_success(
     assert response_body["data"]["status"] == DriverStatus.ACTIVE.value
 
 
-def test_get_driver_shipments(
+def test_get_driver_shipments_by_transporter(
     test_db_session: Session,
     base_transporters: tuple[Transporter, ...],
     base_drivers: tuple[Driver, ...],
@@ -335,6 +360,28 @@ def test_get_driver_shipments(
     assert response.status_code == 200, response.text
     body = response.json()
     assert len(body["data"]["list"]) >= 1
+
+
+def test_get_driver_shipments_by_driver(
+    test_db_session: Session,
+    base_transporters: tuple[Transporter, ...],
+    base_drivers: tuple[Driver, ...],
+    base_shipments: tuple[Shipment, ...],
+) -> None:
+    driver = base_drivers[0]
+    access_token = create_access_token(
+        data={
+            "sub": str(base_drivers[0].id),
+            "email": base_drivers[0].email,
+            "user_type": "driver",
+        },
+        expires_delta=timedelta(days=1),
+    )
+    response = get_test_client(dict(webToken=access_token)).get(f"/api/v1/drivers/{driver.id}/shipments")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert len(body["data"]["list"]) >= 1
+    assert body["data"]["list"][0].get("base_rate") is None
 
 
 def test_get_driver_shipment_by_id(

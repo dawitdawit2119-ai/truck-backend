@@ -1,4 +1,5 @@
 from typing import Optional
+from typing import Union
 from uuid import UUID
 
 from fastapi import APIRouter
@@ -22,6 +23,7 @@ from src.core.email import send_email
 from src.core.exceptions import CustomHTTPException
 from src.middlewares.auth_user import auth_driver
 from src.middlewares.auth_user import auth_transporter
+from src.middlewares.auth_user import auth_user
 from src.model.driver import Driver
 from src.model.shipment import Shipment
 from src.model.shipment_activity import ShipmentActivity
@@ -33,6 +35,7 @@ from src.schemas.common import SortParams
 from src.schemas.driver import Driver as DriverSchema
 from src.schemas.driver import DriverCreate
 from src.schemas.driver import DriverUpdate
+from src.schemas.shipment import DriverShipment
 from src.schemas.shipment import TransporterShipment
 
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "image/heic", "image/heif"}
@@ -138,9 +141,14 @@ def get_drivers(
 def get_driver_by_id(
     driver_id: int,
     sess: Session = Depends(get_session),
-    auth_user: Transporter = Depends(auth_transporter),
+    auth_user: Union[Transporter, Driver] = Depends(auth_user),
 ) -> CustomORJSONResponse:
-    driver = sess.query(Driver).filter_by(id=driver_id, transporter_id=auth_user.id).first()
+    if isinstance(auth_user, Transporter):
+        driver = sess.query(Driver).filter_by(id=driver_id, transporter_id=auth_user.id).first()
+    elif isinstance(auth_user, Driver):
+        if auth_user.id != driver_id:
+            raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
+        driver = sess.query(Driver).filter_by(id=driver_id).first()
 
     if not driver:
         raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Driver not found")
@@ -266,12 +274,19 @@ def get_driver_shipments(
     page_params: PageParams = Depends(),
     sort_params: SortParams = Depends(),
     sess: Session = Depends(get_session),
-    auth_user: Transporter = Depends(auth_transporter),
+    auth_user: Union[Transporter, Driver] = Depends(auth_user),
     shipping_status: Optional[list[ShippingStatus]] = Query(default=[], alias="shippingStatus"),
 ) -> CustomORJSONResponse:
-    query = sess.query(Shipment).filter(
-        Shipment.assigned_transporter_id == auth_user.id, Shipment.assigned_driver_id == driver_id
-    )
+    if isinstance(auth_user, Transporter):
+        query = sess.query(Shipment).filter(
+            Shipment.assigned_transporter_id == auth_user.id, Shipment.assigned_driver_id == driver_id
+        )
+
+    elif isinstance(auth_user, Driver):
+        if auth_user.id != driver_id:
+            raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
+
+        query = sess.query(Shipment).filter(Shipment.assigned_driver_id == driver_id)
 
     if shipping_status:
         query = query.filter(Shipment.shipping_status.in_(shipping_status))
@@ -280,8 +295,14 @@ def get_driver_shipments(
     raw = page_params.to_raw_params()
     shipments = query.offset(raw.offset).limit(raw.limit).all()
 
+    shipments_schema: list[Union[DriverShipment, TransporterShipment]] = []
+    if isinstance(auth_user, Transporter):
+        shipments_schema = [TransporterShipment.model_validate(s) for s in shipments]
+    elif isinstance(auth_user, Driver):
+        shipments_schema = [DriverShipment.model_validate(s) for s in shipments]
+
     return CustomORJSONResponse(
-        [TransporterShipment.model_validate(s) for s in shipments],
+        shipments_schema,
         page_params=page_params,
         code=status.HTTP_200_OK,
         msg="Shipments retrieved",

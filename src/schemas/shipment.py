@@ -129,6 +129,8 @@ class DriverShipment(ShipmentBase):
     pickup_date: date
     delivery_date: date
     shipment_details: Optional[ShipmentDetails] = None
+    uploaded_bol: bool
+
     assigned_driver_id: Optional[int]
     assigned_truck_id: Optional[int]
 
