@@ -35,7 +35,7 @@ Freight App Backend
 ### Refresh local test db
     1. docker compose -f docker-compose-testdb.yml down -v 
     2. docker compose -f docker-compose-testdb.yml up -d
-    3. pg_dump service=wetruck-dev -s | PGPASSWORD=test123abc psql -h localhost -U test -d test -p 5432 (with .pg_service.conf, .pgpass set up)
+    3. pg_dump service=wetruck-dev -s | psql service=local-test (with .pg_service.conf, .pgpass set up)
 
 
 ### Build binary local to deploy in EC2 linux
