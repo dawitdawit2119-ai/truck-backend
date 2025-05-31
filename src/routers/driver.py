@@ -334,7 +334,7 @@ def get_driver_shipment_by_id(
     )
 
 
-@router.patch("/{driver_id}/shipments/{shipment_id}/inTransitToPickup", response_model=TransporterShipment)
+@router.post("/{driver_id}/shipments/{shipment_id}/inTransitToPickup", response_model=TransporterShipment)
 def mark_in_transit_to_pickup(
     driver_id: int,
     shipment_id: UUID,
@@ -413,7 +413,7 @@ def mark_delivery_complete(
     )
 
 
-@router.patch("/{driver_id}/shipments/{shipment_id}/containerReturn", response_model=TransporterShipment)
+@router.post("/{driver_id}/shipments/{shipment_id}/containerReturn", response_model=TransporterShipment)
 def container_return(
     driver_id: int,
     shipment_id: UUID,

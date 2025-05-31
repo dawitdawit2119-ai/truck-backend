@@ -489,7 +489,7 @@ def test_driver_in_transit_to_pickup(
 ) -> None:
     driver = base_drivers[0]
     shipment = base_shipments[1]
-    response = get_test_client(_driver_headers(driver)).patch(
+    response = get_test_client(_driver_headers(driver)).post(
         f"/api/v1/drivers/{driver.id}/shipments/{shipment.id}/inTransitToPickup"
     )
 
@@ -530,7 +530,7 @@ def test_driver_returning_containers(
 ) -> None:
     driver = base_drivers[0]
     shipment = base_shipments[4]
-    response = get_test_client(_driver_headers(driver)).patch(
+    response = get_test_client(_driver_headers(driver)).post(
         f"/api/v1/drivers/{driver.id}/shipments/{shipment.id}/containerReturn"
     )
 
