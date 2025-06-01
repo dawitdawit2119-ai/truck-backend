@@ -3,11 +3,11 @@ from typing import Optional
 from uuid import UUID
 
 from src.schemas.common import CommonBaseModel
+from src.schemas.shipment import LatLng
 
 
 class DriverLocationBase(CommonBaseModel):
-    lat: float
-    lng: float
+    coords: LatLng
     shipment_id: Optional[UUID] = None
     recorded_at: datetime
 

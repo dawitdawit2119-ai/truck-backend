@@ -13,6 +13,7 @@ from src.model.shipper import Shipper
 from src.model.transporter import Transporter
 from src.routers.auth import create_access_token
 from src.schemas.location import DriverLocationCreate
+from src.schemas.shipment import LatLng
 
 
 @pytest.fixture
@@ -22,8 +23,7 @@ def driver_locations(
     loc1 = DriverLocation(
         driver_id=base_drivers[0].id,
         shipment_id=base_shipments[0].id,
-        lat=9.0,
-        lng=38.0,
+        coords=LatLng(latitude=9.0, longitude=38.0),
         recorded_at=now_utc() - timedelta(minutes=5),
         created_by=1,
         updated_by=1,
@@ -31,8 +31,7 @@ def driver_locations(
     loc2 = DriverLocation(
         driver_id=base_drivers[0].id,
         shipment_id=base_shipments[0].id,
-        lat=9.1,
-        lng=38.1,
+        coords=LatLng(latitude=9.1, longitude=38.1),
         recorded_at=now_utc(),
         created_by=1,
         updated_by=1,
@@ -73,8 +72,7 @@ def test_post_location_success(
     headers = _driver_headers(base_drivers[0])
     location_create = DriverLocationCreate(
         shipment_id=base_shipments[0].id,
-        lat=8.0,
-        lng=39.0,
+        coords=LatLng(latitude=9.0, longitude=38.0),
         recorded_at=now_utc(),
     )
     response = get_test_client(headers).post(
@@ -84,6 +82,7 @@ def test_post_location_success(
     assert response.status_code == 200, response.text
     resp = response.json()
     assert resp["data"]["driverId"] == base_drivers[0].id
+    assert resp["data"]["coords"] == location_create.coords.model_dump()
 
     loc = (
         test_db_session.query(DriverLocation)
@@ -93,6 +92,8 @@ def test_post_location_success(
     )
     assert loc is not None
     assert loc.shipment_id == base_shipments[0].id
+    assert loc.coords.latitude == location_create.coords.latitude
+    assert loc.coords.longitude == location_create.coords.longitude
 
 
 def test_get_locations_shipper(
