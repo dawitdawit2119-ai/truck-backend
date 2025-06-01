@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import typing
 from datetime import datetime
 from typing import Any
 from typing import Optional
@@ -14,14 +13,10 @@ from sqlalchemy import Index
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped
 from sqlalchemy.orm import mapped_column
-from sqlalchemy.orm import relationship
 
 from src.core.dt import now_utc
 from src.model.base import Base
-from src.schemas.shipment import LatLng
-
-if typing.TYPE_CHECKING:
-    from src.model.shipment import Shipment
+from src.schemas.common import LatLng
 
 
 class DriverLocation(Base):
@@ -42,8 +37,6 @@ class DriverLocation(Base):
     updated_at: Mapped[datetime] = mapped_column(default=now_utc, onupdate=now_utc)
     created_by: Mapped[int]
     updated_by: Mapped[int]
-
-    shipment: Mapped["Shipment"] = relationship(back_populates="locations", lazy="raise")
 
     _coords_raw: Mapped[Any] = mapped_column(
         "coords",
@@ -67,3 +60,5 @@ class DriverLocation(Base):
             self._coords_raw = WKTElement(f"POINT({value['longitude']} {value['latitude']})", srid=4326)
         else:
             raise ValueError(f"LatLngGeometry only accepts LatLng (got {type(value)}).")
+
+    # shipment: Mapped["Shipment"] = relationship(back_populates="locations", lazy="raise")

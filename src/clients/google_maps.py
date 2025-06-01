@@ -6,7 +6,7 @@ from src.clients.common import CommonHTTPClient
 from src.core.config import CONFIG
 from src.core.config import Env
 from src.core.logging import logger
-from src.schemas.shipment import LatLng
+from src.schemas.common import LatLng
 from src.schemas.shipment import RouteInfo
 
 

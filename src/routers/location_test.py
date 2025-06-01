@@ -12,8 +12,8 @@ from src.model.shipment import Shipment
 from src.model.shipper import Shipper
 from src.model.transporter import Transporter
 from src.routers.auth import create_access_token
+from src.schemas.common import LatLng
 from src.schemas.location import DriverLocationCreate
-from src.schemas.shipment import LatLng
 
 
 @pytest.fixture

@@ -13,6 +13,7 @@ from src.constants import AssignmentStatus
 from src.constants import LoadPriority
 from src.constants import TruckType
 from src.schemas.common import CommonBaseModel
+from src.schemas.common import LatLng
 from src.schemas.shipment_activity import ShipmentActivity
 from src.schemas.summary import DriverInfo
 from src.schemas.summary import TransporterInfo
@@ -74,11 +75,6 @@ class ShipmentBase(CommonBaseModel):
     load_priority: LoadPriority = Field(description="Options: 1-Low, 2-Normal, 3-High.")
     weights: int
     returning_container: bool
-
-
-class LatLng(CommonBaseModel):
-    latitude: float
-    longitude: float
 
 
 class RouteInfo(CommonBaseModel):
@@ -162,6 +158,7 @@ class Shipment(ShipmentBase):
     updated_at: datetime
 
     activities: Optional[list[ShipmentActivity]] = []
+    # locations: Optional[list[DriverLocation]] = []
 
 
 class ShipmentCount(CommonBaseModel):

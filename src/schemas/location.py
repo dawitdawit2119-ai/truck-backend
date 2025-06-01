@@ -3,7 +3,7 @@ from typing import Optional
 from uuid import UUID
 
 from src.schemas.common import CommonBaseModel
-from src.schemas.shipment import LatLng
+from src.schemas.common import LatLng
 
 
 class DriverLocationBase(CommonBaseModel):

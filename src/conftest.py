@@ -37,8 +37,8 @@ from src.model.transporter import Transporter
 from src.model.truck import Truck
 from src.model.verification_code import VerificationCode
 from src.routers.auth import hash_password
+from src.schemas.common import LatLng
 from src.schemas.shipment import FacilityDetails
-from src.schemas.shipment import LatLng
 from src.schemas.shipment import PackagingDetails
 from src.schemas.shipment import PackagingType
 from src.schemas.shipment import RouteInfo

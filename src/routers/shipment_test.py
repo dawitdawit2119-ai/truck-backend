@@ -23,8 +23,8 @@ from src.model.transporter import Transporter
 from src.model.truck import Truck
 from src.routers.auth import create_access_token
 from src.routers.shipment import generate_reference_number
+from src.schemas.common import LatLng
 from src.schemas.shipment import FacilityDetails
-from src.schemas.shipment import LatLng
 from src.schemas.shipment import PackagingDetails
 from src.schemas.shipment import PackagingType
 from src.schemas.shipment import RouteInfo
