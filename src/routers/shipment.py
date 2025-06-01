@@ -1,3 +1,4 @@
+import math
 import random
 import string
 from datetime import timedelta
@@ -21,10 +22,10 @@ from src.clients import google_maps
 from src.clients import s3
 from src.constants import AssignmentStatus
 from src.constants import DriverStatus
+from src.constants import LoadPriority
 from src.constants import ShipmentActivityType
 from src.constants import ShippingStatus
 from src.constants import TruckStatus
-from src.constants import TruckType
 from src.core.config import CONFIG
 from src.core.db import get_session
 from src.core.dt import now_utc
@@ -46,6 +47,7 @@ from src.model.shipper import Shipper
 from src.model.transporter import Transporter
 from src.model.truck import Truck
 from src.routers.responses import CustomORJSONResponse
+from src.schemas.common import LatLng
 from src.schemas.common import PageParams
 from src.schemas.common import SortParams
 from src.schemas.shipment import Assignment
@@ -76,14 +78,42 @@ def validate_file_type(file: UploadFile) -> None:
         )
 
 
-BASE_RATE = 70000
-DURATION = 2
-CONTAINER_RETURNING = True
-DJIBOUTI_KALITY_BASE = 750
-DJIBOUTI_MOJO_BASE = 730
-RATE_MULTIPLIER = 1.1
-KALITY = "kality"
-MOJO = "mojo"
+UNIT_RATE = 350000
+
+DORALEH_COORDS = LatLng(latitude=11.590, longitude=43.095)
+MODJO_COORDS = LatLng(latitude=8.6500, longitude=39.0830)
+KALITY_COORDS = LatLng(latitude=8.895831, longitude=38.789162)
+ADAMA_COORDS = LatLng(latitude=8.514477, longitude=39.269257)
+EASTERN_COORDS = LatLng(latitude=8.8087171, longitude=38.9146087)
+BOLE_LEMI_COORDS = LatLng(latitude=8.971450, longitude=38.856808)
+
+DJIBOUTI_PORTS = [DORALEH_COORDS]
+ETHIOPA_PORTS = [ADAMA_COORDS, MODJO_COORDS, EASTERN_COORDS, KALITY_COORDS, BOLE_LEMI_COORDS]
+
+
+def haversine_distance(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """
+    Calculate the great-circle distance between two points
+    on the Earth specified by (lat1, lon1) and (lat2, lon2).
+
+    Returns:
+        Distance in kilometers.
+    """
+    # Radius of Earth in kilometers. Use 6371 for km, 3958.8 for miles.
+    R = 6371.0
+
+    # Convert degrees to radians
+    phi1 = math.radians(lat1)
+    phi2 = math.radians(lat2)
+    delta_phi = math.radians(lat2 - lat1)
+    delta_lambda = math.radians(lon2 - lon1)
+
+    # Haversine formula
+    a = math.sin(delta_phi / 2) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(delta_lambda / 2) ** 2
+    c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
+
+    # Distance = R * c
+    return R * c
 
 
 def generate_random_reference_number() -> str:
@@ -96,36 +126,27 @@ def generate_reference_number() -> str:
     return "-".join([prefix, today, generate_random_reference_number()])
 
 
-def get_initial_base_rate(
-    pickup_facility: FacilityDetails,
-    delivery_facility: FacilityDetails,
-    weights: int,
-    returning_container: bool,
-    truck_type: TruckType,
-) -> Optional[int]:
-    base_rate = 0
-    if pickup_facility.country == "Djibouti":
-        if delivery_facility.country == "Ethiopia":
-            if KALITY in delivery_facility.address.lower():
-                base_rate += weights * DJIBOUTI_KALITY_BASE
-            elif MOJO in delivery_facility.address.lower():
-                base_rate += weights * DJIBOUTI_MOJO_BASE
-            else:
-                return None
-        else:
-            return None
-        if returning_container:
-            base_rate += 10000
-        return int(base_rate * RATE_MULTIPLIER)
-    else:
-        if truck_type == TruckType.Flatbed:
-            if returning_container:
-                return int(70000 * RATE_MULTIPLIER)
-            return int(30000 * RATE_MULTIPLIER)
-        elif truck_type == TruckType.Trailer:
-            if returning_container:
-                return int(50000 * RATE_MULTIPLIER)
-            return int(25000 * RATE_MULTIPLIER)
+def get_initial_base_rate(shipment_base: ShipmentBase) -> Optional[int]:
+    base_rate = UNIT_RATE
+    match shipment_base.load_priority:
+        case LoadPriority.Low:
+            priority_fee = -30000
+        case LoadPriority.High:
+            priority_fee = 50000
+        case _:
+            priority_fee = 0
+    if shipment_base.returning_container:
+        base_rate += 10000
+    return base_rate + priority_fee
+
+
+def in_range(origin_coords: LatLng, destination_coords: LatLng, limit: float = 10.0) -> bool:
+    return (
+        haversine_distance(
+            origin_coords.latitude, origin_coords.longitude, destination_coords.latitude, destination_coords.longitude
+        )
+        < limit
+    )
 
 
 def calculate_route(pickup_facility: FacilityDetails, delivery_facility: FacilityDetails) -> Optional[RouteInfo]:
@@ -270,35 +291,26 @@ def get_shipment(
     )
 
 
-# @router.post("/getRouteInfo")
-# def get_route_info(shipment_base: ShipmentBase, auth_user: Shipper = Depends(auth_shipper)) -> CustomORJSONResponse:
-#     route_info = calculate_route(shipment_base.pickup_facility, shipment_base.delivery_facility)
-#     return CustomORJSONResponse(
-#         ShipmentRouteInfo(**route_info.model_dump()),
-#         code=status.HTTP_200_OK,
-#         msg="Route Info Calculated",
-#     )
-
-
 @router.post("/calculateBaseRate")
 def calculate_base_rate(
     shipment_base: ShipmentBase, auth_user: Shipper = Depends(auth_shipper)
 ) -> CustomORJSONResponse:
-    base_rate = get_initial_base_rate(
-        shipment_base.pickup_facility,
-        shipment_base.delivery_facility,
-        shipment_base.weights,
-        shipment_base.returning_container,
-        shipment_base.truck_type,
-    )
-    if not base_rate:
-        raise CustomHTTPException(status_code=status.HTTP_400_BAD_REQUEST, msg="Cannot determine rate.")
     route_info = calculate_route(shipment_base.pickup_facility, shipment_base.delivery_facility)
-
     if not route_info:
         raise CustomHTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, msg="Cannot get route info.  Please check addresses"
         )
+
+    if shipment_base.pickup_facility.country.lower() == "djibouti":
+        if not in_range(route_info.origin_coords, DORALEH_COORDS):
+            raise CustomHTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST, msg="Origin is out of range, please contact customer service"
+            )
+
+    base_rate = get_initial_base_rate(shipment_base)
+    if not base_rate:
+        raise CustomHTTPException(status_code=status.HTTP_400_BAD_REQUEST, msg="Cannot determine rate.")
+
     return CustomORJSONResponse(
         ShipmentBaseRate(**shipment_base.model_dump(), base_rate=base_rate, route_info=route_info),
         code=status.HTTP_200_OK,

@@ -105,24 +105,3 @@ def client() -> GoogleMapsClient:
     if _client is None:
         _client = GoogleMapsClient()
     return _client
-
-
-# # Example Usage
-# if __name__ == "__main__":
-#     # API_KEY = os.getenv("GOOGLE_MAPS_API_KEY")  # Load API key from env variable
-#     routes_client = GoogleMapsClient()
-
-#     origin = "Addis Ababa, Ethiopia"
-#     destination = "Djibouti City, Djibouti"
-
-#     # Get Coordinates
-#     addis_coords = routes_client.geocode_address(origin)
-#     djibouti_coords = routes_client.geocode_address(destination)
-#     print(f"Addis Ababa Coordinates: {addis_coords}")
-#     print(f"Djibouti City Coordinates: {djibouti_coords}")
-
-#     # Get Distance & Time
-#     result = routes_client.get_route_distance_time(origin, destination, travel_mode="DRIVE")
-
-#     print(f"Driving Distance: {result['distance_km']} km")
-#     print(f"Estimated Time: {result['duration_min']} minutes")
