@@ -11,6 +11,7 @@ from pydantic import field_validator
 
 from src.constants import AssignmentStatus
 from src.constants import LoadPriority
+from src.constants import ShippingStatus
 from src.constants import TruckType
 from src.schemas.common import CommonBaseModel
 from src.schemas.common import LatLng
@@ -106,6 +107,7 @@ class TransporterShipment(ShipmentBase):
     id: UUID
     reference_number: str
     base_rate: float
+    shipping_status: ShippingStatus
     pickup_date: date
     delivery_date: date
     shipment_details: Optional[ShipmentDetails] = None
@@ -122,6 +124,7 @@ class TransporterShipment(ShipmentBase):
 class DriverShipment(ShipmentBase):
     id: UUID
     reference_number: str
+    shipping_status: ShippingStatus
     pickup_date: date
     delivery_date: date
     shipment_details: Optional[ShipmentDetails] = None
@@ -136,7 +139,7 @@ class DriverShipment(ShipmentBase):
 class Shipment(ShipmentBase):
     id: UUID
     reference_number: str
-    shipping_status: int
+    shipping_status: ShippingStatus
     base_rate: float
     pickup_date: date
     delivery_date: date
