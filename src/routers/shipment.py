@@ -763,6 +763,9 @@ def reject_shipment(
     if shipment.assignment_status == AssignmentStatus.Accepted or shipment.shipping_status != ShippingStatus.Upcoming:
         raise CustomHTTPException(status_code=status.HTTP_400_BAD_REQUEST, msg="Shipment is not set to be rejected")
 
+    if auth_user.id == shipment.assigned_transporter_id:
+        shipment.assigned_transporter_id = None
+
     offer = (
         sess.query(ShipmentOffer)
         .filter(

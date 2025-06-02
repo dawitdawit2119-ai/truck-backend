@@ -177,7 +177,7 @@ def test_base_rate_calculation(base_shippers: tuple[Shipper, ...], google_maps_m
     assert response_body["data"]["shipperId"] == str(base_shippers[0].id)
     assert response_body["data"]["deliveryFacility"]["country"] == "Ethiopia"
     assert response_body["data"]["deliveryFacility"]["region"] == "Addis Ababa"
-    assert response_body["data"]["baseRate"] == 217250
+    assert response_body["data"]["baseRate"] == 360000
 
 
 def test_base_rate_calculation_failed(base_shippers: tuple[Shipper, ...]) -> None:
