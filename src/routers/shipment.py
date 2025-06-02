@@ -442,7 +442,6 @@ def dispatch_shipment(sess: Session, shipment: Shipment) -> None:
             sess.query(Truck.transporter_id)
             .filter(
                 Truck.status == TruckStatus.ACTIVE,
-                Truck.truck_type == shipment.truck_type,
                 Truck.id.not_in(busy_trucks),
             )
             .distinct()
