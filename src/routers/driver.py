@@ -445,6 +445,7 @@ def container_return(
         raise CustomHTTPException(status_code=status.HTTP_400_BAD_REQUEST, msg="Shipment not returning container")
 
     shipment.shipping_status = ShippingStatus.Past
+    shipment.container_returned = True
     shipment.activities.append(
         ShipmentActivity(
             shipment_id=shipment.id,

@@ -71,6 +71,7 @@ def test_get_driver_by_id_by_transporter(
     assert response_body["code"] == 200
     assert response_body["msg"] == "Driver retrieved"
     assert response_body["data"]["email"] == driver.email
+    assert response_body["data"]["isVerified"] == driver.is_verified
 
 
 def test_get_driver_by_id_by_driver(
@@ -548,6 +549,7 @@ def test_driver_delivery_with_doc(
     test_db_session.refresh(shipment)
     assert shipment.shipping_status == ShippingStatus.InProgress
     assert shipment.activities[-1].type == ShipmentActivityType.DeliveryCompleted
+    assert shipment.container_returned is False
 
 
 def test_driver_returning_containers(
@@ -565,3 +567,4 @@ def test_driver_returning_containers(
     test_db_session.refresh(shipment)
     assert shipment.shipping_status == ShippingStatus.Past
     assert shipment.activities[-1].type == ShipmentActivityType.ContainerReturned
+    assert shipment.container_returned is True

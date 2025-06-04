@@ -28,6 +28,7 @@ class TransporterDriver(DriverBase):
     id: int
     status: DriverStatus
     shipments: list[TransporterShipment] = []
+    is_verified: bool
 
     created_by: int
     updated_by: int
@@ -38,6 +39,7 @@ class TransporterDriver(DriverBase):
 class Driver(DriverBase):
     id: int
     status: DriverStatus
+    is_verified: bool
 
     created_by: int
     updated_by: int

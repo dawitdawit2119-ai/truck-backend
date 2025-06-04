@@ -702,6 +702,7 @@ def test_get_single_shipment(
     assert shipment_data["id"] == str(shipment.id)
     assert shipment_data["referenceNumber"] == shipment.reference_number
     assert shipment_data["shipperId"] == str(shipper.id)
+    assert shipment_data["containerReturned"] is False
 
 
 def test_get_nonexistent_shipment(test_db_session: Session, base_shippers: tuple[Shipper, ...]) -> None:
