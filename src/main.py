@@ -25,6 +25,8 @@ from src.routers import shipment
 from src.routers import shipper
 from src.routers import transporter
 from src.routers import truck
+from mangum import Mangum
+from src.core.logging import logger
 
 
 @asynccontextmanager
@@ -36,6 +38,9 @@ async def lifespan(app: FastAPI):  # type: ignore[no-untyped-def]
 
 # app = FastAPI(docs_url="/ducks", redoc_url=None, openapi_url="/openapi.json", lifespan=lifespan)
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+
+handler = Mangum(app)
+handler = logger.inject_lambda_context(handler, clear_state=True)
 
 app.add_exception_handler(CustomHTTPException, custom_http_exception_handler)
 # Set up CORS (Cross-Origin Resource Sharing) for frontend communication
