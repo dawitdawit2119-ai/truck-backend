@@ -18,7 +18,7 @@ jobs:
         id: configure-aws-creds
         uses: aws-actions/configure-aws-credentials@v2
         with:
-          role-to-assume: ${{ secrets.AWS_OIDC_ROLE_ARN }}
+          role-to-assume: ${{ secrets.AWS_OIDC_ROLE_ARN_DEV }}
           aws-region: us-east-1
 
       - name: Log in to Amazon ECR
