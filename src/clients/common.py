@@ -11,9 +11,9 @@ import httpx
 from httpx import MockTransport
 from pydantic import BaseModel
 
+from src.core.app_logging import logger
 from src.core.config import CONFIG
 from src.core.config import Env
-from src.core.logging import logger
 
 
 class RequestMetadata(BaseModel):

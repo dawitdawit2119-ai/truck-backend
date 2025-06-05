@@ -10,7 +10,9 @@ from fastapi import Depends
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.utils import get_openapi
+from mangum import Mangum
 
+from src.core.app_logging import logger
 from src.core.config import CONFIG
 from src.core.config import Env
 from src.core.exceptions import CustomHTTPException
@@ -25,8 +27,6 @@ from src.routers import shipment
 from src.routers import shipper
 from src.routers import transporter
 from src.routers import truck
-from mangum import Mangum
-from src.core.logging import logger
 
 
 @asynccontextmanager

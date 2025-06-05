@@ -3,9 +3,9 @@ from typing import Any
 import boto3
 from fastapi import UploadFile
 
+from src.core.app_logging import logger
 from src.core.config import CONFIG
 from src.core.config import Env
-from src.core.logging import logger
 
 
 class S3Client:

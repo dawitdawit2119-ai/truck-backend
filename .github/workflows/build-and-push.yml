@@ -25,12 +25,12 @@ jobs:
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@v1
         with:
-          aws-region: us-east-1
+          mask-password: true
 
       - name: Build & push Docker image
         run: |
           # Construct the full ECR URI from the "login-ecr" step:
           IMAGE_URI="${{ steps.login-ecr.outputs.registry }}/backend-dev:${GITHUB_SHA::7}"
           echo "Pushing to $IMAGE_URI"
-          docker build -t "$IMAGE_URI" -f Dockerfile.lambda .
+          docker build -t "$IMAGE_URI" -f Dockerfile.lambda . --build-arg ENV="dev"
           docker push "$IMAGE_URI"

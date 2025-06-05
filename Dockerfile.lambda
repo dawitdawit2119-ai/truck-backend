@@ -1,5 +1,5 @@
 ARG FUNCTION_DIR="/function"
-FROM public.ecr.aws/docker/library/python:3.11 as build-image
+FROM public.ecr.aws/docker/library/python:3.11 AS build-image
 
 RUN apt-get update && \
     apt-get install -y \
@@ -39,11 +39,6 @@ RUN poetry install --no-dev --no-interaction --no-ansi --no-root
 
 # Creating folders, and files for a project:
 COPY . ${FUNCTION_DIR}
-
-# Ensure the main module is importable...
-# This functions as a hard-stop if SECRETS_MANAGER_ENVIRONMENT is not json parseable!
-ARG SECRETS_MANAGER_ENVIRONMENT
-ENV SECRETS_MANAGER_ENVIRONMENT=$SECRETS_MANAGER_ENVIRONMENT
 RUN poetry run python3 -c "import src.main"
 
 ENTRYPOINT [ "/usr/local/bin/python", "-m", "awslambdaric" ]

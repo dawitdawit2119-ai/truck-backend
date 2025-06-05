@@ -1,7 +1,11 @@
+import json
 import os
 from enum import Enum
 from typing import MutableMapping
 
+import boto3
+from aws_secretsmanager_caching import SecretCache  # type: ignore
+from aws_secretsmanager_caching import SecretCacheConfig
 from pydantic import BaseModel
 from pydantic import EmailStr
 
@@ -38,10 +42,29 @@ class Config(BaseModel):
     S3_BUCKET: str
 
 
+_sm_client = boto3.client("secretsmanager", region_name="us-east-1")
+_sm_cache = SecretCache(
+    config=SecretCacheConfig(),
+    client=_sm_client,
+)
+
+
+def get_secret_cached(secret_id: str) -> MutableMapping[str, str]:
+    """
+    Uses SecretCache under the hood. Caches for 60 minutes by default.
+    """
+    secret_str = _sm_cache.get_secret_string(secret_id)
+    secrets: MutableMapping[str, str] = json.loads(secret_str)
+    return secrets
+
+
 def parse_dotenv(os_environ: MutableMapping[str, str] = os.environ) -> Config:
     env: Env = Env(os_environ.get("ENV"))
     config: dict[str, str | None] = {}
-    config.update(dotenv_values(f"dotenv/{env.value}.env"))
+    if env in [Env.LOCAL_TEST, Env.LOCAL_DEV]:
+        config.update(dotenv_values(f"dotenv/{env.value}.env"))
+    else:
+        config.update(get_secret_cached(f"backend-{env.value}"))
     config.update(os_environ)
     return Config.model_validate(config)
 

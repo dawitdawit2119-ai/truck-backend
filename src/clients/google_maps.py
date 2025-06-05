@@ -3,9 +3,9 @@ from typing import Optional
 import googlemaps  # type: ignore[import-untyped]
 
 from src.clients.common import CommonHTTPClient
+from src.core.app_logging import logger
 from src.core.config import CONFIG
 from src.core.config import Env
-from src.core.logging import logger
 from src.schemas.common import LatLng
 from src.schemas.shipment import RouteInfo
 

@@ -19,7 +19,7 @@ from src.core.config import CONFIG
 from src.core.config import Env
 from src.core.db import get_session
 from src.core.dt import now_utc
-from src.core.email import send_email
+from src.core.email_utils import send_email
 from src.core.exceptions import CustomHTTPException
 from src.middlewares.auth_user import auth_driver
 from src.middlewares.auth_user import auth_transporter

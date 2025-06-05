@@ -26,13 +26,13 @@ from src.constants import LoadPriority
 from src.constants import ShipmentActivityType
 from src.constants import ShippingStatus
 from src.constants import TruckStatus
+from src.core.app_logging import logger
 from src.core.config import CONFIG
 from src.core.db import get_session
 from src.core.dt import now_utc
 from src.core.dt import now_utc_date
-from src.core.email import send_email
+from src.core.email_utils import send_email
 from src.core.exceptions import CustomHTTPException
-from src.core.logging import logger
 from src.core.str import convert_pascal_to_snake
 from src.middlewares.auth_user import auth_shipper
 from src.middlewares.auth_user import auth_user

@@ -5,8 +5,8 @@ from email.mime.text import MIMEText
 
 from pydantic import EmailStr
 
+from src.core.app_logging import logger
 from src.core.config import CONFIG
-from src.core.logging import logger
 
 
 def send_email(to_email: EmailStr, subject: str, message: str) -> None:
