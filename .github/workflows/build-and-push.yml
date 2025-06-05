@@ -7,22 +7,25 @@ on:
     branches:
       - main
 
-steps:
-  - uses: actions/checkout@v3
+jobs:
+  build_and_push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
 
-  - name: Configure AWS credentials via OIDC
-    uses: aws-actions/configure-aws-credentials@v2
-    with:
-      role-to-assume: ${{ secrets.AWS_OIDC_ROLE_ARN }}
-      aws-region: us-east-1
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v2
+        with:
+          role-to-assume: ${{ secrets.AWS_OIDC_ROLE_ARN }}
+          aws-region: us-east-1
 
-  - name: Login to ECR
-    run: |
-      aws ecr get-login-password \
-        | docker login --username AWS --password-stdin ${{ steps.configure-aws-creds.outputs.registry }}
+      - name: Login to ECR
+        run: |
+          aws ecr get-login-password \
+            | docker login --username AWS --password-stdin ${{ steps.configure-aws-creds.outputs.registry }}
 
-  - name: Build & push Docker image
-    run: |
-      IMAGE_URI="${{ steps.configure-aws-creds.outputs.registry }}/backend-${{ secrets.ENV }}:${GITHUB_SHA::7}"
-      docker build -t $IMAGE_URI -f Dockerfile.lambda .
-      docker push $IMAGE_URI
+      - name: Build & push Docker image
+        run: |
+          IMAGE_URI="${{ steps.configure-aws-creds.outputs.registry }}/backend-${{ secrets.ENV }}:${GITHUB_SHA::7}"
+          docker build -t $IMAGE_URI -f Dockerfile.lambda .
+          docker push $IMAGE_URI
