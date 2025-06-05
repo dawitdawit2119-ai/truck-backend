@@ -95,15 +95,15 @@ def root() -> dict[str, str]:
     return {"message": "Hello World"}
 
 
-if __name__ == "__main__":
-    is_bundled = getattr(sys, "frozen", False)
-    env = os.environ.get("ENV", "dev")
-    print(f"Starting application in {env} mode")
+# if __name__ == "__main__":
+#     is_bundled = getattr(sys, "frozen", False)
+#     env = os.environ.get("ENV", "dev")
+#     print(f"Starting application in {env} mode")
 
-    reload_enabled = (env == "dev") and not is_bundled
-    uvicorn.run(
-        "src.main:app",  # Import path for the app
-        host="0.0.0.0",
-        port=8000,
-        reload=reload_enabled,  # Enable hot-reload only in "dev" mode
-    )
+#     reload_enabled = (env == "dev") and not is_bundled
+#     uvicorn.run(
+#         "src.main:app",  # Import path for the app
+#         host="0.0.0.0",
+#         port=8000,
+#         reload=reload_enabled,  # Enable hot-reload only in "dev" mode
+#     )

@@ -2,6 +2,11 @@ permissions:
   contents: read
   id-token: write
 
+on:
+  push:
+    branches:
+      - main
+
 steps:
   - uses: actions/checkout@v3
 
@@ -9,7 +14,7 @@ steps:
     uses: aws-actions/configure-aws-credentials@v2
     with:
       role-to-assume: ${{ secrets.AWS_OIDC_ROLE_ARN }}
-      aws-region:    ${{ secrets.AWS_REGION }}
+      aws-region: us-east-1
 
   - name: Login to ECR
     run: |
@@ -19,5 +24,5 @@ steps:
   - name: Build & push Docker image
     run: |
       IMAGE_URI="${{ steps.configure-aws-creds.outputs.registry }}/backend-${{ secrets.ENV }}:${GITHUB_SHA::7}"
-      docker build -t $IMAGE_URI .
+      docker build -t $IMAGE_URI -f Dockerfile.lambda .
       docker push $IMAGE_URI

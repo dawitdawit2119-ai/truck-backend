@@ -1,22 +1,50 @@
-FROM python:3.11-slim AS build
+ARG FUNCTION_DIR="/function"
+FROM public.ecr.aws/docker/library/python:3.11 as build-image
+
+RUN apt-get update && \
+    apt-get install -y \
+    g++ \
+    make \
+    cmake \
+    unzip \
+    libcurl4-openssl-dev
+
+ARG FUNCTION_DIR
+RUN mkdir -p ${FUNCTION_DIR}
+
+RUN pip install --target ${FUNCTION_DIR} awslambdaric
+
+FROM python:3.11
+
+RUN apt-get update && apt-get upgrade --yes
+RUN apt-get install poppler-utils -y
 
 ENV POETRY_VIRTUALENVS_CREATE=false \
-    POETRY_VERSION=1.8 \
+    POETRY_VERSION=1.7.1 \
+    PYTHONPATH=${PYTHONPATH}:${PWD} \
     PYTHONUNBUFFERED=1
+SHELL ["/bin/bash", "-c"]
 
-WORKDIR /var/task
+ARG FUNCTION_DIR
+WORKDIR ${FUNCTION_DIR}
+COPY --from=build-image ${FUNCTION_DIR} ${FUNCTION_DIR}
 
-RUN apt-get update \
- && apt-get install -y --no-install-recommends zip \
- && rm -rf /var/lib/apt/lists/*
- 
-RUN pip install --no-cache-dir "poetry==$POETRY_VERSION"
+RUN pip install "poetry==$POETRY_VERSION"
 
+# Copy only requirements to cache them in docker layer
 COPY pyproject.toml poetry.lock ./
+
+# install dependencies
 RUN poetry install --no-dev --no-interaction --no-ansi --no-root
 
-COPY src/ package/
+# Creating folders, and files for a project:
+COPY . ${FUNCTION_DIR}
 
-RUN cd package && zip -r ../lambda.zip .
+# Ensure the main module is importable...
+# This functions as a hard-stop if SECRETS_MANAGER_ENVIRONMENT is not json parseable!
+ARG SECRETS_MANAGER_ENVIRONMENT
+ENV SECRETS_MANAGER_ENVIRONMENT=$SECRETS_MANAGER_ENVIRONMENT
+RUN poetry run python3 -c "import src.main"
 
-CMD ["/bin/true"]
+ENTRYPOINT [ "/usr/local/bin/python", "-m", "awslambdaric" ]
+CMD [ "src.main.handler" ]
