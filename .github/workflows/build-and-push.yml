@@ -32,5 +32,5 @@ jobs:
           # Construct the full ECR URI from the "login-ecr" step:
           IMAGE_URI="${{ steps.login-ecr.outputs.registry }}/backend-dev:${GITHUB_SHA::7}"
           echo "Pushing to $IMAGE_URI"
-          docker build -t "$IMAGE_URI" -f Dockerfile.lambda . --build-arg ENV="dev"
+          docker build -t "$IMAGE_URI" -f Dockerfile.lambda --build-arg ENV="dev" .
           docker push "$IMAGE_URI"

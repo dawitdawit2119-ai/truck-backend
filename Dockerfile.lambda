@@ -27,6 +27,10 @@ SHELL ["/bin/bash", "-c"]
 
 ARG FUNCTION_DIR
 WORKDIR ${FUNCTION_DIR}
+
+ARG ENV
+ENV ENV=${ENV}
+
 COPY --from=build-image ${FUNCTION_DIR} ${FUNCTION_DIR}
 
 RUN pip install "poetry==$POETRY_VERSION"
