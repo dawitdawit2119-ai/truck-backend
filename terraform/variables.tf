@@ -9,22 +9,17 @@ variable "env" {
   type        = string
 }
 
-variable "root_domain" {
-  description = "Root domain for API"
+variable "github_owner" {
+  description = "GitHub organization or user owning the repository"
   type        = string
 }
 
-variable "package_file" {
-  description = "Path to the zipped Lambda deployment package"
+variable "github_repository" {
+  description = "Name of the GitHub repository"
   type        = string
 }
 
-variable "hosted_zone_id" {
-  description = "Route53 hosted zone ID for the API domain"
-  type        = string
-}
-
-variable "main_account_role_arn" {
-  description = "Role ARN in the main account for managing DNS"
+variable "github_branch" {
+  description = "Branch in GitHub whose workflows may assume the role (e.g. main)"
   type        = string
 }

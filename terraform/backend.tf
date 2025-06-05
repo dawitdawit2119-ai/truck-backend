@@ -1,8 +1,8 @@
 terraform {
     backend "s3" {
-        bucket = "wetruck-${var.env}-docs"
+        bucket = "wetruck-dev-terraform"
         key    = "backend/terraform.tfstate"
-        region = var.aws_region
-        dynamodb_table = "${var.env}-tf-state-lock"
+        region = "us-east-1"
+        use_lockfile = true
     }
 }

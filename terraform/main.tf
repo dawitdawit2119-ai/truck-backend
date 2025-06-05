@@ -11,113 +11,6 @@ provider "aws" {
   region = var.aws_region
 }
 
-
-locals {
-  queue_name = "job-queue-${var.env}"
-}
-
-resource "aws_iam_role" "backend_lambda_role" {
-  name               = "backend-lambda-role-${var.env}"
-  assume_role_policy = data.aws_iam_policy_document.lambda_assume.json
-}
-
-resource "aws_iam_role_policy_attachment" "backend_basic" {
-  role       = aws_iam_role.backend_lambda_role.name
-  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
-}
-
-resource "aws_iam_role_policy" "backend_queue_policy" {
-  name   = "backend-send-queue-${var.env}"
-  role   = aws_iam_role.backend_lambda_role.id
-  policy = data.aws_iam_policy_document.backend_queue_access.json
-}
-
-resource "aws_iam_role" "job_lambda_role" {
-  name               = "job-lambda-role-${var.env}"
-  assume_role_policy = data.aws_iam_policy_document.lambda_assume.json
-}
-
-resource "aws_iam_role_policy_attachment" "job_basic" {
-  role       = aws_iam_role.job_lambda_role.name
-  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
-}
-
-resource "aws_iam_role_policy" "job_queue_policy" {
-  name   = "job-queue-policy-${var.env}"
-  role   = aws_iam_role.job_lambda_role.id
-  policy = data.aws_iam_policy_document.job_queue_access.json
-}
-
-data "aws_iam_policy_document" "lambda_assume" {
-  statement {
-    actions = ["sts:AssumeRole"]
-    principals {
-      type        = "Service"
-      identifiers = ["lambda.amazonaws.com"]
-    }
-  }
-}
-
-data "aws_iam_policy_document" "job_queue_access" {
-  statement {
-    actions = [
-      "sqs:ReceiveMessage",
-      "sqs:DeleteMessage",
-      "sqs:GetQueueAttributes",
-      "sqs:SendMessage",
-    ]
-    resources = [aws_sqs_queue.job_queue.arn]
-  }
-}
-
-data "aws_iam_policy_document" "backend_queue_access" {
-  statement {
-    actions = ["sqs:GetQueueAttributes", "sqs:SendMessage"]
-    resources = [aws_sqs_queue.job_queue.arn]
-  }
-}
-
-resource "aws_lambda_function" "backend" {
-  function_name = "backend-${var.env}"
-  role          = aws_iam_role.backend_lambda_role.arn
-  filename      = var.package_file
-  handler       = "src.main.handler"
-  runtime       = "python3.11"
-  memory_size   = 512
-  timeout       = 30  # seconds
-  environment {
-    variables = {
-      ENV = var.env
-      JOB_QUEUE_URL = aws_sqs_queue.job_queue.url
-    }
-  }
-}
-
-resource "aws_sqs_queue" "job_queue" {
-  name = local.queue_name
-}
-
-resource "aws_lambda_function" "job_handler" {
-  function_name = "job-handler-${var.env}"
-  role          = aws_iam_role.job_lambda_role.arn
-  filename      = var.package_file
-  handler       = "src.job_handler.main"
-  runtime       = "python3.11"
-  memory_size   = 256
-  timeout       = 30  # seconds
-  environment {
-    variables = {
-      ENV = var.env
-    }
-  }
-}
-
-resource "aws_lambda_event_source_mapping" "queue_to_job" {
-  event_source_arn  = aws_sqs_queue.job_queue.arn
-  function_name     = aws_lambda_function.job_handler.arn
-  batch_size        = 10
-}
-
 resource "aws_lb" "api_lb" {
   name               = "api-lb-${var.env}"
   internal           = false
@@ -153,18 +46,6 @@ resource "aws_lb_target_group" "lambda_tg" {
   lambda_multi_value_headers_enabled = true
 }
 
-resource "aws_lb_target_group_attachment" "lambda_attachment" {
-  target_group_arn = aws_lb_target_group.lambda_tg.arn
-  target_id        = aws_lambda_function.backend.arn
-}
-
-resource "aws_lambda_permission" "alb_invoke_backend" {
-  statement_id  = "AllowALBInvoke"
-  action        = "lambda:InvokeFunction"
-  function_name = aws_lambda_function.backend.function_name
-  principal     = "elasticloadbalancing.amazonaws.com"
-  source_arn    = aws_lb_target_group.lambda_tg.arn
-}
 
 resource "aws_lb_listener" "http" {
   load_balancer_arn = aws_lb.api_lb.arn
@@ -181,6 +62,8 @@ data "aws_vpc" "default" {
   default = true
 }
 
+data "aws_caller_identity" "current" {}
+
 data "aws_subnets" "public" {
   filter {
     name   = "vpc-id"
@@ -190,6 +73,101 @@ data "aws_subnets" "public" {
     name   = "default-for-az"
     values = ["true"]
   }
+}
+
+resource "aws_ecr_repository" "backend" {
+  name = "backend-${var.env}"
+
+  # (Optional) Prevent image tags from being overwritten
+  image_tag_mutability = "IMMUTABLE"
+
+  # (Optional) Enable automatic vulnerability scanning on push
+  image_scanning_configuration {
+    scan_on_push = true
+  }
+
+  # (Optional) Enable server-side encryption with AES-256
+  encryption_configuration {
+    encryption_type = "AES256"
+  }
+
+  tags = {
+    Environment = var.env
+    Project     = "api-backend"
+  }
+}
+
+resource "aws_iam_openid_connect_provider" "github" {
+  url             = "https://token.actions.githubusercontent.com"
+  client_id_list  = ["sts.amazonaws.com"]
+  thumbprint_list = ["6938fd4d98bab03faadb97b34396831e3780aea1"]
+}
+
+resource "aws_iam_role" "github_actions_oidc" {
+  name = "github-actions-ecr-role-${var.env}"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Principal = {
+          Federated = aws_iam_openid_connect_provider.github.arn
+        }
+        Action = "sts:AssumeRoleWithWebIdentity"
+        Condition = {
+          StringLike = {
+            # Only workflows from the specified repo/branch can assume this role:
+            "token.actions.githubusercontent.com:sub" = "repo:${var.github_owner}/${var.github_repository}:ref:refs/heads/${var.github_branch}"
+          }
+          StringEquals = {
+            "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
+          }
+        }
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy" "github_actions_ecr_policy" {
+  name = "GitHubActionsECRPolicy-${var.env}"
+  role = aws_iam_role.github_actions_oidc.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid      = "AllowGetAuthorizationToken"
+        Effect   = "Allow"
+        Action   = [
+          "ecr:GetAuthorizationToken"
+        ]
+        Resource = "*"
+      },
+      {
+        Sid      = "AllowECRImageUploads"
+        Effect   = "Allow"
+        Action   = [
+          "ecr:BatchCheckLayerAvailability",
+          "ecr:InitiateLayerUpload",
+          "ecr:UploadLayerPart",
+          "ecr:CompleteLayerUpload",
+          "ecr:PutImage"
+        ]
+        Resource = "arn:aws:ecr:${var.aws_region}:${data.aws_caller_identity.current.account_id}:repository/${aws_ecr_repository.backend.name}"
+      }
+    ]
+  })
+}
+
+output "github_actions_role_arn" {
+  description = "ARN of the IAM Role which GitHub Actions will assume via OIDC"
+  value       = aws_iam_role.github_actions_oidc.arn
+}
+
+output "api_ecr_repository_url" {
+  description = "Full URI of the ECR repository"
+  value       = aws_ecr_repository.backend.repository_url
 }
 
 output "alb_dns" {
