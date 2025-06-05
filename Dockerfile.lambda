@@ -28,9 +28,6 @@ SHELL ["/bin/bash", "-c"]
 ARG FUNCTION_DIR
 WORKDIR ${FUNCTION_DIR}
 
-ARG ENV
-ENV ENV=${ENV}
-
 COPY --from=build-image ${FUNCTION_DIR} ${FUNCTION_DIR}
 
 RUN pip install "poetry==$POETRY_VERSION"
@@ -43,7 +40,6 @@ RUN poetry install --no-dev --no-interaction --no-ansi --no-root
 
 # Creating folders, and files for a project:
 COPY . ${FUNCTION_DIR}
-RUN poetry run python3 -c "import src.main"
 
 ENTRYPOINT [ "/usr/local/bin/python", "-m", "awslambdaric" ]
 CMD [ "src.main.handler" ]
