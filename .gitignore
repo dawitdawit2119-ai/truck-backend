@@ -177,3 +177,7 @@ prod.env
 tmp.py
 *.pem
 test.env
+.terraform/
+*.tfstate
+*.tfstate.*
+lambda.zip
