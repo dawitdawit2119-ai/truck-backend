@@ -116,7 +116,7 @@ class TransporterShipment(ShipmentBase):
     assigned_transporter_id: Optional[int]
     assigned_driver_id: Optional[int]
     assigned_truck_id: Optional[int]
-    container_returned: bool
+    is_returning: bool
 
     driver: Optional[DriverInfo] = None
     truck: Optional[TruckInfo] = None
@@ -130,7 +130,7 @@ class DriverShipment(ShipmentBase):
     delivery_date: date
     shipment_details: Optional[ShipmentDetails] = None
     uploaded_bol: bool
-    container_returned: bool
+    is_returning: bool
 
     assigned_driver_id: Optional[int]
     assigned_truck_id: Optional[int]
@@ -152,7 +152,7 @@ class Shipment(ShipmentBase):
     assigned_transporter_id: Optional[int]
     assigned_driver_id: Optional[int]
     assigned_truck_id: Optional[int]
-    container_returned: bool
+    is_returning: bool
 
     transporter: Optional[TransporterInfo] = None
     driver: Optional[DriverInfo] = None

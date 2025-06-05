@@ -59,7 +59,7 @@ class Shipment(Base):
     assigned_transporter_id: Mapped[Optional[int]] = mapped_column(ForeignKey("transporters.id"))
     assigned_driver_id: Mapped[Optional[int]] = mapped_column(ForeignKey("drivers.id"))
     assigned_truck_id: Mapped[Optional[int]] = mapped_column(ForeignKey("trucks.id"))
-    container_returned: Mapped[bool] = mapped_column(default=False)
+    is_returning: Mapped[bool] = mapped_column(default=False)
 
     created_at: Mapped[datetime] = mapped_column(default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(default=now_utc, onupdate=now_utc)

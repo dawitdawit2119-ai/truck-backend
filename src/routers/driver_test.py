@@ -549,7 +549,7 @@ def test_driver_delivery_with_doc(
     test_db_session.refresh(shipment)
     assert shipment.shipping_status == ShippingStatus.InProgress
     assert shipment.activities[-1].type == ShipmentActivityType.DeliveryCompleted
-    assert shipment.container_returned is False
+    assert shipment.is_returning is True
 
 
 def test_driver_returning_containers(
@@ -567,4 +567,7 @@ def test_driver_returning_containers(
     test_db_session.refresh(shipment)
     assert shipment.shipping_status == ShippingStatus.Past
     assert shipment.activities[-1].type == ShipmentActivityType.ContainerReturned
-    assert shipment.container_returned is True
+    assert shipment.is_returning is False
+
+    body = response.json()
+    assert body["data"]["isReturning"] is False

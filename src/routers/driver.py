@@ -406,9 +406,12 @@ def mark_delivery_complete(
     client = s3.client()
     client.upload_file(signed_doc, key)
 
-    if not shipment.returning_container:
+    if shipment.returning_container:
+        shipment.is_returning = True
+    else:
         shipment.shipping_status = ShippingStatus.Past
-    shipment.uploaded_bol = True
+        shipment.is_returning = False
+
     shipment.activities.append(
         ShipmentActivity(
             shipment_id=shipment.id,
@@ -445,7 +448,7 @@ def container_return(
         raise CustomHTTPException(status_code=status.HTTP_400_BAD_REQUEST, msg="Shipment not returning container")
 
     shipment.shipping_status = ShippingStatus.Past
-    shipment.container_returned = True
+    shipment.is_returning = False
     shipment.activities.append(
         ShipmentActivity(
             shipment_id=shipment.id,
