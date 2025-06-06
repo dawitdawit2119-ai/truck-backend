@@ -154,7 +154,8 @@ resource "aws_iam_role_policy" "github_actions_ecr_policy" {
           "ecr:CompleteLayerUpload",
           "ecr:PutImage",
           "ecr:DescribeImages",
-          "ecr:BatchGetImage"
+          "ecr:BatchGetImage",
+          "ecr:GetDownloadUrlForLayer"
         ]
         Resource = "arn:aws:ecr:${var.aws_region}:${data.aws_caller_identity.current.account_id}:repository/${aws_ecr_repository.backend.name}"
       }
