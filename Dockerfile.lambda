@@ -20,7 +20,7 @@ RUN apt-get update && apt-get upgrade --yes
 RUN apt-get install poppler-utils -y
 
 ENV POETRY_VIRTUALENVS_CREATE=false \
-    POETRY_VERSION=1.7.1 \
+    POETRY_VERSION=1.8.3 \
     PYTHONUNBUFFERED=1
 SHELL ["/bin/bash", "-c"]
 
