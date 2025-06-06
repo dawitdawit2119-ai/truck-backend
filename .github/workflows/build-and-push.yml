@@ -47,11 +47,9 @@ jobs:
           echo "Build started on $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           echo "Building the Docker image..."
           SHORT_SHA="$(git rev-parse --short=7 HEAD)"
-          echo "Short SHA: $SHORT_SHA"
           REPO_URI="${{ steps.login-ecr.outputs.registry }}"
-          echo "Repo URI: $REPO_URI"
           IMAGE_URI="${REPO_URI}/backend-dev:${SHORT_SHA}"
-          echo "Image URI: $IMAGE_URI"
+          echo "IMAGE_URI=$IMAGE_URI" >> $GITHUB_ENV
           # IMAGE_URI="${{ steps.login-ecr.outputs.registry }}/backend-dev:${SHORT_SHA}"
           # docker build -t "$IMAGE_URI" -f Dockerfile.lambda . $CACHE_ARG
           # docker tag $IMAGE_URI $IMAGE_URI
@@ -60,4 +58,5 @@ jobs:
           echo "Build completed on $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           echo "Pushing the Docker image..."
           echo "Image URI: $IMAGE_URI"
+          docker images
           # docker push "$IMAGE_URI"
