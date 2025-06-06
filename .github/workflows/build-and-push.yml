@@ -46,7 +46,7 @@ jobs:
           # Construct the full ECR URI from the "login-ecr" step:
           echo "Build started on $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           echo "Building the Docker image..."
-          SHORT_SHA="$(git rev-parse --short=7 HEAD)
+          SHORT_SHA="$(git rev-parse --short=7 HEAD)"
           echo "Short SHA: $SHORT_SHA"
           REPO_URI="${{ steps.login-ecr.outputs.registry }}"
           echo "Repo URI: $REPO_URI"
