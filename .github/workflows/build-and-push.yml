@@ -54,6 +54,7 @@ jobs:
           # IMAGE_URI="${{ steps.login-ecr.outputs.registry }}/backend-dev:${SHORT_SHA}"
           # docker build -t "$IMAGE_URI" -f Dockerfile.lambda . $CACHE_ARG
           # docker tag $IMAGE_URI $IMAGE_URI
+      - name: Push Docker image
         run: |
           echo "Build completed on $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           echo "Pushing the Docker image..."
