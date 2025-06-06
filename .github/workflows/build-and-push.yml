@@ -26,15 +26,20 @@ jobs:
         uses: aws-actions/amazon-ecr-login@v1
         with: 
           mask-password: true
-      - name: Pull existing image
+      - name: Pull last image
         run: |
           LAST_IMAGE_ID=$(aws ecr describe-images --repository-name backend-dev --query 'sort_by(imageDetails,& imagePushedAt)[-1].imageDigest' --output text)
           docker pull "${{ steps.login-ecr.outputs.registry }}/backend-dev@${LAST_IMAGE_ID}" || true
           echo "Last image: $LAST_IMAGE_ID"
-      # - name: Build & push Docker image
-      #   run: |
-      #     # Construct the full ECR URI from the "login-ecr" step:
-      #     IMAGE_URI="${{ steps.login-ecr.outputs.registry }}/backend-dev:${GITHUB_SHA::7}"
-      #     echo "Pushing to $IMAGE_URI"
-      #     docker build -t "$IMAGE_URI" -f Dockerfile.lambda .
-      #     docker push "$IMAGE_URI"
+      - name: Build Docker image
+        run: |
+          # Construct the full ECR URI from the "login-ecr" step:
+          echo "Build started on $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          echo "Building the Docker image..."
+          IMAGE_URI="${{ steps.login-ecr.outputs.registry }}/backend-dev:${GITHUB_SHA::7}"
+          docker build -t "$IMAGE_URI" -f Dockerfile.lambda . --cache-from "${{ steps.login-ecr.outputs.registry }}/backend-dev@${LAST_IMAGE_ID}"
+      - name: Push Docker image
+        run: |
+          echo "Build completed on $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          echo "Pushing the Docker image..."
+          docker push "$IMAGE_URI"
