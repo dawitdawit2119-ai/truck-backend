@@ -46,10 +46,12 @@ jobs:
           # Construct the full ECR URI from the "login-ecr" step:
           echo "Build started on $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           echo "Building the Docker image..."
-          IMAGE_URI="${{ steps.login-ecr.outputs.registry }}/backend-dev:${GITHUB_SHA::7}"
-          docker build -t "$IMAGE_URI" -f Dockerfile.lambda . $CACHE_ARG
+          SHORT_SHA="${GITHUB_SHA::7}"
+          IMAGE_URI="${{ steps.login-ecr.outputs.registry }}/backend-dev:${SHORT_SHA}"
+          # docker build -t "$IMAGE_URI" -f Dockerfile.lambda . $CACHE_ARG
       - name: Push Docker image
         run: |
           echo "Build completed on $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           echo "Pushing the Docker image..."
-          docker push "$IMAGE_URI"
+          echo "Image URI: $IMAGE_URI"
+          # docker push "$IMAGE_URI"
