@@ -145,14 +145,15 @@ resource "aws_iam_role_policy" "github_actions_ecr_policy" {
         Resource = "*"
       },
       {
-        Sid      = "AllowECRImageUploads"
+        Sid      = "AllowECRImagePullandUploads"
         Effect   = "Allow"
         Action   = [
           "ecr:BatchCheckLayerAvailability",
           "ecr:InitiateLayerUpload",
           "ecr:UploadLayerPart",
           "ecr:CompleteLayerUpload",
-          "ecr:PutImage"
+          "ecr:PutImage",
+          "ecr:DescribeImages"
         ]
         Resource = "arn:aws:ecr:${var.aws_region}:${data.aws_caller_identity.current.account_id}:repository/${aws_ecr_repository.backend.name}"
       }
