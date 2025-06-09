@@ -13,7 +13,7 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
           "iam:ListRolePolicies",
           "iam:GetRolePolicy"
         ]
-        Resource = aws_iam_role.lambda_exec.arn
+        Resource = "*"
       },
       {
         Sid    = "AllowManageLambdaExecRole"
@@ -81,7 +81,7 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
           "ec2:DescribeSubnets",
           "ec2:DescribeVpcs"
         ]
-        Resource = data.aws_vpc.default.arn
+        Resource = "*"
       },
       {
         Sid      = "AllowReadOIDCProvider"
@@ -121,14 +121,6 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Effect   = "Allow"
         Action   = ["ec2:DescribeVpcs"]
         Resource = "*"
-      },
-
-      # Allow reading your ALB target group
-      {
-        Sid      = "AllowELBDescribeTargetGroups"
-        Effect   = "Allow"
-        Action   = ["elasticloadbalancing:DescribeTargetGroups"]
-        Resource = aws_lb_target_group.lambda_tg.arn
       },
 
       # Allow reading tags on your ECR repo
@@ -198,7 +190,7 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
       {
         Sid      = "AllowLambdaGetFunction"
         Effect   = "Allow"
-        Action   = ["lambda:GetFunction", "lambda:GetFunctionConfiguration"]
+        Action   = ["lambda:GetFunction", "lambda:GetFunctionConfiguration", "lambda:ListVersionsByFunction"]
         Resource = [
           aws_lambda_function.rest_backend.arn,
           aws_lambda_function.job_handler.arn
