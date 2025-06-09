@@ -65,7 +65,7 @@ jobs:
         working-directory: ${{ env.TF_WORKING_DIR }}
         run: |
           echo "WORKING_DIR=$TF_WORKING_DIR"
-          terraform init -input=false -lockfile=readonly
+          terraform init -input=false
 
       - name: Terraform Apply
         working-directory: ${{ env.TF_WORKING_DIR }}
