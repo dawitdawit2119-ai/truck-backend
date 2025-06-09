@@ -224,7 +224,7 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
       {
         Sid      = "AllowLambdaGetEventSourceMapping"
         Effect   = "Allow"
-        Action   = ["lambda:GetEventSourceMapping", "lambda:ListTags", "lambda:GetPolicy"]
+        Action   = ["lambda:GetEventSourceMapping", "lambda:ListTags", "lambda:GetPolicy", "lambda:UpdateFunctionCode"]
         Resource = "*"
       },
 
