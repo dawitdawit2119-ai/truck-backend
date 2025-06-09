@@ -107,6 +107,77 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Action   = ["sts:AssumeRole"]
         Resource = var.route53_assume_role_arn
       },
+      # Allow reading tags on the ACM cert
+      {
+        Sid      = "AllowACMListTags"
+        Effect   = "Allow"
+        Action   = ["acm:ListTagsForCertificate"]
+        Resource = aws_acm_certificate.wetruck_ai.arn
+      },
+
+      # Allow Terraform to describe VPCs
+      {
+        Sid      = "AllowEC2DescribeVPCs"
+        Effect   = "Allow"
+        Action   = ["ec2:DescribeVpcs"]
+        Resource = "*"
+      },
+
+      # Allow reading your ALB target group
+      {
+        Sid      = "AllowELBDescribeTargetGroups"
+        Effect   = "Allow"
+        Action   = ["elasticloadbalancing:DescribeTargetGroups"]
+        Resource = aws_lb_target_group.lambda_tg.arn
+      },
+
+      # Allow reading tags on your ECR repo
+      {
+        Sid      = "AllowECRListTags"
+        Effect   = "Allow"
+        Action   = ["ecr:ListTagsForResource"]
+        Resource = aws_ecr_repository.backend.arn
+      },
+
+      # Allow Terraform to read the OIDC role itself
+      {
+        Sid      = "AllowIAMGetOIDCRole"
+        Effect   = "Allow"
+        Action   = ["iam:GetRole"]
+        Resource = aws_iam_role.github_actions_oidc.arn
+      },
+
+      # Allow Terraform to read your Lambda exec role
+      {
+        Sid      = "AllowIAMGetLambdaExecRole"
+        Effect   = "Allow"
+        Action   = ["iam:GetRole"]
+        Resource = aws_iam_role.lambda_exec.arn
+      },
+
+      # Allow listing attached policies on the Lambda exec role
+      {
+        Sid      = "AllowIAMListAttachedRolePolicies"
+        Effect   = "Allow"
+        Action   = ["iam:ListAttachedRolePolicies"]
+        Resource = aws_iam_role.lambda_exec.arn
+      },
+
+      # Allow listing tags on the SQS queue
+      {
+        Sid      = "AllowSQSListQueueTags"
+        Effect   = "Allow"
+        Action   = ["sqs:ListQueueTags"]
+        Resource = aws_sqs_queue.job_queue.arn
+      },
+
+      # Allow reading the resource policy on your secret
+      {
+        Sid      = "AllowSecretsGetResourcePolicy"
+        Effect   = "Allow"
+        Action   = ["secretsmanager:GetResourcePolicy"]
+        Resource = data.aws_secretsmanager_secret.backend.arn
+      },
     ]
   })
 }
