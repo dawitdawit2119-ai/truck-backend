@@ -208,7 +208,7 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
       {
         Sid      = "AllowELBDescribeTargetGroupAttributes"
         Effect   = "Allow"
-        Action   = ["elasticloadbalancing:DescribeTargetGroupAttributes"]
+        Action   = ["elasticloadbalancing:DescribeTargetGroupAttributes", "elasticloadbalancing:DescribeTags"]
         Resource = "*"
       },
 
@@ -224,7 +224,7 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
       {
         Sid      = "AllowLambdaGetEventSourceMapping"
         Effect   = "Allow"
-        Action   = ["lambda:GetEventSourceMapping"]
+        Action   = ["lambda:GetEventSourceMapping", "lambda:ListTags"]
         Resource = "*"
       }
     ]
