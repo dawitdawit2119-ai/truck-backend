@@ -1,16 +1,3 @@
-terraform {
-  required_providers {
-    aws = {
-      source  = "hashicorp/aws"
-      version = "~> 5.0"
-    }
-  }
-}
-
-provider "aws" {
-  region = var.aws_region
-}
-
 resource "aws_lb" "api_lb" {
   name               = "api-lb-${var.env}"
   internal           = false
@@ -18,6 +5,7 @@ resource "aws_lb" "api_lb" {
   subnets            = data.aws_subnets.public.ids
   security_groups    = [aws_security_group.lb_sg.id]
 }
+
 
 resource "aws_security_group" "lb_sg" {
   # Allows inbound HTTP traffic from anywhere and all outbound traffic
@@ -32,6 +20,13 @@ resource "aws_security_group" "lb_sg" {
     cidr_blocks = ["0.0.0.0/0"]
   }
 
+  ingress {
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
   egress {
     from_port   = 0
     to_port     = 0
@@ -41,39 +36,11 @@ resource "aws_security_group" "lb_sg" {
 }
 
 resource "aws_lb_target_group" "lambda_tg" {
-  name        = "tg-lambda-${var.env}"
-  target_type = "lambda"
+  name                               = "tg-lambda-${var.env}"
+  target_type                        = "lambda"
   lambda_multi_value_headers_enabled = true
 }
 
-
-resource "aws_lb_listener" "http" {
-  load_balancer_arn = aws_lb.api_lb.arn
-  port              = 80
-  protocol          = "HTTP"
-
-  default_action {
-    type             = "forward"
-    target_group_arn = aws_lb_target_group.lambda_tg.arn
-  }
-}
-
-data "aws_vpc" "default" {
-  default = true
-}
-
-data "aws_caller_identity" "current" {}
-
-data "aws_subnets" "public" {
-  filter {
-    name   = "vpc-id"
-    values = [data.aws_vpc.default.id]
-  }
-  filter {
-    name   = "default-for-az"
-    values = ["true"]
-  }
-}
 
 resource "aws_ecr_repository" "backend" {
   name = "backend-${var.env}"
@@ -137,17 +104,17 @@ resource "aws_iam_role_policy" "github_actions_ecr_policy" {
     Version = "2012-10-17"
     Statement = [
       {
-        Sid      = "AllowGetAuthorizationToken"
-        Effect   = "Allow"
-        Action   = [
+        Sid    = "AllowGetAuthorizationToken"
+        Effect = "Allow"
+        Action = [
           "ecr:GetAuthorizationToken"
         ]
         Resource = "*"
       },
       {
-        Sid      = "AllowECRImagePullandUploads"
-        Effect   = "Allow"
-        Action   = [
+        Sid    = "AllowECRImagePullandUploads"
+        Effect = "Allow"
+        Action = [
           "ecr:BatchCheckLayerAvailability",
           "ecr:InitiateLayerUpload",
           "ecr:UploadLayerPart",
@@ -163,6 +130,185 @@ resource "aws_iam_role_policy" "github_actions_ecr_policy" {
   })
 }
 
+resource "aws_iam_role" "lambda_exec" {
+  name = "lambda-exec-role-${var.env}"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect    = "Allow"
+        Principal = { Service = "lambda.amazonaws.com" }
+        Action    = "sts:AssumeRole"
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "lambda_logs" {
+  role       = aws_iam_role.lambda_exec.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+}
+
+resource "aws_iam_role_policy" "lambda_ecr_pull" {
+  name = "LambdaECRPull-${var.env}"
+  role = aws_iam_role.lambda_exec.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid    = "AllowECRPull"
+        Effect = "Allow"
+        Action = [
+          "ecr:GetDownloadUrlForLayer",
+          "ecr:BatchGetImage",
+          "ecr:BatchCheckLayerAvailability"
+        ]
+        Resource = "arn:aws:ecr:${var.aws_region}:${data.aws_caller_identity.current.account_id}:repository/${aws_ecr_repository.backend.name}"
+      }
+    ]
+  })
+}
+
+resource "aws_sqs_queue" "job_queue" {
+  name                        = "job-queue-${var.env}.fifo"
+  fifo_queue                  = true
+  content_based_deduplication = true
+  tags = {
+    Environment = var.env
+    Project     = "api-backend"
+  }
+}
+
+resource "aws_lambda_function" "rest_backend" {
+  function_name = "rest-backend-${var.env}"
+  package_type  = "Image"
+  image_uri     = var.lambda_image_uri
+  role          = aws_iam_role.lambda_exec.arn
+  timeout       = 30
+  memory_size   = 512
+
+  environment {
+    variables = {
+      ENV           = var.env
+      JOB_QUEUE_URL = aws_sqs_queue.job_queue.id
+      # (other env vars required by your container)
+    }
+  }
+
+  tags = {
+    Environment = var.env
+    Name        = "rest-backend-${var.env}"
+  }
+}
+
+
+# Grant ALB permission to invoke this Lambda
+resource "aws_lambda_permission" "allow_alb_invoke" {
+  statement_id  = "AllowExecutionFromALB"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.rest_backend.function_name
+  principal     = "elasticloadbalancing.amazonaws.com"
+  source_arn    = aws_lb_target_group.lambda_tg.arn
+}
+
+# Attach the REST backend Lambda to the ALB target group
+resource "aws_lb_target_group_attachment" "rest_backend_attach" {
+  target_group_arn = aws_lb_target_group.lambda_tg.arn
+  target_id        = aws_lambda_function.rest_backend.arn
+}
+
+
+# -------------------------------------------------------
+# 8. Job Handler Lambda (Container) & SQS Event Mapping
+# -------------------------------------------------------
+resource "aws_lambda_function" "job_handler" {
+  function_name = "job-handler-${var.env}"
+  package_type  = "Image"
+  image_uri     = var.lambda_image_uri
+  role          = aws_iam_role.lambda_exec.arn
+  timeout       = 900
+  memory_size   = 1024
+
+  environment {
+    variables = {
+      ENV           = var.env
+      JOB_QUEUE_URL = aws_sqs_queue.job_queue.id
+      # (other env vars required by your container)
+    }
+  }
+
+  tags = {
+    Environment = var.env
+    Name        = "job-handler-${var.env}"
+  }
+}
+
+resource "aws_iam_role_policy" "lambda_sqs_access" {
+  name = "LambdaSQSPollPolicy-${var.env}"
+  role = aws_iam_role.lambda_exec.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid    = "AllowSQSPolling"
+        Effect = "Allow"
+        Action = [
+          "sqs:SendMessage",
+          "sqs:ReceiveMessage",
+          "sqs:DeleteMessage",
+          "sqs:GetQueueAttributes",
+          "sqs:ChangeMessageVisibility"
+        ]
+        Resource = aws_sqs_queue.job_queue.arn
+      }
+    ]
+  })
+}
+
+# Event source mapping: SQS → job_handler Lambda
+resource "aws_lambda_event_source_mapping" "job_queue_to_lambda" {
+  event_source_arn = aws_sqs_queue.job_queue.arn
+  function_name    = aws_lambda_function.job_handler.arn
+  batch_size       = 10
+  enabled          = true
+}
+
+data "aws_secretsmanager_secret" "backend" {
+  name = "backend"
+}
+
+resource "aws_iam_role_policy" "lambda_secrets_access" {
+  name = "LambdaSecretsAccess-${var.env}"
+  role = aws_iam_role.lambda_exec.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid    = "AllowDescribeBackendSecret"
+        Effect = "Allow"
+        Action = [
+          "secretsmanager:DescribeSecret"
+        ]
+        Resource = data.aws_secretsmanager_secret.backend.arn
+      },
+
+      {
+        Sid    = "AllowGetBackendSecretValue"
+        Effect = "Allow"
+        Action = [
+          "secretsmanager:GetSecretValue"
+        ]
+        Resource = data.aws_secretsmanager_secret.backend.arn
+      }
+    ]
+  })
+}
+
+
 output "github_actions_role_arn" {
   description = "ARN of the IAM Role which GitHub Actions will assume via OIDC"
   value       = aws_iam_role.github_actions_oidc.arn
@@ -175,4 +321,9 @@ output "api_ecr_repository_url" {
 
 output "alb_dns" {
   value = aws_lb.api_lb.dns_name
+}
+
+output "sqs_queue_url" {
+  description = "URL of the SQS job queue"
+  value       = aws_sqs_queue.job_queue.id
 }

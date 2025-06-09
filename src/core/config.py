@@ -52,14 +52,12 @@ def get_secret_cached(secret_id: str) -> MutableMapping[str, str]:
 
 
 def parse_dotenv(os_environ: MutableMapping[str, str] = os.environ) -> Config:
+    env: Env = Env(os_environ.get("ENV"))
     config: dict[str, str | None] = {}
-    if os_environ.get("ENV"):
-        env: Env = Env(os_environ.get("ENV"))
-        if env in [Env.LOCAL_TEST, Env.LOCAL_DEV]:
-            config.update(dotenv_values(f"dotenv/{env.value}.env"))
-            return Config.model_validate(config)
-
-    config.update(get_secret_cached("backend"))
+    if env in [Env.LOCAL_TEST, Env.LOCAL_DEV]:
+        config.update(dotenv_values(f"dotenv/{env.value}.env"))
+    else:
+        config.update(get_secret_cached("backend"))
     return Config.model_validate(config)
 
 

@@ -1,7 +1,7 @@
 variable "aws_region" {
-    description = "AWS region to deploy"
-    type        = string
-    default     = "us-east-1"
+  description = "AWS region to deploy"
+  type        = string
+  default     = "us-east-1"
 }
 
 variable "env" {
@@ -21,5 +21,20 @@ variable "github_repository" {
 
 variable "github_branch" {
   description = "Branch in GitHub whose workflows may assume the role (e.g. main)"
+  type        = string
+}
+
+variable "lambda_image_uri" {
+  description = "Full ECR image URI (including tag or digest) for both Lambdas"
+  type        = string
+}
+
+variable "route53_assume_role_arn" {
+  description = "ARN of the IAM role in the main account with Route53 permissions"
+  type        = string
+}
+
+variable "route53_external_id" {
+  description = "External ID of the assumed role in main account with Route53 permissions"
   type        = string
 }

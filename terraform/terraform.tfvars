@@ -1,12 +1,15 @@
 # terraform.tfvars
 
 # AWS region where resources will be created
-aws_region       = "us-east-1"
+aws_region = "us-east-1"
 
 # Deployment environment (used to namespace resources)
-env              = "dev"
+env = "dev"
 
 # GitHub repository details for OIDC trust policy
-github_owner     = "jz2575"
+github_owner      = "jz2575"
 github_repository = "truck-backend"
-github_branch    = "main"
+github_branch     = "main"
+
+route53_assume_role_arn = "arn:aws:iam::047719638913:role/Assume_ManagedRoute53"
+route53_external_id     = "route53-cross-123"
