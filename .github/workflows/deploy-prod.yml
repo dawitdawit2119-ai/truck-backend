@@ -1,0 +1,74 @@
+permissions:
+  contents: read
+  id-token: write
+
+on:
+  push:
+    branches:
+      - production
+
+env:
+  TF_WORKING_DIR: "./terraform_prod"    # production Terraform directory
+  TF_VAR_env:    "prod"                 # or use a secret/$ENV if you have multiple envs
+  TF_VAR_aws_region: "us-east-1"
+
+jobs:
+  build_and_push:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v3
+
+      - name: Configure AWS credentials via OIDC
+        id: configure-aws-creds
+        uses: aws-actions/configure-aws-credentials@v2
+        with:
+          role-to-assume: ${{ secrets.AWS_OIDC_ROLE_ARN_PROD }}
+          aws-region: us-east-1
+
+      - name: Log in to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v1
+        with: 
+          mask-password: true
+      - name: Build and Push
+        run: |
+          LAST_IMAGE_ID=$(aws ecr describe-images --repository-name backend-prod --query 'sort_by(imageDetails,& imagePushedAt)[-1].imageDigest' --output text)
+          echo "Last image: $LAST_IMAGE_ID"
+          docker pull "${{ steps.login-ecr.outputs.registry }}/backend-prod@${LAST_IMAGE_ID}" || true
+          if [ -n "${LAST_IMAGE_ID}" ]; then
+            echo "Using cache-from digest: $LAST_IMAGE_ID"
+            CACHE_ARG="--cache-from ${{ steps.login-ecr.outputs.registry }}/backend-prod@${LAST_IMAGE_ID}"
+          else
+            echo "No previous image digest found; building without cache"
+            CACHE_ARG=""
+          fi
+          echo "Cache arg: $CACHE_ARG"
+          echo "Build started on $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          echo "Building the Docker image..."
+          IMAGE_URI="${{ steps.login-ecr.outputs.registry }}/backend-prod:${GITHUB_SHA::7}"
+          docker build -t "$IMAGE_URI" -f Dockerfile.lambda . $CACHE_ARG
+          docker tag $IMAGE_URI $IMAGE_URI
+          echo "Build completed on $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          echo "Pushing the Docker image..."
+          echo "Image URI: $IMAGE_URI"
+          docker images
+          docker push "$IMAGE_URI"
+          echo "IMAGE_URI=$IMAGE_URI" >> $GITHUB_ENV
+      - name: Setup Terraform CLI
+        uses: hashicorp/setup-terraform@v2
+        with:
+          terraform_version: "1.12.1"
+      
+      - name: Terraform Init
+        working-directory: ${{ env.TF_WORKING_DIR }}
+        run: |
+          echo "WORKING_DIR=$TF_WORKING_DIR"
+          terraform init -input=false
+
+      - name: Terraform Apply
+        working-directory: ${{ env.TF_WORKING_DIR }}
+        run: |
+          echo "IMAGE_URI=${{ env.IMAGE_URI }}"
+          terraform apply -auto-approve \
+            -var="lambda_image_uri=${{ env.IMAGE_URI }}"
