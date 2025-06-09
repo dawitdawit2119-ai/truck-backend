@@ -96,8 +96,8 @@ resource "aws_iam_role" "github_actions_oidc" {
   })
 }
 
-resource "aws_iam_role_policy" "github_actions_ecr_policy" {
-  name = "GitHubActionsECRPolicy-${var.env}"
+resource "aws_iam_role_policy" "github_actions_policy" {
+  name = "GitHubActionsPolicy-${var.env}"
   role = aws_iam_role.github_actions_oidc.id
 
   policy = jsonencode({
@@ -125,6 +125,24 @@ resource "aws_iam_role_policy" "github_actions_ecr_policy" {
           "ecr:GetDownloadUrlForLayer"
         ]
         Resource = "arn:aws:ecr:${var.aws_region}:${data.aws_caller_identity.current.account_id}:repository/${aws_ecr_repository.backend.name}"
+      },
+      {
+        Sid = "AllowListStateBucket"
+        Effect = "Allow"
+        Action = [
+          "s3:ListBucket"
+        ]
+        Resource = "arn:aws:s3:::wetruck-dev-terraform"    # your state bucket name
+      },
+      {
+        Sid = "AllowReadWriteStateObjects"
+        Effect = "Allow"
+        Action = [
+          "s3:GetObject",
+          "s3:PutObject",
+          "s3:DeleteObject"
+        ]
+        Resource = "arn:aws:s3:::wetruck-dev-terraform/backend/*"  # your state key prefix
       }
     ]
   })
@@ -308,6 +326,33 @@ resource "aws_iam_role_policy" "lambda_secrets_access" {
   })
 }
 
+resource "aws_iam_role_policy" "lambda_s3_access" {
+  name = "LambdaS3Access-${var.env}"
+  role = aws_iam_role.lambda_exec.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid    = "AllowListBucket"
+        Effect = "Allow"
+        Action = [
+          "s3:ListBucket"
+        ]
+        Resource = "arn:aws:s3:::wetruck-dev-docs"
+      },
+      {
+        Sid    = "AllowGetPutObjects"
+        Effect = "Allow"
+        Action = [
+          "s3:GetObject",
+          "s3:PutObject"
+        ]
+        Resource = "arn:aws:s3:::wetruck-dev-docs/*"
+      }
+    ]
+  })
+}
 
 output "github_actions_role_arn" {
   description = "ARN of the IAM Role which GitHub Actions will assume via OIDC"
