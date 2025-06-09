@@ -13,7 +13,7 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
           "iam:ListRolePolicies",
           "iam:GetRolePolicy"
         ]
-        Resource = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/lambda-exec-role-${var.env}"
+        Resource = aws_iam_role.lambda_exec.arn
       },
       {
         Sid    = "AllowManageLambdaExecRole"
@@ -28,7 +28,7 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
           "iam:PutRolePolicy",
           "iam:DeleteRolePolicy"
         ]
-        Resource = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/lambda-exec-role-${var.env}"
+        Resource = aws_iam_role.lambda_exec.arn
       },
       {
         Sid    = "ACMManagement"
@@ -41,7 +41,7 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
           "acm:AddTagsToCertificate",
           "acm:RemoveTagsFromCertificate"
         ]
-        Resource = ""
+        Resource = aws_acm_certificate.wetruck_ai.arn
       },
       {
         Sid    = "Route53Changes"
@@ -67,7 +67,7 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
           "elasticloadbalancing:CreateRule",
           "elasticloadbalancing:DeleteRule"
         ]
-        Resource = ""
+        Resource = aws_lb.api_lb.arn
       },
       {
         Sid    = "ELBDescribe"
@@ -81,7 +81,7 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
           "ec2:DescribeSubnets",
           "ec2:DescribeVpcs"
         ]
-        Resource = "*"
+        Resource = data.aws_vpc.default.arn
       },
       {
         Sid      = "AllowReadOIDCProvider"
