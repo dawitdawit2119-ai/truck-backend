@@ -122,27 +122,28 @@ resource "aws_iam_role_policy" "github_actions_policy" {
           "ecr:PutImage",
           "ecr:DescribeImages",
           "ecr:BatchGetImage",
-          "ecr:GetDownloadUrlForLayer"
+          "ecr:GetDownloadUrlForLayer",
+          "ecr:DescribeRepositories"
         ]
         Resource = "arn:aws:ecr:${var.aws_region}:${data.aws_caller_identity.current.account_id}:repository/${aws_ecr_repository.backend.name}"
       },
       {
-        Sid = "AllowListStateBucket"
+        Sid    = "AllowListStateBucket"
         Effect = "Allow"
         Action = [
           "s3:ListBucket"
         ]
-        Resource = "arn:aws:s3:::wetruck-dev-terraform"    # your state bucket name
+        Resource = "arn:aws:s3:::wetruck-dev-terraform" # your state bucket name
       },
       {
-        Sid = "AllowReadWriteStateObjects"
+        Sid    = "AllowReadWriteStateObjects"
         Effect = "Allow"
         Action = [
           "s3:GetObject",
           "s3:PutObject",
           "s3:DeleteObject"
         ]
-        Resource = "arn:aws:s3:::wetruck-dev-terraform/backend/*"  # your state key prefix
+        Resource = "arn:aws:s3:::wetruck-dev-terraform/backend/*" # your state key prefix
       }
     ]
   })
