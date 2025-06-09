@@ -59,20 +59,20 @@ jobs:
           IMAGE_URI="${{ steps.login-ecr.outputs.registry }}/backend-dev:${LAST_IMAGE_ID}"
           echo "Image URI: $IMAGE_URI"
           # echo "IMAGE_URI=$IMAGE_URI" >> $GITHUB_ENV
-      # - name: Setup Terraform CLI
-      #   uses: hashicorp/setup-terraform@v2
-      #   with:
-      #     terraform_version: "1.12.1"
+      - name: Setup Terraform CLI
+        uses: hashicorp/setup-terraform@v2
+        with:
+          terraform_version: "1.12.1"
       
-      # - name: Terraform Init
-      #   working-directory: ${{ env.TF_WORKING_DIR }}
-      #   run: |
-      #     echo "WORKING_DIR=$TF_WORKING_DIR"
-      #     terraform init -input=false
+      - name: Terraform Init
+        working-directory: ${{ env.TF_WORKING_DIR }}
+        run: |
+          echo "WORKING_DIR=$TF_WORKING_DIR"
+          terraform init -input=false
 
-      # - name: Terraform Apply
-      #   working-directory: ${{ env.TF_WORKING_DIR }}
-      #   run: |
-      #     echo "IMAGE_URI=${{ env.IMAGE_URI }}"
-      #     terraform apply -auto-approve \
-      #       -var="lambda_image_uri=${{ env.IMAGE_URI }}" \
+      - name: Terraform Apply
+        working-directory: ${{ env.TF_WORKING_DIR }}
+        run: |
+          echo "IMAGE_URI=${{ env.IMAGE_URI }}"
+          terraform apply -auto-approve \
+            -var="lambda_image_uri=${{ env.IMAGE_URI }}"
