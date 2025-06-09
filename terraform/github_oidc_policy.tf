@@ -188,9 +188,9 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
 
       # Lambda: allow reading function definitions
       {
-        Sid      = "AllowLambdaGetFunction"
-        Effect   = "Allow"
-        Action   = ["lambda:GetFunction", "lambda:GetFunctionConfiguration", "lambda:ListVersionsByFunction"]
+        Sid    = "AllowLambdaGetFunction"
+        Effect = "Allow"
+        Action = ["lambda:GetFunction", "lambda:GetFunctionConfiguration", "lambda:ListVersionsByFunction"]
         Resource = [
           aws_lambda_function.rest_backend.arn,
           aws_lambda_function.job_handler.arn
@@ -201,7 +201,7 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Sid      = "AllowELBDescribeLoadBalancerAttributes"
         Effect   = "Allow"
         Action   = ["elasticloadbalancing:DescribeLoadBalancerAttributes"]
-        Resource = aws_lb.api_lb.arn
+        Resource = "*"
       },
 
       # Allow describing TG attributes
@@ -209,7 +209,7 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Sid      = "AllowELBDescribeTargetGroupAttributes"
         Effect   = "Allow"
         Action   = ["elasticloadbalancing:DescribeTargetGroupAttributes"]
-        Resource = aws_lb_target_group.lambda_tg.arn
+        Resource = "*"
       },
 
       # Allow listing inline policies on the OIDC role
@@ -225,9 +225,8 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Sid      = "AllowLambdaGetEventSourceMapping"
         Effect   = "Allow"
         Action   = ["lambda:GetEventSourceMapping"]
-        Resource = "arn:aws:lambda:${var.aws_region}:${data.aws_caller_identity.current.account_id}:event-source-mapping/${aws_lambda_event_source_mapping.job_queue_to_lambda.id}"
-      },
-
+        Resource = "*"
+      }
     ]
   })
 }

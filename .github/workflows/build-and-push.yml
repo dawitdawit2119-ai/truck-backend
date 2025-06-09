@@ -58,7 +58,7 @@ jobs:
           LAST_IMAGE_ID=`aws ecr describe-images --repository-name backend-dev --output text --query 'sort_by(imageDetails,& imagePushedAt)[*].imageTags[*]' | tr '\t' '\n' | tail -1`
           IMAGE_URI="${{ steps.login-ecr.outputs.registry }}/backend-dev:${LAST_IMAGE_ID}"
           echo "Image URI: $IMAGE_URI"
-          # echo "IMAGE_URI=$IMAGE_URI" >> $GITHUB_ENV
+          echo "IMAGE_URI=$IMAGE_URI" >> $GITHUB_ENV
       - name: Setup Terraform CLI
         uses: hashicorp/setup-terraform@v2
         with:
