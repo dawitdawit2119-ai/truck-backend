@@ -178,6 +178,32 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Action   = ["secretsmanager:GetResourcePolicy"]
         Resource = data.aws_secretsmanager_secret.backend.arn
       },
+      # EC2: allow reading VPC attributes
+      {
+        Sid      = "AllowEC2DescribeVpcAttribute"
+        Effect   = "Allow"
+        Action   = ["ec2:DescribeVpcAttribute"]
+        Resource = "*"
+      },
+
+      # IAM: allow listing inline policies on your OIDC role
+      {
+        Sid      = "AllowIAMListRolePoliciesOnOIDC"
+        Effect   = "Allow"
+        Action   = ["iam:ListRolePolicies"]
+        Resource = aws_iam_role.github_actions_oidc.arn
+      },
+
+      # Lambda: allow reading function definitions
+      {
+        Sid      = "AllowLambdaGetFunction"
+        Effect   = "Allow"
+        Action   = ["lambda:GetFunction", "lambda:GetFunctionConfiguration"]
+        Resource = [
+          aws_lambda_function.rest_backend.arn,
+          aws_lambda_function.job_handler.arn
+        ]
+      }
     ]
   })
 }
