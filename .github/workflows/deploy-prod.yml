@@ -53,7 +53,8 @@ jobs:
           # echo "Pushing the Docker image..."
           # echo "Image URI: $IMAGE_URI"
           # docker push "$IMAGE_URI"
-          # echo "IMAGE_URI=$IMAGE_URI" >> $GITHUB_ENV
+          IMAGE_URI="707843606181.dkr.ecr.af-south-1.amazonaws.com/backend-prod:b08317e"
+          echo "IMAGE_URI=$IMAGE_URI" >> $GITHUB_ENV
       - name: Setup Terraform CLI
         uses: hashicorp/setup-terraform@v2
         with:
@@ -70,5 +71,4 @@ jobs:
         run: |
           echo "IMAGE_URI=${{ env.IMAGE_URI }}"
           terraform apply -auto-approve \
-            # -var="lambda_image_uri=${{ env.IMAGE_URI }}"
-            -var="lambda_image_uri=707843606181.dkr.ecr.af-south-1.amazonaws.com/backend-prod:b08317e"
+            -var="lambda_image_uri=${{ env.IMAGE_URI }}"
