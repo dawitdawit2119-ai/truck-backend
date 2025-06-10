@@ -5,7 +5,7 @@ permissions:
 on:
   push:
     branches:
-      - development
+      - main
 
 env:
   TF_WORKING_DIR: "./terraform"         # adjust if your .tf files live elsewhere
