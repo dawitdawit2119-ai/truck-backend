@@ -77,8 +77,7 @@ resource "aws_iam_role" "github_actions_oidc" {
           StringLike = {
             # Only workflows from the specified repo/branch can assume this role:
             "token.actions.githubusercontent.com:sub" = [
-              "repo:${var.github_owner}/${var.github_repository}:ref:refs/heads/${var.github_branch}",
-              "repo:${var.github_owner}/${var.github_repository}:environment:${var.github_branch}"
+              "repo:${var.github_owner}/${var.github_repository}:ref:refs/heads/development"
             ]
           }
           StringEquals = {
