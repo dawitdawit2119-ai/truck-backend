@@ -33,7 +33,10 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
           fetch-depth: 0
           ref: ${{ github.event.inputs.ref }}
-
+      - name: Setup git config
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "<>"
       - name: Merge and push
         run: |
           git checkout "${{ github.event.inputs.stack }}"
