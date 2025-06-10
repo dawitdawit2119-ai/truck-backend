@@ -24,7 +24,7 @@ jobs:
         uses: aws-actions/configure-aws-credentials@v2
         with:
           role-to-assume: ${{ secrets.AWS_OIDC_ROLE_ARN_DEV }}
-          aws-region: us-east-1
+          aws-region: ${{ env.TF_VAR_aws_region }}
 
       - name: Log in to Amazon ECR
         id: login-ecr
