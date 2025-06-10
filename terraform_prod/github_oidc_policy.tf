@@ -239,24 +239,7 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Sid     = "BucketManagement"
         Effect  = "Allow"
         Action  = [
-          "s3:CreateBucket",
-          "s3:DeleteBucket",
-          "s3:ListAllMyBuckets",
-          "s3:GetBucketLocation",
-          "s3:ListBucket",
-          "s3:ListBucketVersions",
-          "s3:ListBucketMultipartUploads",
-          "s3:GetBucketVersioning",
-          "s3:PutBucketVersioning",
-          "s3:GetBucketAcl",
-          "s3:PutBucketAcl",
-          "s3:GetBucketPolicy",
-          "s3:PutBucketPolicy",
-          "s3:GetBucketTagging",
-          "s3:PutBucketTagging",
-          "s3:GetBucketCORS",
-          "s3:GetBucketWebsite",
-          "s3:GetBucketRequestPayment"
+          "s3:*"
         ]
         Resource = aws_s3_bucket.docs_bucket.arn
       }
