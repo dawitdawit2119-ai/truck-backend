@@ -53,6 +53,7 @@ jobs:
           echo "Pushing the Docker image..."
           echo "Image URI: $IMAGE_URI"
           docker push "$IMAGE_URI"
+          echo "IMAGE_URI=$IMAGE_URI" >> $GITHUB_ENV
           
       - name: Setup Terraform CLI
         uses: hashicorp/setup-terraform@v2
