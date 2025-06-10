@@ -41,5 +41,9 @@ resource "aws_lb_listener_rule" "catch_all" {
     target_group_arn = aws_lb_target_group.lambda_tg.arn
   }
 
-  condition {}
+  condition {
+    path_pattern {
+      values = ["/*"]
+    }
+  }
 }

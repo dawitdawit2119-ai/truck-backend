@@ -4,10 +4,10 @@ data "aws_route53_zone" "wetruck" {
   private_zone = false
 }
 
-resource "aws_route53_record" "dev_api" {
+resource "aws_route53_record" "api" {
   provider = aws.main
   zone_id  = data.aws_route53_zone.wetruck.zone_id
-  name     = "${var.env}-api.wetruck.ai"
+  name     = "api.wetruck.ai"
   type     = "A"
 
   alias {

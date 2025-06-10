@@ -5,12 +5,12 @@ permissions:
 on:
   push:
     branches:
-      - production
+      - main
 
 env:
   TF_WORKING_DIR: "./terraform_prod"    # production Terraform directory
   TF_VAR_env:    "prod"                 # or use a secret/$ENV if you have multiple envs
-  TF_VAR_aws_region: "us-east-1"
+  TF_VAR_aws_region: "af-south-1"
 
 jobs:
   build_and_push:
@@ -18,7 +18,7 @@ jobs:
     steps:
       - name: Check out code
         uses: actions/checkout@v3
-
+        
       - name: Configure AWS credentials via OIDC
         id: configure-aws-creds
         uses: aws-actions/configure-aws-credentials@v2

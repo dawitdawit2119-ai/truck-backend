@@ -1,7 +1,7 @@
 variable "aws_region" {
   description = "AWS region to deploy"
   type        = string
-  default     = "us-east-1"
+  default     = "af-south-1"
 }
 
 variable "env" {

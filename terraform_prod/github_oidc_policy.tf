@@ -28,7 +28,7 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
           "iam:PutRolePolicy",
           "iam:DeleteRolePolicy"
         ]
-        Resource = aws_iam_role.lambda_exec.arn
+        Resource = "*"
       },
       {
         Sid    = "ACMManagement"
@@ -93,7 +93,7 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Sid      = "AllowReadSQSQueue"
         Effect   = "Allow"
         Action   = ["sqs:GetQueueAttributes"]
-        Resource = aws_sqs_queue.job_queue.arn
+        Resource = "*"
       },
       {
         Sid      = "AllowDescribeSMSecret"
@@ -144,7 +144,7 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Sid      = "AllowIAMGetLambdaExecRole"
         Effect   = "Allow"
         Action   = ["iam:GetRole"]
-        Resource = aws_iam_role.lambda_exec.arn
+        Resource = "*"
       },
 
       # Allow listing attached policies on the Lambda exec role
@@ -152,7 +152,7 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Sid      = "AllowIAMListAttachedRolePolicies"
         Effect   = "Allow"
         Action   = ["iam:ListAttachedRolePolicies"]
-        Resource = aws_iam_role.lambda_exec.arn
+        Resource = "*"
       },
 
       # Allow listing tags on the SQS queue
@@ -160,7 +160,7 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Sid      = "AllowSQSListQueueTags"
         Effect   = "Allow"
         Action   = ["sqs:ListQueueTags"]
-        Resource = aws_sqs_queue.job_queue.arn
+        Resource = "*"
       },
 
       # Allow reading the resource policy on your secret
@@ -185,17 +185,7 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Action   = ["iam:ListRolePolicies"]
         Resource = aws_iam_role.github_actions_oidc.arn
       },
-
-      # Lambda: allow reading function definitions
-      {
-        Sid    = "AllowLambdaGetFunction"
-        Effect = "Allow"
-        Action = ["lambda:GetFunction", "lambda:GetFunctionConfiguration", "lambda:ListVersionsByFunction"]
-        Resource = [
-          aws_lambda_function.rest_backend.arn,
-          aws_lambda_function.job_handler.arn
-        ]
-      },
+      
       # Allow describing ALB attributes
       {
         Sid      = "AllowELBDescribeLoadBalancerAttributes"
@@ -233,6 +223,28 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Effect   = "Allow"
         Action   = ["iam:PutRolePolicy"]
         Resource = aws_iam_role.github_actions_oidc.arn
+      },
+      {
+        Sid     = "BucketManagement"
+        Effect  = "Allow"
+        Action  = [
+          "s3:CreateBucket",
+          "s3:DeleteBucket",
+          "s3:ListAllMyBuckets",
+          "s3:GetBucketLocation",
+          "s3:ListBucket",
+          "s3:ListBucketVersions",
+          "s3:ListBucketMultipartUploads",
+          "s3:GetBucketVersioning",
+          "s3:PutBucketVersioning",
+          "s3:GetBucketAcl",
+          "s3:PutBucketAcl",
+          "s3:GetBucketPolicy",
+          "s3:PutBucketPolicy",
+          "s3:GetBucketTagging",
+          "s3:PutBucketTagging"
+        ]
+        Resource = aws_s3_bucket.docs_bucket.arn
       }
     ]
   })

@@ -1,7 +1,7 @@
 # terraform.tfvars
 
 # AWS region where resources will be created
-aws_region = "us-east-1"
+aws_region = "af-south-1"
 
 # Deployment environment (used to namespace resources)
 env = "prod"

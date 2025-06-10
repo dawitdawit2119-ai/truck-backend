@@ -14,3 +14,7 @@ data "aws_subnets" "public" {
 }
 
 data "aws_caller_identity" "current" {}
+
+data "aws_secretsmanager_secret" "backend" {
+  name = "backend"
+}
