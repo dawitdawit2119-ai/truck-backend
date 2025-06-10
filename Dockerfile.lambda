@@ -7,7 +7,8 @@ RUN apt-get update && \
     make \
     cmake \
     unzip \
-    libcurl4-openssl-dev
+    libcurl4-openssl-dev \
+    && rm -rf /var/lib/apt/lists/*
 
 ARG FUNCTION_DIR
 RUN mkdir -p ${FUNCTION_DIR}
@@ -17,7 +18,8 @@ RUN pip install --target ${FUNCTION_DIR} awslambdaric
 FROM python:3.11
 
 RUN apt-get update && apt-get upgrade --yes
-RUN apt-get install poppler-utils -y
+RUN apt-get install poppler-utils -y \
+    && rm -rf /var/lib/apt/lists/*
 
 ENV POETRY_VIRTUALENVS_CREATE=false \
     POETRY_VERSION=1.8.3 \

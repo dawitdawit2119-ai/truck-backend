@@ -80,3 +80,8 @@ docker start my-nginx
 ```bash
 poetry run isort src && poetry run black src && poetry run flake8 src && poetry run mypy src
 ```
+
+## Terraform Deployments
+
+- Development infrastructure resides in `terraform/` and is applied via the `deploy-dev.yml` workflow.
+- Production infrastructure lives in `terraform_prod/` and is applied via the new `deploy-prod.yml` workflow.

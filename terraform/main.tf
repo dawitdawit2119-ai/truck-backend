@@ -248,7 +248,7 @@ resource "aws_lambda_function" "job_handler" {
   image_uri     = var.lambda_image_uri
   role          = aws_iam_role.lambda_exec.arn
   timeout       = 900
-  memory_size   = 1024
+  memory_size   = 512
 
   environment {
     variables = {
@@ -293,10 +293,6 @@ resource "aws_lambda_event_source_mapping" "job_queue_to_lambda" {
   function_name    = aws_lambda_function.job_handler.arn
   batch_size       = 10
   enabled          = true
-}
-
-data "aws_secretsmanager_secret" "backend" {
-  name = "backend"
 }
 
 resource "aws_iam_role_policy" "lambda_secrets_access" {
