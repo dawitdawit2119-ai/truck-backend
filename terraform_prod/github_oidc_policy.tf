@@ -254,7 +254,9 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
           "s3:PutBucketPolicy",
           "s3:GetBucketTagging",
           "s3:PutBucketTagging",
-          "s3:GetBucketCORS"
+          "s3:GetBucketCORS",
+          "s3:GetBucketWebsite",
+          "s3:GetBucketRequestPayment"
         ]
         Resource = aws_s3_bucket.docs_bucket.arn
       }

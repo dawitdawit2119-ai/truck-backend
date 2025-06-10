@@ -52,7 +52,6 @@ jobs:
           echo "Build completed on $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           echo "Pushing the Docker image..."
           echo "Image URI: $IMAGE_URI"
-          docker images
           docker push "$IMAGE_URI"
           echo "IMAGE_URI=$IMAGE_URI" >> $GITHUB_ENV
       - name: Setup Terraform CLI
