@@ -1,26 +1,51 @@
 permissions:
-  contents: read
+  contents: write    # needed to push back to production branch
   id-token: write
 
 on:
-  push:
-    branches:
-      - production
-
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch to merge into production and deploy"
+        required: true
+        default: "development"
+      stack:
+        description: "Stack to deploy"
+        required: true
+        default: "production"
+      force:
+        description: "Override existing branch (yes if descired)"
+        required: false
+        default: "no"
 env:
-  TF_WORKING_DIR: "./terraform_prod"    # production Terraform directory
-  TF_VAR_env:    "prod"                 # or use a secret/$ENV if you have multiple envs
+  TF_WORKING_DIR: "./terraform_prod"
+  TF_VAR_env:    "prod"
   TF_VAR_aws_region: "af-south-1"
 
 jobs:
-  build_and_push:
+  update_and_deploy:
     runs-on: ubuntu-latest
+
     steps:
-      - name: Check out code
+      - name: Checkout code
         uses: actions/checkout@v3
-        
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+          ref: ${{ github.event.inputs.ref }}
+
+      - name: Merge and push
+        run: |
+          git checkout "${{ github.event.inputs.stack }}"
+          git merge "${{ github.event.inputs.ref }}" --no-ff --commit \
+            -m "chore: merge '${{ github.event.inputs.ref }}' into ${{ github.event.inputs.stack }}"
+          if [ "${{ github.event.inputs.force }}" = "yes" ]; then
+            git push origin --force-with-lease "${{ github.event.inputs.stack }}"
+          else
+            git push origin "${{ github.event.inputs.stack }}"
+          fi
+
       - name: Configure AWS credentials via OIDC
-        id: configure-aws-creds
         uses: aws-actions/configure-aws-credentials@v2
         with:
           role-to-assume: ${{ secrets.AWS_OIDC_ROLE_ARN_PROD }}
@@ -29,46 +54,35 @@ jobs:
       - name: Log in to Amazon ECR
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@v1
-        with: 
-          mask-password: true
-      - name: Build and Push
-        run: |
-          LAST_IMAGE_ID=$(aws ecr describe-images --repository-name backend-prod --query 'sort_by(imageDetails,& imagePushedAt)[-1].imageDigest' --output text)
-          echo "Last image: $LAST_IMAGE_ID"
-          docker pull "${{ steps.login-ecr.outputs.registry }}/backend-prod@${LAST_IMAGE_ID}" || true
-          if [ -n "${LAST_IMAGE_ID}" ]; then
-            echo "Using cache-from digest: $LAST_IMAGE_ID"
-            CACHE_ARG="--cache-from ${{ steps.login-ecr.outputs.registry }}/backend-prod@${LAST_IMAGE_ID}"
-          else
-            echo "No previous image digest found; building without cache"
-            CACHE_ARG=""
-          fi
-          echo "Cache arg: $CACHE_ARG"
-          echo "Build started on $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          echo "Building the Docker image..."
-          IMAGE_URI="${{ steps.login-ecr.outputs.registry }}/backend-prod:${GITHUB_SHA::7}"
-          docker build -t "$IMAGE_URI" -f Dockerfile.lambda . $CACHE_ARG
-          docker tag $IMAGE_URI $IMAGE_URI
-          echo "Build completed on $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          echo "Pushing the Docker image..."
-          echo "Image URI: $IMAGE_URI"
-          docker push "$IMAGE_URI"
-          echo "IMAGE_URI=$IMAGE_URI" >> $GITHUB_ENV
-          
-      - name: Setup Terraform CLI
-        uses: hashicorp/setup-terraform@v2
         with:
-          terraform_version: "1.12.1"
-      
-      - name: Terraform Init
-        working-directory: ${{ env.TF_WORKING_DIR }}
-        run: |
-          echo "WORKING_DIR=$TF_WORKING_DIR"
-          terraform init -input=false
+          mask-password: true
 
-      - name: Terraform Apply
-        working-directory: ${{ env.TF_WORKING_DIR }}
-        run: |
-          echo "IMAGE_URI=${{ env.IMAGE_URI }}"
-          terraform apply -auto-approve \
-            -var="lambda_image_uri=${{ env.IMAGE_URI }}"
+      # - name: Build and Push Docker image
+      #   run: |
+      #     LAST_IMAGE_ID=$(aws ecr describe-images \
+      #       --repository-name backend-prod \
+      #       --query 'sort_by(imageDetails,& imagePushedAt)[-1].imageDigest' \
+      #       --output text)
+      #     docker pull "${{ steps.login-ecr.outputs.registry }}/backend-prod@${LAST_IMAGE_ID}" || true
+      #     if [ -n "${LAST_IMAGE_ID}" ]; then
+      #       CACHE_ARG="--cache-from ${{ steps.login-ecr.outputs.registry }}/backend-prod@${LAST_IMAGE_ID}"
+      #     else
+      #       CACHE_ARG=""
+      #     fi
+      #     IMAGE_URI="${{ steps.login-ecr.outputs.registry }}/backend-prod:${GITHUB_SHA::7}"
+      #     docker build -t "$IMAGE_URI" -f Dockerfile.lambda . $CACHE_ARG
+      #     docker tag $IMAGE_URI $IMAGE_URI
+      #     docker push "$IMAGE_URI"
+      #     echo "IMAGE_URI=$IMAGE_URI" >> $GITHUB_ENV
+      # - name: Setup Terraform CLI
+      #   uses: hashicorp/setup-terraform@v2
+      #   with:
+      #     terraform_version: "1.12.1"
+      # - name: Terraform Init
+      #   working-directory: ${{ env.TF_WORKING_DIR }}
+      #   run: terraform init -input=false
+
+      # - name: Terraform Apply
+      #   working-directory: ${{ env.TF_WORKING_DIR }}
+      #   run: terraform apply -auto-approve \
+      #        -var="lambda_image_uri=${{ env.IMAGE_URI }}"
