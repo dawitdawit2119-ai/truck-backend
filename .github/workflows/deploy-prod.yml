@@ -47,24 +47,24 @@ jobs:
           else
             git push origin "${{ github.event.inputs.stack }}"
           fi
-      - name: Debug GitHub OIDC token
-        run: |
-          apt-get update && apt-get install -y jq
-          # 1) Fetch the raw OIDC JWT from GitHub
-          echo "Fetching OIDC token…"
-          TOKEN=$(curl -s \
-            -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" \
-            | jq -r .value)
-          echo "Token: $TOKEN"
+      # - name: Debug GitHub OIDC token
+      #   run: |
+      #     apt-get update && apt-get install -y jq
+      #     # 1) Fetch the raw OIDC JWT from GitHub
+      #     echo "Fetching OIDC token…"
+      #     TOKEN=$(curl -s \
+      #       -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+      #       "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" \
+      #       | jq -r .value)
+      #     echo "Token: $TOKEN"
           
-          # 2) Decode the payload (second part of the JWT)
-          echo "Decoded payload:"
-          PAYLOAD=$(echo "$TOKEN" | cut -d. -f2 | tr '_-' '/+' | sed 's/\\n//g')
-          # Pad base64 if needed:
-          PAD=$((4 - ${#PAYLOAD}%4))
-          if [ $PAD -lt 4 ]; then PAYLOAD="$PAYLOAD$(printf '=%.0s' $(seq 1 $PAD))"; fi
-          echo "$PAYLOAD" | base64 -d | jq .
+      #     # 2) Decode the payload (second part of the JWT)
+      #     echo "Decoded payload:"
+      #     PAYLOAD=$(echo "$TOKEN" | cut -d. -f2 | tr '_-' '/+' | sed 's/\\n//g')
+      #     # Pad base64 if needed:
+      #     PAD=$((4 - ${#PAYLOAD}%4))
+      #     if [ $PAD -lt 4 ]; then PAYLOAD="$PAYLOAD$(printf '=%.0s' $(seq 1 $PAD))"; fi
+      #     echo "$PAYLOAD" | base64 -d | jq .
 
       - name: Configure AWS credentials via OIDC
         uses: aws-actions/configure-aws-credentials@v2
@@ -78,32 +78,32 @@ jobs:
         with:
           mask-password: true
 
-      # - name: Build and Push Docker image
-      #   run: |
-      #     LAST_IMAGE_ID=$(aws ecr describe-images \
-      #       --repository-name backend-prod \
-      #       --query 'sort_by(imageDetails,& imagePushedAt)[-1].imageDigest' \
-      #       --output text)
-      #     docker pull "${{ steps.login-ecr.outputs.registry }}/backend-prod@${LAST_IMAGE_ID}" || true
-      #     if [ -n "${LAST_IMAGE_ID}" ]; then
-      #       CACHE_ARG="--cache-from ${{ steps.login-ecr.outputs.registry }}/backend-prod@${LAST_IMAGE_ID}"
-      #     else
-      #       CACHE_ARG=""
-      #     fi
-      #     IMAGE_URI="${{ steps.login-ecr.outputs.registry }}/backend-prod:${GITHUB_SHA::7}"
-      #     docker build -t "$IMAGE_URI" -f Dockerfile.lambda . $CACHE_ARG
-      #     docker tag $IMAGE_URI $IMAGE_URI
-      #     docker push "$IMAGE_URI"
-      #     echo "IMAGE_URI=$IMAGE_URI" >> $GITHUB_ENV
-      # - name: Setup Terraform CLI
-      #   uses: hashicorp/setup-terraform@v2
-      #   with:
-      #     terraform_version: "1.12.1"
-      # - name: Terraform Init
-      #   working-directory: ${{ env.TF_WORKING_DIR }}
-      #   run: terraform init -input=false
+      - name: Build and Push Docker image
+        run: |
+          LAST_IMAGE_ID=$(aws ecr describe-images \
+            --repository-name backend-prod \
+            --query 'sort_by(imageDetails,& imagePushedAt)[-1].imageDigest' \
+            --output text)
+          docker pull "${{ steps.login-ecr.outputs.registry }}/backend-prod@${LAST_IMAGE_ID}" || true
+          if [ -n "${LAST_IMAGE_ID}" ]; then
+            CACHE_ARG="--cache-from ${{ steps.login-ecr.outputs.registry }}/backend-prod@${LAST_IMAGE_ID}"
+          else
+            CACHE_ARG=""
+          fi
+          IMAGE_URI="${{ steps.login-ecr.outputs.registry }}/backend-prod:${GITHUB_SHA::7}"
+          docker build -t "$IMAGE_URI" -f Dockerfile.lambda . $CACHE_ARG
+          docker tag $IMAGE_URI $IMAGE_URI
+          docker push "$IMAGE_URI"
+          echo "IMAGE_URI=$IMAGE_URI" >> $GITHUB_ENV
+      - name: Setup Terraform CLI
+        uses: hashicorp/setup-terraform@v2
+        with:
+          terraform_version: "1.12.1"
+      - name: Terraform Init
+        working-directory: ${{ env.TF_WORKING_DIR }}
+        run: terraform init -input=false
 
-      # - name: Terraform Apply
-      #   working-directory: ${{ env.TF_WORKING_DIR }}
-      #   run: terraform apply -auto-approve \
-      #        -var="lambda_image_uri=${{ env.IMAGE_URI }}"
+      - name: Terraform Apply
+        working-directory: ${{ env.TF_WORKING_DIR }}
+        run: terraform apply -auto-approve \
+             -var="lambda_image_uri=${{ env.IMAGE_URI }}"
