@@ -1,12 +1,3 @@
-resource "aws_lb" "api_lb" {
-  name               = "api-lb-${var.env}"
-  internal           = false
-  load_balancer_type = "application"
-  subnets            = data.aws_subnets.public.ids
-  security_groups    = [aws_security_group.lb_sg.id]
-}
-
-
 resource "aws_security_group" "lb_sg" {
   # Allows inbound HTTP traffic from anywhere and all outbound traffic
   name        = "lb-sg-${var.env}"

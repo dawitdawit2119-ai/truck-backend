@@ -5,7 +5,7 @@ permissions:
 on:
   push:
     branches:
-      - main
+      - production
 
 env:
   TF_WORKING_DIR: "./terraform_prod"    # production Terraform directory
