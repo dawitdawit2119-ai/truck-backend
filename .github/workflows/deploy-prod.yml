@@ -47,6 +47,24 @@ jobs:
           else
             git push origin "${{ github.event.inputs.stack }}"
           fi
+      - name: Debug GitHub OIDC token
+        run: |
+          apt-get update && apt-get install -y jq
+          # 1) Fetch the raw OIDC JWT from GitHub
+          echo "Fetching OIDC token…"
+          TOKEN=$(curl -s \
+            -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" \
+            | jq -r .value)
+          echo "Token: $TOKEN"
+          
+          # 2) Decode the payload (second part of the JWT)
+          echo "Decoded payload:"
+          PAYLOAD=$(echo "$TOKEN" | cut -d. -f2 | tr '_-' '/+' | sed 's/\\n//g')
+          # Pad base64 if needed:
+          PAD=$((4 - ${#PAYLOAD}%4))
+          if [ $PAD -lt 4 ]; then PAYLOAD="$PAYLOAD$(printf '=%.0s' $(seq 1 $PAD))"; fi
+          echo "$PAYLOAD" | base64 -d | jq .
 
       - name: Configure AWS credentials via OIDC
         uses: aws-actions/configure-aws-credentials@v2
