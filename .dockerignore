@@ -31,3 +31,7 @@ __pycache__/
 # Exclude local IDE/editor config files
 .vscode/
 .idea/
+
+# Exclude terraform files
+terraform/.terraform/*
+terraform_prod/.terraform/*
