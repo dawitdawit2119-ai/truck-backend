@@ -61,7 +61,7 @@ def parse_dotenv(os_environ: MutableMapping[str, str] = os.environ) -> Config:
     return Config.model_validate(config)
 
 
-_sm_client = boto3.client("secretsmanager", region_name="us-east-1")
+_sm_client = boto3.client("secretsmanager")
 _sm_cache = SecretCache(
     config=SecretCacheConfig(),
     client=_sm_client,

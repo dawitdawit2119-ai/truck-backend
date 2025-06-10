@@ -28,7 +28,7 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
           "iam:PutRolePolicy",
           "iam:DeleteRolePolicy"
         ]
-        Resource = "*"
+        Resource = aws_iam_role.lambda_exec.arn
       },
       {
         Sid    = "ACMManagement"
@@ -144,7 +144,7 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Sid      = "AllowIAMGetLambdaExecRole"
         Effect   = "Allow"
         Action   = ["iam:GetRole"]
-        Resource = "*"
+        Resource = aws_iam_role.lambda_exec.arn
       },
 
       # Allow listing attached policies on the Lambda exec role
@@ -152,7 +152,7 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Sid      = "AllowIAMListAttachedRolePolicies"
         Effect   = "Allow"
         Action   = ["iam:ListAttachedRolePolicies"]
-        Resource = "*"
+        Resource = aws_iam_role.lambda_exec.arn
       },
 
       # Allow listing tags on the SQS queue
@@ -184,6 +184,17 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Effect   = "Allow"
         Action   = ["iam:ListRolePolicies"]
         Resource = aws_iam_role.github_actions_oidc.arn
+      },
+      
+      # Lambda: allow reading function definitions
+      {
+        Sid    = "AllowLambdaGetFunction"
+        Effect = "Allow"
+        Action = ["lambda:GetFunction", "lambda:GetFunctionConfiguration", "lambda:ListVersionsByFunction"]
+        Resource = [
+          aws_lambda_function.rest_backend.arn,
+          aws_lambda_function.job_handler.arn
+        ]
       },
       
       # Allow describing ALB attributes
@@ -242,7 +253,8 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
           "s3:GetBucketPolicy",
           "s3:PutBucketPolicy",
           "s3:GetBucketTagging",
-          "s3:PutBucketTagging"
+          "s3:PutBucketTagging",
+          "s3:GetBucketCORS"
         ]
         Resource = aws_s3_bucket.docs_bucket.arn
       }
