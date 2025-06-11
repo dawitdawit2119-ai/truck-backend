@@ -5,6 +5,31 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
     Version = "2012-10-17"
     Statement = [
       {
+        Sid    = "AllowReadLambdaExecRole"
+        Effect = "Allow"
+        Action = [
+          "iam:GetRole",
+          "iam:ListRolePolicies",
+          "iam:GetRolePolicy"
+        ]
+        Resource = "*"
+      },
+      {
+        Sid    = "AllowManageLambdaExecRole"
+        Effect = "Allow"
+        Action = [
+          "iam:CreateRole",
+          "iam:DeleteRole",
+          "iam:PassRole",
+          "iam:UpdateAssumeRolePolicy",
+          "iam:AttachRolePolicy",
+          "iam:DetachRolePolicy",
+          "iam:PutRolePolicy",
+          "iam:DeleteRolePolicy"
+        ]
+        Resource = aws_iam_role.lambda_exec.arn
+      },
+      {
         Sid    = "ELBDescribe"
         Effect = "Allow"
         Action = [
@@ -19,13 +44,15 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Resource = "*"
       },
       {
-        Sid    = "AllowReadLambdaExecRole"
-        Effect = "Allow"
-        Action = [
-          "iam:GetRole",
-          "iam:ListRolePolicies",
-          "iam:GetRolePolicy"
-        ]
+        Sid      = "AllowReadOIDCProvider"
+        Effect   = "Allow"
+        Action   = ["iam:GetOpenIDConnectProvider"]
+        Resource = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:oidc-provider/token.actions.githubusercontent.com"
+      },
+      {
+        Sid      = "AllowReadSQSQueue"
+        Effect   = "Allow"
+        Action   = ["sqs:GetQueueAttributes"]
         Resource = "*"
       },
       {
@@ -35,17 +62,28 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Resource = data.aws_secretsmanager_secret.backend.arn
       },
       {
+        Sid      = "AllowAssumeRoute53Role"
+        Effect   = "Allow"
+        Action   = ["sts:AssumeRole"]
+        Resource = var.route53_assume_role_arn
+      },
+
+      # Allow Terraform to describe VPCs
+      {
+        Sid      = "AllowEC2DescribeVPCs"
+        Effect   = "Allow"
+        Action   = ["ec2:DescribeVpcs"]
+        Resource = "*"
+      },
+
+      # Allow reading tags on your ECR repo
+      {
         Sid      = "AllowECRListTags"
         Effect   = "Allow"
         Action   = ["ecr:ListTagsForResource"]
         Resource = aws_ecr_repository.backend.arn
       },
-      {
-        Sid      = "AllowReadOIDCProvider"
-        Effect   = "Allow"
-        Action   = ["iam:GetOpenIDConnectProvider"]
-        Resource = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:oidc-provider/token.actions.githubusercontent.com"
-      },
+
       # Allow Terraform to read the OIDC role itself
       {
         Sid      = "AllowIAMGetOIDCRole"
@@ -61,16 +99,99 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Action   = ["iam:GetRole"]
         Resource = aws_iam_role.lambda_exec.arn
       },
+
+      # Allow listing attached policies on the Lambda exec role
       {
-        Sid      = "AllowReadSQSQueue"
+        Sid      = "AllowIAMListAttachedRolePolicies"
         Effect   = "Allow"
-        Action   = ["sqs:GetQueueAttributes"]
+        Action   = ["iam:ListAttachedRolePolicies"]
+        Resource = aws_iam_role.lambda_exec.arn
+      },
+
+      # Allow listing tags on the SQS queue
+      {
+        Sid      = "AllowSQSListQueueTags"
+        Effect   = "Allow"
+        Action   = ["sqs:ListQueueTags"]
         Resource = "*"
       },
+
+      # Allow reading the resource policy on your secret
       {
-        Sid    = "BucketManagement"
+        Sid      = "AllowSecretsGetResourcePolicy"
+        Effect   = "Allow"
+        Action   = ["secretsmanager:GetResourcePolicy"]
+        Resource = data.aws_secretsmanager_secret.backend.arn
+      },
+      # EC2: allow reading VPC attributes
+      {
+        Sid      = "AllowEC2DescribeVpcAttribute"
+        Effect   = "Allow"
+        Action   = ["ec2:DescribeVpcAttribute"]
+        Resource = "*"
+      },
+
+      # IAM: allow listing inline policies on your OIDC role
+      {
+        Sid      = "AllowIAMListRolePoliciesOnOIDC"
+        Effect   = "Allow"
+        Action   = ["iam:ListRolePolicies"]
+        Resource = aws_iam_role.github_actions_oidc.arn
+      },
+      
+      # Lambda: allow reading function definitions
+      {
+        Sid    = "AllowLambdaGetFunction"
         Effect = "Allow"
-        Action = [
+        Action = ["lambda:GetFunction", "lambda:GetFunctionConfiguration", "lambda:ListVersionsByFunction"]
+        Resource = [
+          aws_lambda_function.rest_backend.arn,
+          aws_lambda_function.job_handler.arn
+        ]
+      },
+      
+      # Allow describing ALB attributes
+      {
+        Sid      = "AllowELBDescribeLoadBalancerAttributes"
+        Effect   = "Allow"
+        Action   = ["elasticloadbalancing:DescribeLoadBalancerAttributes"]
+        Resource = "*"
+      },
+
+      # Allow describing TG attributes
+      {
+        Sid      = "AllowELBDescribeTargetGroupAttributes"
+        Effect   = "Allow"
+        Action   = ["elasticloadbalancing:DescribeTargetGroupAttributes", "elasticloadbalancing:DescribeTags", "elasticloadbalancing:DescribeListenerAttributes", "elasticloadbalancing:DescribeTargetHealth"]
+        Resource = "*"
+      },
+
+      # Allow listing inline policies on the OIDC role
+      {
+        Sid      = "AllowIAMListAttachedRolePoliciesOnOIDC"
+        Effect   = "Allow"
+        Action   = ["iam:ListAttachedRolePolicies"]
+        Resource = aws_iam_role.github_actions_oidc.arn
+      },
+
+      # Allow reading your SQS→Lambda mapping
+      {
+        Sid      = "AllowLambdaGetEventSourceMapping"
+        Effect   = "Allow"
+        Action   = ["lambda:GetEventSourceMapping", "lambda:ListTags", "lambda:GetPolicy", "lambda:UpdateFunctionCode"]
+        Resource = "*"
+      },
+
+      {
+        Sid      = "AllowIAMPutRolePolicy"
+        Effect   = "Allow"
+        Action   = ["iam:PutRolePolicy"]
+        Resource = aws_iam_role.github_actions_oidc.arn
+      },
+      {
+        Sid     = "BucketManagement"
+        Effect  = "Allow"
+        Action  = [
           "s3:*"
         ]
         Resource = aws_s3_bucket.docs_bucket.arn
