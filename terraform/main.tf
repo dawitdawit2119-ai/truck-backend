@@ -219,6 +219,59 @@ resource "aws_sqs_queue" "ddl" {
   }
 }
 
+# IAM role used by EventBridge Scheduler to send messages to the SQS queue
+resource "aws_iam_role" "scheduler_role" {
+  name = "scheduler-role-${var.env}"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17",
+    Statement = [
+      {
+        Effect    = "Allow",
+        Principal = { Service = "scheduler.amazonaws.com" },
+        Action    = "sts:AssumeRole"
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy" "scheduler_policy" {
+  name = "SchedulerSQSSend-${var.env}"
+  role = aws_iam_role.scheduler_role.id
+
+  policy = jsonencode({
+    Version = "2012-10-17",
+    Statement = [
+      {
+        Effect   = "Allow",
+        Action   = ["sqs:SendMessage"],
+        Resource = aws_sqs_queue.job_queue.arn
+      }
+    ]
+  })
+}
+
+# Example schedule to trigger jobs via the queue
+resource "aws_scheduler_schedule" "example_job" {
+  name       = "example-job-${var.env}"
+  group_name = "default"
+
+  flexible_time_window {
+    mode = "OFF"
+  }
+
+  schedule_expression = "rate(5 minutes)"
+
+  target {
+    arn      = aws_sqs_queue.job_queue.arn
+    role_arn = aws_iam_role.scheduler_role.arn
+    input = jsonencode({
+      job_type = "example"
+      payload  = {}
+    })
+  }
+}
+
 resource "aws_lambda_function" "rest_backend" {
   function_name = "rest-backend-${var.env}"
   package_type  = "Image"
