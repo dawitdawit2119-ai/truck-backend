@@ -61,6 +61,7 @@ from src.schemas.shipment import ShipmentCount
 from src.schemas.shipment import ShipmentCreate
 from src.schemas.shipment import ShipmentDetails
 from src.schemas.shipment import ShipmentFacilityUpdate
+from src.schemas.shipment import ShipmentRating
 from src.schemas.shipment import TransporterShipment
 
 ALLOWED_CONTENT_TYPES = {"application/pdf"}
@@ -781,3 +782,44 @@ def reject_shipment(
     dispatch_shipment(sess, shipment)
 
     return CustomORJSONResponse(code=status.HTTP_200_OK, msg="Shipment rejected")
+
+
+@router.post("/{shipment_id}/rating")
+def rate_shipment(
+    shipment_id: UUID,
+    rating_data: ShipmentRating,
+    sess: Session = Depends(get_session),
+    auth_user: Shipper = Depends(auth_shipper),
+) -> CustomORJSONResponse:
+    shipment = (
+        sess.query(Shipment)
+        .options(
+            joinedload(Shipment.activities),
+            joinedload(Shipment.transporter),
+            joinedload(Shipment.driver),
+            joinedload(Shipment.truck),
+        )
+        .filter(Shipment.id == shipment_id)
+        .one_or_none()
+    )
+    if not shipment:
+        raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Shipment not found")
+
+    if shipment.shipper_id != auth_user.id:
+        raise CustomHTTPException(status_code=status.HTTP_403_FORBIDDEN, msg="Not authorized to rate")
+
+    if shipment.shipping_status != ShippingStatus.Past:
+        raise CustomHTTPException(status_code=status.HTTP_400_BAD_REQUEST, msg="Shipment not completed")
+
+    if shipment.rating is not None:
+        raise CustomHTTPException(status_code=status.HTTP_400_BAD_REQUEST, msg="Shipment already rated")
+
+    shipment.rating = rating_data.rating
+    shipment.review = rating_data.review
+    sess.flush()
+
+    return CustomORJSONResponse(
+        ShipmentSchema.model_validate(shipment),
+        code=status.HTTP_200_OK,
+        msg="Shipment rated",
+    )

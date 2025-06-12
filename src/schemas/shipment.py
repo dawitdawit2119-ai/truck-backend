@@ -120,6 +120,8 @@ class TransporterShipment(ShipmentBase):
 
     driver: Optional[DriverInfo] = None
     truck: Optional[TruckInfo] = None
+    rating: Optional[int] = None
+    review: Optional[str] = None
 
 
 class DriverShipment(ShipmentBase):
@@ -136,6 +138,8 @@ class DriverShipment(ShipmentBase):
     assigned_truck_id: Optional[int]
 
     truck: Optional[TruckInfo] = None
+    rating: Optional[int] = None
+    review: Optional[str] = None
 
 
 class Shipment(ShipmentBase):
@@ -157,6 +161,9 @@ class Shipment(ShipmentBase):
     transporter: Optional[TransporterInfo] = None
     driver: Optional[DriverInfo] = None
     truck: Optional[TruckInfo] = None
+
+    rating: Optional[int] = None
+    review: Optional[str] = None
 
     created_by: int
     updated_by: int
@@ -183,3 +190,15 @@ class BolDoc(CommonBaseModel):
 class Assignment(CommonBaseModel):
     driver_id: int
     truck_id: int
+
+
+class ShipmentRating(CommonBaseModel):
+    rating: int
+    review: str | None = None
+
+    @field_validator("rating")
+    @classmethod
+    def validate_rating(cls, v: int) -> int:
+        if not 1 <= v <= 5:
+            raise ValueError("Rating must be between 1 and 5")
+        return v
