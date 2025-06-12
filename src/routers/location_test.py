@@ -103,7 +103,7 @@ def test_post_location_use_active_shipment(
 ) -> None:
     driver = base_drivers[0]
     driver.active_shipment_id = base_shipments[0].id
-    test_db_session.flush()
+    test_db_session.commit()
 
     headers = _driver_headers(driver)
     location_create = DriverLocationCreate(

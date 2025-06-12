@@ -35,7 +35,6 @@ from src.routers.responses import CustomORJSONResponse
 from src.schemas.common import PageParams
 from src.schemas.common import SortParams
 from src.schemas.driver import Driver as DriverSchema
-from src.schemas.driver import DriverActiveShipment
 from src.schemas.driver import DriverCreate
 from src.schemas.driver import DriverUpdate
 from src.schemas.shipment import DriverShipment
@@ -269,24 +268,6 @@ def upload_driver_license(
     sess.flush()
 
     return CustomORJSONResponse(code=status.HTTP_200_OK, msg="Driver license uploaded")
-
-
-@router.get("/{driver_id}/activeShipment", response_model=DriverActiveShipment)
-def get_driver_active_shipment(
-    driver_id: int,
-    sess: Session = Depends(get_session),
-    auth_user: Driver = Depends(auth_driver),
-) -> CustomORJSONResponse:
-    if auth_user.id != driver_id:
-        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
-
-    driver = sess.query(Driver).filter_by(id=driver_id).one_or_none()
-    if not driver:
-        raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Driver not found")
-
-    return CustomORJSONResponse(
-        DriverActiveShipment(shipment_id=driver.active_shipment_id), msg="Active shipment retrieved"
-    )
 
 
 @router.get("/{driver_id}/shipments", response_model=TransporterShipment)

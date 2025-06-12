@@ -1,7 +1,8 @@
 from __future__ import annotations
 
-import typing
 from datetime import datetime
+from typing import Optional
+from uuid import UUID
 
 from sqlalchemy import ForeignKey
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
@@ -13,13 +14,8 @@ from src.constants import DriverStatus
 from src.core.dt import now_utc
 from src.model.base import Base
 from src.model.base import StringEnum
+from src.model.shipment import Shipment
 from src.model.transporter import Transporter
-
-if typing.TYPE_CHECKING:
-    from src.model.shipment import Shipment
-
-from typing import Optional
-from uuid import UUID
 
 
 class Driver(Base):
@@ -42,7 +38,6 @@ class Driver(Base):
     active_shipment_id: Mapped[Optional[UUID]] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("shipments.id"), default=None
     )
-    active_shipment: Mapped[Optional["Shipment"]] = relationship(foreign_keys=[active_shipment_id], lazy="selectin")
 
     created_at: Mapped[datetime] = mapped_column(default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(default=now_utc, onupdate=now_utc)
@@ -50,4 +45,12 @@ class Driver(Base):
     updated_by: Mapped[int]
 
     transporter: Mapped["Transporter"] = relationship(back_populates="drivers", lazy="raise")
-    shipments: Mapped[list["Shipment"]] = relationship(back_populates="driver", uselist=True, lazy="selectin")
+    shipments: Mapped[list["Shipment"]] = relationship(
+        back_populates="driver", foreign_keys=[Shipment.assigned_driver_id], uselist=True, lazy="selectin"
+    )
+    active_shipment: Mapped[Optional["Shipment"]] = relationship(
+        foreign_keys=[active_shipment_id],
+        uselist=False,
+        post_update=True,  # helps with backrefs when two FKs point at each other
+        lazy="selectin",
+    )

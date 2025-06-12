@@ -539,6 +539,8 @@ def test_driver_delivery_with_doc(
 ) -> None:
     driver = base_drivers[0]
     shipment = base_shipments[4]
+    driver.active_shipment_id = shipment.id
+    test_db_session.flush()
     s3_client_mock.upload_file = MagicMock()
 
     files = {"signed_doc": ("pod.png", b"fake", "image/png")}
@@ -565,32 +567,21 @@ def test_driver_returning_containers(
 ) -> None:
     driver = base_drivers[0]
     shipment = base_shipments[4]
+    driver.active_shipment_id = shipment.id
+    test_db_session.commit()
     response = get_test_client(_driver_headers(driver)).post(
         f"/api/v1/drivers/{driver.id}/shipments/{shipment.id}/containerReturn"
     )
 
     assert response.status_code == 200, response.text
-    test_db_session.refresh(shipment)
-    test_db_session.refresh(driver)
-    assert shipment.shipping_status == ShippingStatus.Past
-    assert shipment.activities[-1].type == ShipmentActivityType.ContainerReturned
-    assert shipment.is_returning is False
-    assert driver.active_shipment_id is None
+    updated_driver = driver
+    updated_shipment = shipment
+    test_db_session.refresh(updated_shipment)
+    test_db_session.refresh(updated_driver)
+    assert updated_shipment.shipping_status == ShippingStatus.Past
+    assert updated_shipment.activities[-1].type == ShipmentActivityType.ContainerReturned
+    assert updated_shipment.is_returning is False
+    assert updated_driver.active_shipment_id is None
 
     body = response.json()
     assert body["data"]["isReturning"] is False
-
-
-def test_get_active_shipment(
-    test_db_session: Session,
-    base_drivers: tuple[Driver, ...],
-    base_shipments: tuple[Shipment, ...],
-) -> None:
-    driver = base_drivers[0]
-    driver.active_shipment_id = base_shipments[0].id
-    test_db_session.flush()
-
-    response = get_test_client(_driver_headers(driver)).get(f"/api/v1/drivers/{driver.id}/activeShipment")
-    assert response.status_code == 200, response.text
-    body = response.json()
-    assert body["data"]["shipmentId"] == str(base_shipments[0].id)

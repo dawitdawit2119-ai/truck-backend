@@ -51,7 +51,3 @@ class Driver(DriverBase):
     updated_by: int
     created_at: datetime
     updated_at: datetime
-
-
-class DriverActiveShipment(CommonBaseModel):
-    shipment_id: Optional[UUID] = None
