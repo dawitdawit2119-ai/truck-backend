@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Optional
+from uuid import UUID
 
 from pydantic import EmailStr
 
@@ -31,6 +33,7 @@ class TransporterDriver(DriverBase):
     status: DriverStatus
     shipments: list[TransporterShipment] = []
     is_verified: bool
+    active_shipment_id: Optional[UUID] = None
 
     created_by: int
     updated_by: int
@@ -42,8 +45,13 @@ class Driver(DriverBase):
     id: int
     status: DriverStatus
     is_verified: bool
+    active_shipment_id: Optional[UUID] = None
 
     created_by: int
     updated_by: int
     created_at: datetime
     updated_at: datetime
+
+
+class DriverActiveShipment(CommonBaseModel):
+    shipment_id: Optional[UUID] = None

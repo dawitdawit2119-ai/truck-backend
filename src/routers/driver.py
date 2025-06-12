@@ -35,6 +35,7 @@ from src.routers.responses import CustomORJSONResponse
 from src.schemas.common import PageParams
 from src.schemas.common import SortParams
 from src.schemas.driver import Driver as DriverSchema
+from src.schemas.driver import DriverActiveShipment
 from src.schemas.driver import DriverCreate
 from src.schemas.driver import DriverUpdate
 from src.schemas.shipment import DriverShipment
@@ -270,6 +271,24 @@ def upload_driver_license(
     return CustomORJSONResponse(code=status.HTTP_200_OK, msg="Driver license uploaded")
 
 
+@router.get("/{driver_id}/activeShipment", response_model=DriverActiveShipment)
+def get_driver_active_shipment(
+    driver_id: int,
+    sess: Session = Depends(get_session),
+    auth_user: Driver = Depends(auth_driver),
+) -> CustomORJSONResponse:
+    if auth_user.id != driver_id:
+        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
+
+    driver = sess.query(Driver).filter_by(id=driver_id).one_or_none()
+    if not driver:
+        raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Driver not found")
+
+    return CustomORJSONResponse(
+        DriverActiveShipment(shipment_id=driver.active_shipment_id), msg="Active shipment retrieved"
+    )
+
+
 @router.get("/{driver_id}/shipments", response_model=TransporterShipment)
 def get_driver_shipments(
     driver_id: int,
@@ -365,6 +384,7 @@ def mark_in_transit_to_pickup(
         raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Shipment not found")
 
     shipment.shipping_status = ShippingStatus.InProgress
+    auth_user.active_shipment_id = shipment.id
     shipment.activities.append(
         ShipmentActivity(
             shipment_id=shipment.id,
@@ -413,6 +433,7 @@ def mark_delivery_complete(
     else:
         shipment.shipping_status = ShippingStatus.Past
         shipment.is_returning = False
+        auth_user.active_shipment_id = None
 
     shipment.activities.append(
         ShipmentActivity(
@@ -451,6 +472,7 @@ def container_return(
 
     shipment.shipping_status = ShippingStatus.Past
     shipment.is_returning = False
+    auth_user.active_shipment_id = None
     shipment.activities.append(
         ShipmentActivity(
             shipment_id=shipment.id,

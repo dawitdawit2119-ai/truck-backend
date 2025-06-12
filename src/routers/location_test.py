@@ -98,6 +98,33 @@ def test_post_location_success(
     assert loc.coords.longitude == location_create.coords.longitude
 
 
+def test_post_location_use_active_shipment(
+    test_db_session: Session, base_drivers: tuple[Driver, ...], base_shipments: tuple[Shipment, ...]
+) -> None:
+    driver = base_drivers[0]
+    driver.active_shipment_id = base_shipments[0].id
+    test_db_session.flush()
+
+    headers = _driver_headers(driver)
+    location_create = DriverLocationCreate(
+        coords=LatLng(latitude=1.0, longitude=2.0),
+        recorded_at=now_utc(),
+    )
+    response = get_test_client(headers).post(
+        "/api/v1/locations",
+        json=json.loads(location_create.model_dump_json(by_alias=True, exclude_unset=True)),
+    )
+    assert response.status_code == 200, response.text
+    loc = (
+        test_db_session.query(DriverLocation)
+        .filter(DriverLocation.driver_id == driver.id)
+        .order_by(DriverLocation.id.desc())
+        .first()
+    )
+    assert loc is not None
+    assert loc.shipment_id == driver.active_shipment_id
+
+
 def test_get_locations_shipper(
     test_db_session: Session,
     base_shippers: tuple[Shipper, ...],

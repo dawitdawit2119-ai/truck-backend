@@ -4,6 +4,7 @@ import typing
 from datetime import datetime
 
 from sqlalchemy import ForeignKey
+from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped
 from sqlalchemy.orm import mapped_column
 from sqlalchemy.orm import relationship
@@ -16,6 +17,9 @@ from src.model.transporter import Transporter
 
 if typing.TYPE_CHECKING:
     from src.model.shipment import Shipment
+
+from typing import Optional
+from uuid import UUID
 
 
 class Driver(Base):
@@ -34,6 +38,11 @@ class Driver(Base):
     account_password: Mapped[str] = mapped_column(
         nullable=False, default="$2b$12$ZInw3.pV6vbTfRzSkONfq.QOczoRDlwvGlT8DINSCM0Vqp1nvy.HK"
     )
+
+    active_shipment_id: Mapped[Optional[UUID]] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("shipments.id"), default=None
+    )
+    active_shipment: Mapped[Optional["Shipment"]] = relationship(foreign_keys=[active_shipment_id], lazy="selectin")
 
     created_at: Mapped[datetime] = mapped_column(default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(default=now_utc, onupdate=now_utc)

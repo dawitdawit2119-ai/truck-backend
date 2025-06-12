@@ -525,8 +525,10 @@ def test_driver_in_transit_to_pickup(
 
     assert response.status_code == 200, response.text
     test_db_session.refresh(shipment)
+    test_db_session.refresh(driver)
     assert shipment.shipping_status == ShippingStatus.InProgress
     assert shipment.activities[-1].type == ShipmentActivityType.InTransitToPickup
+    assert driver.active_shipment_id == shipment.id
 
 
 def test_driver_delivery_with_doc(
@@ -549,9 +551,11 @@ def test_driver_delivery_with_doc(
     assert response.status_code == 200, response.text
     s3_client_mock.upload_file.assert_called_once()
     test_db_session.refresh(shipment)
+    test_db_session.refresh(driver)
     assert shipment.shipping_status == ShippingStatus.InProgress
     assert shipment.activities[-1].type == ShipmentActivityType.DeliveryCompleted
     assert shipment.is_returning is True
+    assert driver.active_shipment_id == shipment.id
 
 
 def test_driver_returning_containers(
@@ -567,9 +571,26 @@ def test_driver_returning_containers(
 
     assert response.status_code == 200, response.text
     test_db_session.refresh(shipment)
+    test_db_session.refresh(driver)
     assert shipment.shipping_status == ShippingStatus.Past
     assert shipment.activities[-1].type == ShipmentActivityType.ContainerReturned
     assert shipment.is_returning is False
+    assert driver.active_shipment_id is None
 
     body = response.json()
     assert body["data"]["isReturning"] is False
+
+
+def test_get_active_shipment(
+    test_db_session: Session,
+    base_drivers: tuple[Driver, ...],
+    base_shipments: tuple[Shipment, ...],
+) -> None:
+    driver = base_drivers[0]
+    driver.active_shipment_id = base_shipments[0].id
+    test_db_session.flush()
+
+    response = get_test_client(_driver_headers(driver)).get(f"/api/v1/drivers/{driver.id}/activeShipment")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["data"]["shipmentId"] == str(base_shipments[0].id)

@@ -31,10 +31,15 @@ def add_driver_location(
     sess: Session = Depends(get_session),
     auth_user: Driver = Depends(auth_driver),
 ) -> CustomORJSONResponse:
-    if location_create.shipment_id:
-        shipment = sess.query(Shipment).filter_by(id=location_create.shipment_id).one_or_none()
+    shipment_id = location_create.shipment_id or auth_user.active_shipment_id
+    if shipment_id:
+        shipment = sess.query(Shipment).filter_by(id=shipment_id).one_or_none()
         if not shipment:
             raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Shipment not found")
+    else:
+        raise CustomHTTPException(status_code=status.HTTP_400_BAD_REQUEST, msg="Shipment not specified")
+
+    location_create.shipment_id = shipment_id
 
     location = DriverLocation(
         **location_create.model_dump(exclude_none=True, exclude_unset=True),
