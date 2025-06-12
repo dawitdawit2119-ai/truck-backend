@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 # from src.constants import UserType
 # from src.model.base import Base
 # from sqlalchemy.orm import Mapped

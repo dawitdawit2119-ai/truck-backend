@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from src.constants.auth import VerificationCodeType
 from src.constants.driver import DriverStatus
 from src.constants.shipment import AssignmentStatus
