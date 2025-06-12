@@ -93,6 +93,10 @@ from an SQS queue. Each message body must contain a `job_type` field and an
 optional `payload` object. The Lambda dispatches to a specific job
 implementation based on `job_type`.
 
+The Lambda uses `AsyncBatchProcessor` from AWS Lambda Powertools to handle SQS
+batches concurrently and return partial failure responses when individual
+messages fail.
+
 Jobs can be triggered manually by sending a message to the queue or scheduled
 using EventBridge Scheduler. A sample schedule named `example-job` is
 provisioned which posts an `example` job to the queue every five minutes.

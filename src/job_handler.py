@@ -1,22 +1,33 @@
 from __future__ import annotations
 
-import asyncio
 import json
-from typing import Any, Dict
+from typing import Any
+from typing import Dict
+
+from aws_lambda_powertools.utilities.batch import AsyncBatchProcessor
+from aws_lambda_powertools.utilities.batch import EventType
+from aws_lambda_powertools.utilities.batch import async_process_partial_response
+from aws_lambda_powertools.utilities.batch.types import PartialItemFailureResponse
+from aws_lambda_powertools.utilities.data_classes.sqs_event import SQSRecord
+from aws_lambda_powertools.utilities.typing import LambdaContext
 
 from src.core.app_logging import logger
-from src.jobs import JOB_REGISTRY, Job
+from src.jobs import JOB_REGISTRY
+from src.jobs import Job
+
+processor = AsyncBatchProcessor(event_type=EventType.SQS)
 
 
-async def _process_record(record: Dict[str, Any]) -> None:
-    body = record.get("body")
-    if body is None:
-        logger.warning("Record missing body: %s", record)
+async def record_handler(record: SQSRecord) -> None:
+    body = record.body
+    if not body:
+        logger.warning("Record missing body", extra={"record": record.raw_event})
         return
+
     try:
         payload = json.loads(body)
     except json.JSONDecodeError:
-        logger.error("Unable to decode record body: %s", body)
+        logger.error("Unable to decode record body", extra={"body": body})
         return
 
     job_type = payload.get("job_type")
@@ -30,12 +41,12 @@ async def _process_record(record: Dict[str, Any]) -> None:
     await job.run(data)
 
 
-async def _async_handler(event: Dict[str, Any], context: Any) -> None:
-    records = event.get("Records", [])
-    for record in records:
-        await _process_record(record)
+def handler(event: Dict[str, Any], context: LambdaContext) -> PartialItemFailureResponse:
+    """AWS Lambda entry point using AsyncBatchProcessor."""
 
-
-def handler(event: Dict[str, Any], context: Any) -> None:
-    """AWS Lambda entry point."""
-    asyncio.run(_async_handler(event, context))
+    return async_process_partial_response(
+        event=event,
+        record_handler=record_handler,
+        processor=processor,
+        context=context,
+    )
