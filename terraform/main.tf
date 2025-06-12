@@ -193,7 +193,26 @@ resource "aws_iam_role_policy" "lambda_ecr_pull" {
 resource "aws_sqs_queue" "job_queue" {
   name                        = "job-queue-${var.env}.fifo"
   fifo_queue                  = true
-  content_based_deduplication = true
+  content_based_deduplication = false
+
+  visibility_timeout_seconds = 1000
+
+  redrive_policy = jsonencode({
+    deadLetterTargetArn = aws_sqs_queue.ddl.arn
+    maxReceiveCount     = 2
+  })
+  
+  tags = {
+    Environment = var.env
+    Project     = "api-backend"
+  }
+}
+
+resource "aws_sqs_queue" "ddl" {
+  name                        = "job-queue-${var.env}-ddl.fifo"
+  fifo_queue                  = true
+  content_based_deduplication = false
+
   tags = {
     Environment = var.env
     Project     = "api-backend"
