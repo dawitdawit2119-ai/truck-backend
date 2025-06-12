@@ -251,27 +251,6 @@ resource "aws_iam_role_policy" "scheduler_policy" {
   })
 }
 
-# Example schedule to trigger jobs via the queue
-resource "aws_scheduler_schedule" "example_job" {
-  name       = "example-job-${var.env}"
-  group_name = "default"
-
-  flexible_time_window {
-    mode = "OFF"
-  }
-
-  schedule_expression = "rate(5 minutes)"
-
-  target {
-    arn      = aws_sqs_queue.job_queue.arn
-    role_arn = aws_iam_role.scheduler_role.arn
-    input = jsonencode({
-      job_type = "example"
-      payload  = {}
-    })
-  }
-}
-
 resource "aws_lambda_function" "rest_backend" {
   function_name = "rest-backend-${var.env}"
   package_type  = "Image"
