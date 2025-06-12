@@ -1088,3 +1088,55 @@ def test_shipment_reject(
     test_db_session.refresh(updated_shipment)
 
     assert updated_shipment.assigned_transporter_id != base_transporters[0].id
+
+
+def test_rate_shipment_success(
+    test_db_session: Session,
+    base_shippers: tuple[Shipper, ...],
+    base_shipments: tuple[Shipment, ...],
+) -> None:
+    shipper = base_shippers[0]
+    shipment = base_shipments[2]
+    access_token = create_access_token(
+        data={
+            "sub": str(shipper.id),
+            "user_type": "shipper",
+            "email": shipper.email,
+        },
+        expires_delta=timedelta(days=1),
+    )
+    payload = {"rating": 5, "review": "great"}
+    response = get_test_client(cookies=dict(webToken=access_token)).post(
+        f"/api/v1/shipments/{shipment.id}/rating",
+        json=payload,
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["data"]["rating"] == 5
+    test_db_session.refresh(shipment)
+    assert shipment.rating == 5
+    assert shipment.review == "great"
+
+
+def test_rate_shipment_twice(
+    test_db_session: Session,
+    base_shippers: tuple[Shipper, ...],
+    base_shipments: tuple[Shipment, ...],
+) -> None:
+    shipper = base_shippers[0]
+    shipment = base_shipments[2]
+    access_token = create_access_token(
+        data={
+            "sub": str(shipper.id),
+            "user_type": "shipper",
+            "email": shipper.email,
+        },
+        expires_delta=timedelta(days=1),
+    )
+    client = get_test_client(cookies=dict(webToken=access_token))
+    payload = {"rating": 4}
+    resp1 = client.post(f"/api/v1/shipments/{shipment.id}/rating", json=payload)
+    assert resp1.status_code == 200, resp1.text
+    resp2 = client.post(f"/api/v1/shipments/{shipment.id}/rating", json=payload)
+    assert resp2.status_code == 400, resp2.text

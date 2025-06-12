@@ -61,6 +61,9 @@ class Shipment(Base):
     assigned_truck_id: Mapped[Optional[int]] = mapped_column(ForeignKey("trucks.id"))
     is_returning: Mapped[bool] = mapped_column(default=False)
 
+    rating: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    review: Mapped[Optional[str]] = mapped_column(nullable=True)
+
     created_at: Mapped[datetime] = mapped_column(default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(default=now_utc, onupdate=now_utc)
     created_by: Mapped[int]
