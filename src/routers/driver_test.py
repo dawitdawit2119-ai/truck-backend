@@ -525,8 +525,10 @@ def test_driver_in_transit_to_pickup(
 
     assert response.status_code == 200, response.text
     test_db_session.refresh(shipment)
+    test_db_session.refresh(driver)
     assert shipment.shipping_status == ShippingStatus.InProgress
     assert shipment.activities[-1].type == ShipmentActivityType.InTransitToPickup
+    assert driver.active_shipment_id == shipment.id
 
 
 def test_driver_delivery_with_doc(
@@ -537,6 +539,8 @@ def test_driver_delivery_with_doc(
 ) -> None:
     driver = base_drivers[0]
     shipment = base_shipments[4]
+    driver.active_shipment_id = shipment.id
+    test_db_session.flush()
     s3_client_mock.upload_file = MagicMock()
 
     files = {"signed_doc": ("pod.png", b"fake", "image/png")}
@@ -549,9 +553,11 @@ def test_driver_delivery_with_doc(
     assert response.status_code == 200, response.text
     s3_client_mock.upload_file.assert_called_once()
     test_db_session.refresh(shipment)
+    test_db_session.refresh(driver)
     assert shipment.shipping_status == ShippingStatus.InProgress
     assert shipment.activities[-1].type == ShipmentActivityType.DeliveryCompleted
     assert shipment.is_returning is True
+    assert driver.active_shipment_id == shipment.id
 
 
 def test_driver_returning_containers(
@@ -561,15 +567,21 @@ def test_driver_returning_containers(
 ) -> None:
     driver = base_drivers[0]
     shipment = base_shipments[4]
+    driver.active_shipment_id = shipment.id
+    test_db_session.commit()
     response = get_test_client(_driver_headers(driver)).post(
         f"/api/v1/drivers/{driver.id}/shipments/{shipment.id}/containerReturn"
     )
 
     assert response.status_code == 200, response.text
-    test_db_session.refresh(shipment)
-    assert shipment.shipping_status == ShippingStatus.Past
-    assert shipment.activities[-1].type == ShipmentActivityType.ContainerReturned
-    assert shipment.is_returning is False
+    updated_driver = driver
+    updated_shipment = shipment
+    test_db_session.refresh(updated_shipment)
+    test_db_session.refresh(updated_driver)
+    assert updated_shipment.shipping_status == ShippingStatus.Past
+    assert updated_shipment.activities[-1].type == ShipmentActivityType.ContainerReturned
+    assert updated_shipment.is_returning is False
+    assert updated_driver.active_shipment_id is None
 
     body = response.json()
     assert body["data"]["isReturning"] is False

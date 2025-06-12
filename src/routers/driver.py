@@ -365,6 +365,7 @@ def mark_in_transit_to_pickup(
         raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Shipment not found")
 
     shipment.shipping_status = ShippingStatus.InProgress
+    auth_user.active_shipment_id = shipment.id
     shipment.activities.append(
         ShipmentActivity(
             shipment_id=shipment.id,
@@ -413,6 +414,7 @@ def mark_delivery_complete(
     else:
         shipment.shipping_status = ShippingStatus.Past
         shipment.is_returning = False
+        auth_user.active_shipment_id = None
 
     shipment.activities.append(
         ShipmentActivity(
@@ -451,6 +453,7 @@ def container_return(
 
     shipment.shipping_status = ShippingStatus.Past
     shipment.is_returning = False
+    auth_user.active_shipment_id = None
     shipment.activities.append(
         ShipmentActivity(
             shipment_id=shipment.id,
