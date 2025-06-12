@@ -141,14 +141,6 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Resource = aws_iam_role.lambda_exec.arn
       },
 
-      # Allow listing attached policies on the Lambda exec role
-      {
-        Sid      = "AllowIAMListAttachedRolePolicies"
-        Effect   = "Allow"
-        Action   = ["iam:ListAttachedRolePolicies"]
-        Resource = aws_iam_role.lambda_exec.arn
-      },
-
       # Allow listing tags on the SQS queue
       # Allow all on the SQS queue
       {
@@ -207,12 +199,12 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Resource = "*"
       },
 
-      # Allow listing inline policies on the OIDC role
+      # Allow listing inline policies
       {
         Sid      = "AllowIAMListAttachedRolePoliciesOnOIDC"
         Effect   = "Allow"
         Action   = ["iam:ListAttachedRolePolicies"]
-        Resource = aws_iam_role.github_actions_oidc.arn
+        Resource = "*"
       },
 
       # Allow reading your SQS→Lambda mapping
