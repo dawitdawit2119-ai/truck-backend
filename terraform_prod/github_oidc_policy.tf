@@ -50,12 +50,6 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Resource = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:oidc-provider/token.actions.githubusercontent.com"
       },
       {
-        Sid      = "AllowReadSQSQueue"
-        Effect   = "Allow"
-        Action   = ["sqs:GetQueueAttributes"]
-        Resource = "*"
-      },
-      {
         Sid      = "AllowDescribeSMSecret"
         Effect   = "Allow"
         Action   = ["secretsmanager:DescribeSecret"]
@@ -108,11 +102,11 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Resource = aws_iam_role.lambda_exec.arn
       },
 
-      # Allow listing tags on the SQS queue
+      # Allow all on the SQS queue
       {
         Sid      = "AllowSQSListQueueTags"
         Effect   = "Allow"
-        Action   = ["sqs:ListQueueTags"]
+        Action   = ["sqs:*"]
         Resource = "*"
       },
 
