@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from typing import Any, Dict, Type
+from typing import Dict
+from typing import Type
 
 from .base import Job
 from .example import ExampleJob

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from enum import Enum as EnumClass
 from enum import IntEnum as IntEnumClass
 from typing import Any

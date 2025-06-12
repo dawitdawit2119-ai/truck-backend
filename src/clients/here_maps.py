@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 # from src.clients.common import CommonHTTPClient
 # from src.core.config import CONFIG
 
