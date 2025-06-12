@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import uuid
 from typing import Any
 from typing import Dict
 
@@ -41,9 +42,10 @@ async def record_handler(record: SQSRecord) -> None:
     await job.run(data)
 
 
+@logger.inject_lambda_context(clear_state=True)
 def handler(event: Dict[str, Any], context: LambdaContext) -> PartialItemFailureResponse:
     """AWS Lambda entry point using AsyncBatchProcessor."""
-
+    logger.set_correlation_id(context.aws_request_id if context else str(uuid.uuid4()))
     return async_process_partial_response(
         event=event,
         record_handler=record_handler,
