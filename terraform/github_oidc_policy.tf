@@ -28,7 +28,7 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
           "iam:PutRolePolicy",
           "iam:DeleteRolePolicy"
         ]
-        Resource = aws_iam_role.lambda_exec.arn
+        Resource = "*"
       },
       {
         Sid    = "ACMManagement"
