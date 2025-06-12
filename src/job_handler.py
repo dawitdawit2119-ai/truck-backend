@@ -28,7 +28,7 @@ async def record_handler(record: SQSRecord) -> None:
     try:
         payload = json.loads(body)
     except json.JSONDecodeError:
-        logger.error("Unable to decode record body", extra={"body": body})
+        logger.exception("Unable to decode record body", extra={"body": body})
         return
 
     job_type = payload.get("job_type")
@@ -46,6 +46,13 @@ async def record_handler(record: SQSRecord) -> None:
 def handler(event: Dict[str, Any], context: LambdaContext) -> PartialItemFailureResponse:
     """AWS Lambda entry point using AsyncBatchProcessor."""
     logger.set_correlation_id(context.aws_request_id if context else str(uuid.uuid4()))
+    logger.append_keys(
+        unstructured_event={
+            "event": event,
+            "context": context,
+        }
+    )
+    logger.info("Job Lambda Invoked")
     return async_process_partial_response(
         event=event,
         record_handler=record_handler,
