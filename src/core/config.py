@@ -44,6 +44,7 @@ class Config(BaseModel):
     GOOGLE_MAPS_API_KEY: str
     S3_BUCKET: str
     JOB_QUEUE_URL: str
+    AWS_REGION: str
 
 
 _sm_client = boto3.client("secretsmanager")

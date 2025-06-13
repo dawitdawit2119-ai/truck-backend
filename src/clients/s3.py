@@ -11,7 +11,7 @@ from src.core.config import Env
 
 
 class S3Client:
-    def __init__(self, region_name: str = "us-east-1") -> None:
+    def __init__(self) -> None:
         if CONFIG.ENV is Env.LOCAL_TEST:
             boto_session = boto3.Session(
                 aws_access_key_id="testing",
@@ -20,10 +20,8 @@ class S3Client:
                 region_name="us-east-1",
             )
         else:
-            boto_session = boto3.Session(
-                region_name=region_name,
-            )
-        self.client = boto_session.client("s3", region_name=region_name)
+            boto_session = boto3.Session()
+        self.client = boto_session.client("s3", region_name=CONFIG.AWS_REGION)
         logger.info(f"Creating S3 Client in {CONFIG.ENV.value} environment")
 
     def upload_file(self, file: UploadFile, key_prefix: str) -> None:
