@@ -12,6 +12,7 @@ from pydantic import BaseModel
 from pydantic import EmailStr
 
 from dotenv import dotenv_values
+from src.core.app_logging import logger
 
 
 class Env(Enum):
@@ -42,6 +43,14 @@ class Config(BaseModel):
     MAIL_SERVER: str
     GOOGLE_MAPS_API_KEY: str
     S3_BUCKET: str
+    JOB_QUEUE_URL: str
+
+
+_sm_client = boto3.client("secretsmanager")
+_sm_cache = SecretCache(
+    config=SecretCacheConfig(),
+    client=_sm_client,
+)
 
 
 def get_secret_cached(secret_id: str) -> MutableMapping[str, str]:
@@ -55,6 +64,7 @@ def get_secret_cached(secret_id: str) -> MutableMapping[str, str]:
 
 def parse_dotenv(os_environ: MutableMapping[str, str] = os.environ) -> Config:
     env: Env = Env(os_environ.get("ENV"))
+    logger.info("logging os env", extra={**os_environ})
     config: dict[str, str | None] = {}
     if env in [Env.LOCAL_TEST, Env.LOCAL_DEV]:
         config.update(dotenv_values(f"dotenv/{env.value}.env"))
@@ -62,11 +72,5 @@ def parse_dotenv(os_environ: MutableMapping[str, str] = os.environ) -> Config:
         config.update(get_secret_cached("backend"))
     return Config.model_validate(config)
 
-
-_sm_client = boto3.client("secretsmanager")
-_sm_cache = SecretCache(
-    config=SecretCacheConfig(),
-    client=_sm_client,
-)
 
 CONFIG = parse_dotenv()

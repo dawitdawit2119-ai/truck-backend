@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+import os
+
 from aws_lambda_powertools import Logger
 
-from src.core.config import CONFIG
-
-logger: Logger = Logger(service=f"backend-{CONFIG.ENV.value}")
+ENV = os.environ.get("ENV", "dev")
+logger: Logger = Logger(service=f"backend-{ENV}")
