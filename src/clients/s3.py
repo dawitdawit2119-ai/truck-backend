@@ -17,7 +17,6 @@ class S3Client:
                 aws_access_key_id="testing",
                 aws_secret_access_key="testing",
                 aws_session_token="testing",
-                region_name="us-east-1",
             )
         else:
             boto_session = boto3.Session()

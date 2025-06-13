@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from src.core.app_logging import logger
 from src.core.db import get_session_registry
 from src.model.shipment import Shipment
-from src.routers.shipment import dispatch_shipment
+from src.services.dispatch_shipment import dispatch_shipment
 
 from .base import Job
 
@@ -24,11 +24,13 @@ class DispatchShipmentJob(Job):
         session_registry = get_session_registry()
         sess: Session = session_registry()
         try:
-            shipment = sess.query(Shipment).filter(Shipment.id == shipment_id).one_or_none()
-            if not shipment:
-                logger.error("Shipment not found: %s", shipment_id)
-                return
+            shipment = sess.query(Shipment).filter(Shipment.id == shipment_id).one()
+            logger.info("Dispatching Shipment %s", shipment.reference_number)
             dispatch_shipment(sess, shipment)
             sess.commit()
+        except Exception:
+            logger.info("Dispatch Shipment Job Exception")
+            sess.rollback()
+            raise
         finally:
             sess.close()

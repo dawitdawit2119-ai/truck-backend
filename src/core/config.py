@@ -12,7 +12,6 @@ from pydantic import BaseModel
 from pydantic import EmailStr
 
 from dotenv import dotenv_values
-from src.core.app_logging import logger
 
 
 class Env(Enum):
@@ -65,14 +64,12 @@ def get_secret_cached(secret_id: str) -> MutableMapping[str, str]:
 
 def parse_dotenv(os_environ: MutableMapping[str, str] = os.environ) -> Config:
     env: Env = Env(os_environ.get("ENV"))
-    logger.info("logging os env", extra={**os_environ})
     config: dict[str, str | None] = {}
     config.update(os_environ)
     if env in [Env.LOCAL_TEST, Env.LOCAL_DEV]:
         config.update(dotenv_values(f"dotenv/{env.value}.env"))
     else:
         config.update(get_secret_cached("backend"))
-    logger.info("logging config", extra=config)
     return Config.model_validate(config)
 
 

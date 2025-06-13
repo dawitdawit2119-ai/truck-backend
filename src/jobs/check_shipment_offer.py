@@ -13,7 +13,7 @@ from src.core.dt import now_utc
 from src.model.shipment import Shipment
 from src.model.shipment_offer import ShipmentOffer
 from src.model.shipment_offer import ShipmentOfferStatus
-from src.routers.shipment import dispatch_shipment
+from src.services.dispatch_shipment import dispatch_shipment
 
 from .base import Job
 

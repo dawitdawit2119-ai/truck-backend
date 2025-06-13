@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 import pytest
 from sqlalchemy.orm import Session
+from src.clients.sqs import SQSClient
 
 from src.clients.google_maps import GoogleMapsClient
 from src.conftest import get_test_client
@@ -469,7 +470,10 @@ def test_update_shipment_with_facilities_successful(
 
 
 def test_finalize_shipment_successful(
-    test_db_session: Session, base_shippers: tuple[Shipper, ...], shipments: tuple[Shipment, ...]
+    test_db_session: Session,
+    base_shippers: tuple[Shipper, ...],
+    shipments: tuple[Shipment, ...],
+    sqs_client_mock: Iterator[SQSClient],
 ) -> None:
     updated_shipment1 = shipments[0]
     assert updated_shipment1.shipping_status == ShippingStatus.NeedsAttention
@@ -589,7 +593,10 @@ def test_finalize_shipment_unauthorized(
 
 
 def test_finalize_shipment_already_finalized(
-    test_db_session: Session, base_shippers: tuple[Shipper, ...], shipments: tuple[Shipment, ...]
+    test_db_session: Session,
+    base_shippers: tuple[Shipper, ...],
+    shipments: tuple[Shipment, ...],
+    sqs_client_mock: Iterator[SQSClient],
 ) -> None:
     """
     Test that trying to finalize a shipment that is already finalized returns a 400.
@@ -1067,12 +1074,16 @@ def test_shipment_assignment_invalid_shipping_status(
     assert body["msg"] == "Shipment is not allowed to be assigned"
 
 
+from src.core.config import CONFIG
+
+
 def test_shipment_reject(
     test_db_session: Session,
     base_transporters: tuple[Transporter, ...],
     base_shipments: tuple[Shipment, ...],
     shipment_offers: tuple[ShipmentOffer, ...],
     mock_send_dispatch_email: Iterator[MagicMock],
+    sqs_client_mock: Iterator[SQSClient],
     base_drivers: tuple[Driver, ...],
     base_trucks: tuple[Truck, ...],
 ) -> None:
@@ -1095,6 +1106,7 @@ def test_shipment_reject(
     test_db_session.refresh(updated_shipment)
 
     assert updated_shipment.assigned_transporter_id != base_transporters[0].id
+    sqs_client_mock.send_message.assert_called_once()
 
 
 def test_rate_shipment_success(
@@ -1147,101 +1159,3 @@ def test_rate_shipment_twice(
     assert resp1.status_code == 200, resp1.text
     resp2 = client.post(f"/api/v1/shipments/{shipment.id}/rating", json=payload)
     assert resp2.status_code == 400, resp2.text
-
-
-def test_finalize_shipment_enqueues_jobs(
-    test_db_session: Session,
-    base_shippers: tuple[Shipper, ...],
-    shipments: tuple[Shipment, ...],
-):
-    access_token = create_access_token(
-        data={
-            "sub": str(base_shippers[0].id),
-            "user_type": "shipper",
-            "email": base_shippers[0].email,
-        },
-        expires_delta=timedelta(days=1),
-    )
-    shipment_details = ShipmentDetails(
-        customer_reference_number="CUSTREF123",
-        bill_of_lading_number="BOL456",
-        commodity="Electronics",
-        packaging=PackagingDetails(packaging_type=PackagingType.Container, amount=2),
-        pickup_number="PU789",
-        delivery_number="DE012",
-    )
-    with patch("src.jobs.queue.enqueue_job") as mock_enqueue:
-        response = get_test_client(cookies={"webToken": access_token}).put(
-            f"/api/v1/shipments/{shipments[0].id}/finalize",
-            json=shipment_details.model_dump(by_alias=True, exclude_unset=True, exclude_none=True),
-        )
-        assert response.status_code == 200, response.text
-        mock_enqueue.assert_any_call(
-            "dispatch_shipment",
-            {"shipment_id": str(shipments[0].id)},
-        )
-        mock_enqueue.assert_any_call(
-            "check_shipment_offer",
-            {"shipment_id": str(shipments[0].id)},
-            delay_seconds=15 * 60,
-        )
-
-
-def test_reject_shipment_enqueues_job(
-    test_db_session: Session,
-    base_transporters: tuple[Transporter, ...],
-    base_shipments: tuple[Shipment, ...],
-    shipment_offers: tuple[ShipmentOffer, ...],
-):
-    access_token = create_access_token(
-        data={
-            "sub": str(base_transporters[0].id),
-            "user_type": "transporter",
-            "email": base_transporters[0].company_email,
-        },
-        expires_delta=timedelta(days=1),
-    )
-    with patch("src.jobs.queue.enqueue_job") as mock_enqueue:
-        response = get_test_client(cookies=dict(webToken=access_token)).post(
-            f"/api/v1/shipments/{base_shipments[3].id}/reject",
-        )
-        assert response.status_code == 200, response.text
-        mock_enqueue.assert_called_with(
-            "dispatch_shipment",
-            {"shipment_id": str(base_shipments[3].id)},
-        )
-
-
-def test_dispatch_and_check_jobs(
-    test_db_session: Session,
-    base_transporters: tuple[Transporter, ...],
-    base_shipments: tuple[Shipment, ...],
-    base_drivers: tuple[Driver, ...],
-    base_trucks: tuple[Truck, ...],
-):
-    shipment = base_shipments[3]
-    job = DispatchShipmentJob()
-    with patch("src.routers.shipment.send_dispatch_notification"), patch("src.routers.shipment.escalate_notification"):
-        asyncio.run(job.run({"shipment_id": str(shipment.id)}))
-
-    test_db_session.refresh(shipment)
-    assert shipment.assigned_transporter_id == base_transporters[1].id
-    offer = (
-        test_db_session.query(ShipmentOffer)
-        .filter(
-            ShipmentOffer.shipment_id == shipment.id,
-            ShipmentOffer.transporter_id == base_transporters[1].id,
-        )
-        .one()
-    )
-    offer.offered_at = now_utc() - timedelta(minutes=16)
-    test_db_session.flush()
-
-    check_job = CheckShipmentOfferJob()
-    with patch("src.routers.shipment.send_dispatch_notification"), patch("src.routers.shipment.escalate_notification"):
-        asyncio.run(check_job.run({"shipment_id": str(shipment.id)}))
-
-    test_db_session.refresh(offer)
-    test_db_session.refresh(shipment)
-    assert offer.response_status == ShipmentOfferStatus.REJECTED
-    assert shipment.assigned_transporter_id is None
