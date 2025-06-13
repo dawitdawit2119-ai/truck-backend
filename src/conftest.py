@@ -16,8 +16,10 @@ from sqlalchemy.orm import Session
 
 from src.clients import google_maps
 from src.clients import s3
+from src.clients import sqs
 from src.clients.google_maps import GoogleMapsClient
 from src.clients.s3 import S3Client
+from src.clients.sqs import SQSClient
 from src.constants import AssignmentStatus
 from src.constants import DriverStatus
 from src.constants import LoadPriority
@@ -170,6 +172,14 @@ def s3_client_mock() -> Iterator[S3Client]:
     s3._client = mocked_client
     yield mocked_client
     s3._client = None
+
+
+@pytest.fixture
+def sqs_client_mock() -> Iterator[SQSClient]:
+    mocked_client = mock.Mock(spec=SQSClient)
+    sqs._client = mocked_client
+    yield mocked_client
+    sqs._client = None
 
 
 @pytest.fixture
