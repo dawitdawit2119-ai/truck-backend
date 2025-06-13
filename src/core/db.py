@@ -5,6 +5,7 @@ from typing import Iterator
 
 import sqlalchemy.event
 from sqlalchemy import create_engine
+from sqlalchemy.engine import URL
 from sqlalchemy.engine import Connection
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import sessionmaker
@@ -17,6 +18,27 @@ from src.core.math_utils import constrain
 DEFAULT_POOL_SIZE = max(CONFIG.THREAD_COUNT, 20)
 
 SESSION_REGISTRY = None
+
+
+def build_db_url() -> URL:
+    return URL.create(
+        "postgresql",
+        username=CONFIG.DB_USER,
+        password=CONFIG.DB_PASS,
+        host=CONFIG.DB_HOST,
+        port=CONFIG.DB_PORT,
+        database=CONFIG.DB_NAME,
+    )
+
+
+def make_pool_args() -> dict[str, Any]:
+    return dict(
+        pool_size=DEFAULT_POOL_SIZE,
+        max_overflow=int(constrain(CONFIG.THREAD_COUNT - DEFAULT_POOL_SIZE, 0, CONFIG.THREAD_COUNT)),
+        pool_recycle=3600,
+        pool_timeout=3,
+        pool_pre_ping=True,
+    )
 
 
 def get_session() -> Iterator[Session]:
@@ -40,22 +62,12 @@ def get_session() -> Iterator[Session]:
 def get_session_registry() -> sessionmaker[Session]:
     global SESSION_REGISTRY
     if SESSION_REGISTRY is None:
-        db = CONFIG.DB_NAME
-        host = CONFIG.DB_HOST
-        user = CONFIG.DB_USER
-        port = CONFIG.DB_PORT
-        password = CONFIG.DB_PASS
-
         engine = create_engine(
-            f"postgresql://{user}:{password}@{host}:{port}/{db}",
+            url=build_db_url(),
             connect_args=(
                 {"sslmode": "require"} if CONFIG.ENV not in (Env.LOCAL_TEST, Env.LOCAL_DEV, Env.DEV) else {}
             ),  # TODO, Remove Env.DEV when a production dev db sets up
-            max_overflow=int(constrain(CONFIG.THREAD_COUNT - DEFAULT_POOL_SIZE, 0, CONFIG.THREAD_COUNT)),
-            pool_size=DEFAULT_POOL_SIZE,
-            pool_recycle=3600,  # 1 hour
-            pool_timeout=3,
-            pool_pre_ping=True,
+            **make_pool_args(),
             future=True,
         )
 

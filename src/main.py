@@ -68,8 +68,9 @@ else:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+if CONFIG.ENV != Env.PROD:
+    app.include_router(ducks.router)
 
-app.include_router(ducks.router)
 api_routers = [
     auth.router,
     shipper.router,
