@@ -191,8 +191,8 @@ resource "aws_iam_role_policy" "lambda_ecr_pull" {
 }
 
 resource "aws_sqs_queue" "job_queue" {
-  name                        = "job-queue-${var.env}.fifo"
-  fifo_queue                  = true
+  name                        = "job-queue-${var.env}"
+  fifo_queue                  = false
   content_based_deduplication = false
 
   visibility_timeout_seconds = 1000
@@ -209,8 +209,8 @@ resource "aws_sqs_queue" "job_queue" {
 }
 
 resource "aws_sqs_queue" "ddl" {
-  name                        = "job-queue-${var.env}-ddl.fifo"
-  fifo_queue                  = true
+  name                        = "job-queue-${var.env}-ddl"
+  fifo_queue                  = false
   content_based_deduplication = false
 
   tags = {
@@ -348,6 +348,8 @@ resource "aws_lambda_event_source_mapping" "job_queue_to_lambda" {
   function_name    = aws_lambda_function.job_handler.function_name
   batch_size       = 10
   enabled          = true
+
+  function_response_types = ["ReportBatchItemFailures"]
 }
 
 resource "aws_iam_role_policy" "lambda_secrets_access" {

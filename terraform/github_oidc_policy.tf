@@ -144,7 +144,7 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
       # Allow listing tags on the SQS queue
       # Allow all on the SQS queue
       {
-        Sid      = "AllowSQSListQueueTags"
+        Sid      = "AllowSQS"
         Effect   = "Allow"
         Action   = ["sqs:*"]
         Resource = "*"
