@@ -184,7 +184,7 @@ resource "aws_iam_role_policy" "lambda_ecr_pull" {
 }
 
 resource "aws_sqs_queue" "job_queue" {
-  name                        = "job-queue-${var.env}.fifo"
+  name                        = "job-queue-${var.env}"
   fifo_queue                  = false
   content_based_deduplication = false
 
@@ -202,7 +202,7 @@ resource "aws_sqs_queue" "job_queue" {
 }
 
 resource "aws_sqs_queue" "ddl" {
-  name                        = "job-queue-${var.env}-ddl.fifo"
+  name                        = "job-queue-${var.env}-ddl"
   fifo_queue                  = false
   content_based_deduplication = false
 

@@ -213,12 +213,14 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Action   = ["lambda:GetEventSourceMapping", "lambda:ListTags", "lambda:GetPolicy", "lambda:UpdateFunctionCode"]
         Resource = "*"
       },
+      
       {
         Sid      = "AllowUpdateLambda"
         Effect   = "Allow"
         Action   = ["lambda:*"]
-        Resource = [aws_lambda_function.rest_backend.arn, aws_lambda_function.job_handler.arn]
+        Resource = [aws_lambda_function.rest_backend.arn, aws_lambda_function.job_handler.arn, aws_lambda_event_source_mapping.job_queue_to_lambda.arn]
       },
+      
       {
         Sid      = "AllowIAMPutRolePolicy"
         Effect   = "Allow"

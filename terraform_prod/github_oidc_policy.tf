@@ -172,7 +172,7 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Sid      = "AllowUpdateLambda"
         Effect   = "Allow"
         Action   = ["lambda:*"]
-        Resource = [aws_lambda_function.rest_backend.arn, aws_lambda_function.job_handler.arn]
+        Resource = [aws_lambda_function.rest_backend.arn, aws_lambda_function.job_handler.arn, aws_lambda_event_source_mapping.job_queue_to_lambda.arn]
       },
       
       {
