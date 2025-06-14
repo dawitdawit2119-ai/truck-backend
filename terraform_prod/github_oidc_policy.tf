@@ -161,7 +161,6 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Resource = "*"
       },
 
-      # Allow reading your SQS→Lambda mapping
       {
         Sid      = "AllowLambdaGetEventSourceMapping"
         Effect   = "Allow"
@@ -169,6 +168,13 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Resource = "*"
       },
 
+      {
+        Sid      = "AllowUpdateLambda"
+        Effect   = "Allow"
+        Action   = ["lambda:*"]
+        Resource = [aws_lambda_function.rest_backend.arn, aws_lambda_function.job_handler.arn]
+      },
+      
       {
         Sid      = "AllowIAMPutRolePolicy"
         Effect   = "Allow"
