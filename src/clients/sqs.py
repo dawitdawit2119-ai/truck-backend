@@ -27,8 +27,6 @@ class SQSClient:
         self.client.send_message(
             QueueUrl=queue_url,
             MessageBody=message_body,
-            MessageDeduplicationId=message_id,
-            MessageGroupId=message_id,
             DelaySeconds=delay_seconds,
         )
 

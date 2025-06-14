@@ -23,4 +23,4 @@ class DispatcherQueue(Base):
     created_by: Mapped[int]
     updated_by: Mapped[int]
 
-    transporter: Mapped["Transporter"] = relationship(lazy="raise")
+    transporter: Mapped["Transporter"] = relationship(lazy="selectin")

@@ -17,7 +17,7 @@ from src.core.app_logging import logger
 from src.jobs import JOB_REGISTRY
 from src.jobs import Job
 
-processor = AsyncBatchProcessor(event_type=EventType.SQS)
+processor = AsyncBatchProcessor(event_type=EventType.SQS, raise_on_entire_batch_failure=False)
 
 
 async def record_handler(record: SQSRecord) -> None:
