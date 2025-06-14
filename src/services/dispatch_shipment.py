@@ -20,8 +20,10 @@ from src.model.shipment import Shipment
 from src.model.shipment_offer import ShipmentOffer
 from src.model.shipment_offer import ShipmentOfferStatus
 from src.model.truck import Truck
+from src.jobs.queue import enqueue_job
 
-DELAY_MINUTES = 15
+DELAY_MINUTES = 60
+SQS_MESSAGE_DELAY_LIMIT = 15
 
 
 def escalate_notification(shipment: Shipment) -> None:
@@ -162,7 +164,7 @@ def dispatch_shipment(sess: Session, shipment: Shipment) -> None:
     sess.flush()
 
     send_dispatch_notification(shipment, selected.transporter.company_email, selected.transporter_id)
-    if DELAY_MINUTES <= 15:
+    if DELAY_MINUTES <= SQS_MESSAGE_DELAY_LIMIT:
         enqueue_job(
             "check_shipment_offer",
             {"shipment_id": str(shipment.id), "transporter_id": str(selected.transporter_id)},
