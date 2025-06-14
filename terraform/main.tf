@@ -263,6 +263,7 @@ resource "aws_lambda_function" "rest_backend" {
     variables = {
       ENV           = var.env
       JOB_QUEUE_URL = aws_sqs_queue.job_queue.id
+      SCHEDULER_ROLE_ARN = aws_iam_role.scheduler_role.arn
       # (other env vars required by your container)
     }
   }
@@ -309,6 +310,7 @@ resource "aws_lambda_function" "job_handler" {
     variables = {
       ENV           = var.env
       JOB_QUEUE_URL = aws_sqs_queue.job_queue.id
+      SCHEDULER_ROLE_ARN = aws_iam_role.scheduler_role.arn
       # (other env vars required by your container)
     }
   }
@@ -337,6 +339,26 @@ resource "aws_iam_role_policy" "lambda_sqs_access" {
           "sqs:ChangeMessageVisibility"
         ]
         Resource = aws_sqs_queue.job_queue.arn
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy" "lambda_scheduler_access" {
+  name = "LambdaSchedulerAccess-${var.env}"
+  role = aws_iam_role.lambda_exec.id
+
+  policy = jsonencode({
+    Version = "2012-10-17",
+    Statement = [
+      {
+        Effect = "Allow",
+        Action = [
+          "scheduler:CreateSchedule",
+          "scheduler:DeleteSchedule",
+          "scheduler:GetSchedule"
+        ],
+        Resource = "*"
       }
     ]
   })

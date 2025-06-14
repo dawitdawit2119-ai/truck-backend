@@ -213,6 +213,16 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Action   = ["lambda:GetEventSourceMapping", "lambda:ListTags", "lambda:GetPolicy", "lambda:UpdateFunctionCode"]
         Resource = "*"
       },
+      {
+        Sid    = "AllowSchedulerOperations",
+        Effect = "Allow",
+        Action = [
+          "scheduler:CreateSchedule",
+          "scheduler:DeleteSchedule",
+          "scheduler:GetSchedule"
+        ],
+        Resource = "*"
+      },
       
       {
         Sid      = "AllowUpdateLambda"
