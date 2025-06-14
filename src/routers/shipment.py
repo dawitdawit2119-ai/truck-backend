@@ -631,9 +631,6 @@ def reject_shipment(
     if not shipment:
         raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Shipment not found")
 
-    if shipment.assignment_status == AssignmentStatus.Accepted or shipment.shipping_status != ShippingStatus.Upcoming:
-        raise CustomHTTPException(status_code=status.HTTP_400_BAD_REQUEST, msg="Shipment is not set to be rejected")
-
     if auth_user.id == shipment.assigned_transporter_id:
         shipment.assigned_transporter_id = None
 
@@ -649,10 +646,16 @@ def reject_shipment(
     offer.response_at = now_utc()
     sess.flush()
 
-    enqueue_job(
-        "dispatch_shipment",
-        {"shipment_id": str(shipment.id)},
+    accepted_offer = (
+        sess.query(ShipmentOffer)
+        .filter(ShipmentOffer.shipment_id == shipment_id, ShipmentOffer.response_status == ShipmentOfferStatus.ACCEPTED)
+        .first()
     )
+    if not accepted_offer:
+        enqueue_job(
+            "dispatch_shipment",
+            {"shipment_id": str(shipment.id)},
+        )
 
     return CustomORJSONResponse(code=status.HTTP_200_OK, msg="Shipment rejected")
 
