@@ -64,6 +64,9 @@ def claim_next_transporter(sess: Session, candidate_ids: set[int]) -> Dispatcher
 
 
 def dispatch_shipment(sess: Session, shipment: Shipment) -> None:
+    if shipment.shipping_status != ShippingStatus.Upcoming:
+        logger.warning("Shipment cannot be dispatched %s due to shipping status", shipment.reference_number)
+        return
     """Assign a transporter based on driver and truck availability."""
     window_start = shipment.pickup_date - timedelta(days=7)
     window_end = shipment.pickup_date + timedelta(days=7)
