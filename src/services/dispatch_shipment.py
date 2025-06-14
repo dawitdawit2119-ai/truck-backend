@@ -3,9 +3,8 @@ from __future__ import annotations
 from datetime import timedelta
 
 from pydantic import EmailStr
-from sqlalchemy import nullsfirst
+from sqlalchemy import select
 from sqlalchemy.orm import Session
-from sqlalchemy.orm import joinedload
 
 from src.constants import DriverStatus
 from src.constants import ShippingStatus
@@ -14,7 +13,6 @@ from src.core.app_logging import logger
 from src.core.config import CONFIG
 from src.core.dt import now_utc
 from src.core.email_utils import send_email
-from src.jobs.queue import enqueue_job
 from src.model.dispatcher_queue import DispatcherQueue
 from src.model.driver import Driver
 from src.model.shipment import Shipment
@@ -47,6 +45,22 @@ def send_dispatch_notification(shipment: Shipment, email_to: EmailStr, transport
         logger.info("Shipment dispatch notification email sent", extra=dict(reference_number=shipment.reference_number))
     except Exception:
         logger.exception("Failed to send shipment dispatch notification to transporter %s", transporter_id)
+
+
+def claim_next_transporter(sess: Session, candidate_ids: set[int]) -> DispatcherQueue | None:
+    stmt = (
+        select(DispatcherQueue)
+        .where(DispatcherQueue.transporter_id.in_(candidate_ids))
+        .order_by(DispatcherQueue.last_dispatched_at.asc().nulls_first(), DispatcherQueue.transporter_id.asc())
+        .with_for_update(skip_locked=True)
+        .limit(1)
+    )
+    row = sess.execute(stmt).scalars().first()
+    if not row:
+        return None
+    row.last_dispatched_at = now_utc()
+    sess.flush()
+    return row
 
 
 def dispatch_shipment(sess: Session, shipment: Shipment) -> None:
@@ -109,16 +123,7 @@ def dispatch_shipment(sess: Session, shipment: Shipment) -> None:
         escalate_notification(shipment)
         return
 
-    selected = (
-        sess.query(DispatcherQueue)
-        .options(joinedload(DispatcherQueue.transporter))
-        .filter(DispatcherQueue.transporter_id.in_(candidate_ids))
-        .order_by(
-            nullsfirst(DispatcherQueue.last_dispatched_at.asc()),
-            DispatcherQueue.transporter_id.asc(),
-        )
-        .first()
-    )
+    selected = claim_next_transporter(sess, candidate_ids)
 
     if not selected:
         logger.info(f"No transporter available on dispatcher queue for shipment: {shipment.id}")
@@ -126,7 +131,6 @@ def dispatch_shipment(sess: Session, shipment: Shipment) -> None:
         return
 
     shipment.assigned_transporter_id = selected.transporter_id
-    selected.last_dispatched_at = now_utc()
 
     offer = (
         sess.query(ShipmentOffer)
@@ -154,8 +158,3 @@ def dispatch_shipment(sess: Session, shipment: Shipment) -> None:
     sess.flush()
 
     send_dispatch_notification(shipment, selected.transporter.company_email, selected.transporter_id)
-    enqueue_job(
-        "check_shipment_offer",
-        {"shipment_id": str(shipment.id), "transporter_id": str(selected.transporter_id)},
-        delay_seconds=DELAY_MINUTES * 60,
-    )
