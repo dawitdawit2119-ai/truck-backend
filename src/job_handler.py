@@ -8,6 +8,7 @@ from typing import Dict
 from aws_lambda_powertools.utilities.batch import AsyncBatchProcessor
 from aws_lambda_powertools.utilities.batch import EventType
 from aws_lambda_powertools.utilities.batch import async_process_partial_response
+from aws_lambda_powertools.utilities.batch.exceptions import BatchProcessingError
 from aws_lambda_powertools.utilities.batch.types import PartialItemFailureResponse
 from aws_lambda_powertools.utilities.data_classes.sqs_event import SQSRecord
 from aws_lambda_powertools.utilities.typing import LambdaContext
@@ -54,9 +55,13 @@ def handler(event: Dict[str, Any], context: LambdaContext) -> PartialItemFailure
         }
     )
     logger.info("Job Lambda Invoked")
-    return async_process_partial_response(
-        event=event,
-        record_handler=record_handler,
-        processor=processor,
-        context=context,
-    )
+    try:
+        return async_process_partial_response(
+            event=event,
+            record_handler=record_handler,
+            processor=processor,
+            context=context,
+        )
+    except BatchProcessingError:
+        logger.exception("Failed to process batch of records")
+        raise

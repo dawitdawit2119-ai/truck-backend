@@ -28,7 +28,7 @@ class DispatchShipment(Job):
             dispatch_shipment(sess, shipment)
             sess.commit()
         except Exception:
-            logger.info("Dispatch Shipment Job Exception", extra=dict(reference_number=shipment.reference_number))
+            logger.info("Dispatch Shipment Job Exception", extra=dict(shipment_id=shipment_id))
             sess.rollback()
             raise
         finally:
