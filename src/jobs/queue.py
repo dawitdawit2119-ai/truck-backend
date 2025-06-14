@@ -33,12 +33,11 @@ def schedule_job_at(job_type: str, payload: Dict[str, Any], run_at: datetime) ->
     logger.info("Scheduling job", extra={"schedule_name": schedule_name, "job_type": job_type, "payload": payload})
     body = json.dumps({"job_type": job_type, "payload": payload})
     queue_arn = _queue_arn_from_url(CONFIG.JOB_QUEUE_URL)
-    role_arn = os.environ.get("SCHEDULER_ROLE_ARN", "")
     scheduler.client().create_schedule(
         name=schedule_name,
         schedule_expression=f"at({run_at.strftime('%Y-%m-%dT%H:%M:%SZ')})",
         body=body,
         queue_arn=queue_arn,
-        role_arn=role_arn,
+        role_arn=CONFIG.SCHEDULER_ROLE_ARN,
     )
     logger.info("Job scheduled", extra={"schedule_name": schedule_name})
