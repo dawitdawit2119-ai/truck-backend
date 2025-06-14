@@ -199,7 +199,7 @@ resource "aws_sqs_queue" "job_queue" {
 
   redrive_policy = jsonencode({
     deadLetterTargetArn = aws_sqs_queue.ddl.arn
-    maxReceiveCount     = 2
+    maxReceiveCount     = 1
   })
   
   tags = {
