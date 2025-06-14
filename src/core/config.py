@@ -44,6 +44,7 @@ class Config(BaseModel):
     S3_BUCKET: str
     JOB_QUEUE_URL: str
     AWS_REGION: str
+    SCHEDULER_ROLE_ARN: str
 
 
 _sm_client = boto3.client("secretsmanager")

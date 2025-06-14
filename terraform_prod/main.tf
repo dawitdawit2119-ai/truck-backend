@@ -202,6 +202,28 @@ resource "aws_sqs_queue" "job_queue" {
 }
 
 resource "aws_sqs_queue" "ddl" {
+      SCHEDULER_ROLE_ARN = aws_iam_role.scheduler_role.arn
+      SCHEDULER_ROLE_ARN = aws_iam_role.scheduler_role.arn
+resource "aws_iam_role_policy" "lambda_scheduler_access" {
+  name = "LambdaSchedulerAccess-${var.env}"
+  role = aws_iam_role.lambda_exec.id
+
+  policy = jsonencode({
+    Version = "2012-10-17",
+    Statement = [
+      {
+        Effect = "Allow",
+        Action = [
+          "scheduler:CreateSchedule",
+          "scheduler:DeleteSchedule",
+          "scheduler:GetSchedule"
+        ],
+        Resource = "*"
+      }
+    ]
+  })
+}
+
   name                        = "job-queue-${var.env}-ddl"
   fifo_queue                  = false
   content_based_deduplication = false

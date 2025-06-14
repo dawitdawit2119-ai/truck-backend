@@ -61,6 +61,7 @@ from src.schemas.shipment import ShipmentDetails
 from src.schemas.shipment import ShipmentFacilityUpdate
 from src.schemas.shipment import ShipmentRating
 from src.schemas.shipment import TransporterShipment
+from src.services.dispatch_shipment import DELAY_MINUTES
 
 ALLOWED_CONTENT_TYPES = {"application/pdf"}
 
@@ -591,7 +592,7 @@ def assign_driver_and_truck(
     if (
         not offer
         or offer.response_status == ShipmentOfferStatus.ACCEPTED
-        or now_utc() - offer.offered_at > timedelta(minutes=15)
+        or now_utc() - offer.offered_at > timedelta(minutes=DELAY_MINUTES)
     ):
         raise CustomHTTPException(status_code=status.HTTP_400_BAD_REQUEST, msg="Invalid shipment offer")
 
