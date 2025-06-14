@@ -13,6 +13,7 @@ from src.core.app_logging import logger
 from src.core.config import CONFIG
 from src.core.dt import now_utc
 from src.core.email_utils import send_email
+from src.jobs.queue import schedule_job_at
 from src.model.dispatcher_queue import DispatcherQueue
 from src.model.driver import Driver
 from src.model.shipment import Shipment
@@ -161,3 +162,16 @@ def dispatch_shipment(sess: Session, shipment: Shipment) -> None:
     sess.flush()
 
     send_dispatch_notification(shipment, selected.transporter.company_email, selected.transporter_id)
+    if DELAY_MINUTES <= 15:
+        enqueue_job(
+            "check_shipment_offer",
+            {"shipment_id": str(shipment.id), "transporter_id": str(selected.transporter_id)},
+            delay_seconds=DELAY_MINUTES * 60,
+        )
+    else:
+        run_at = now_utc() + timedelta(minutes=DELAY_MINUTES)
+        schedule_job_at(
+            "check_shipment_offer",
+            {"shipment_id": str(shipment.id), "transporter_id": str(selected.transporter_id)},
+            run_at,
+        )
