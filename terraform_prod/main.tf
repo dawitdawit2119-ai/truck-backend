@@ -298,7 +298,7 @@ resource "aws_iam_role_policy" "lambda_sqs_access" {
 # Event source mapping: SQS → job_handler Lambda
 resource "aws_lambda_event_source_mapping" "job_queue_to_lambda" {
   event_source_arn = aws_sqs_queue.job_queue.arn
-  function_name    = aws_lambda_function.job_handler.arn
+  function_name    = aws_lambda_function.job_handler.function_name
   batch_size       = 10
   enabled          = true
 }
