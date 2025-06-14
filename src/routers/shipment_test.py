@@ -10,6 +10,7 @@ import pytest
 from sqlalchemy.orm import Session
 
 from src.clients.google_maps import GoogleMapsClient
+from src.clients.sqs import SQSClient
 from src.conftest import get_test_client
 from src.constants import LoadPriority
 from src.constants import ShipmentActivityType
@@ -464,7 +465,10 @@ def test_update_shipment_with_facilities_successful(
 
 
 def test_finalize_shipment_successful(
-    test_db_session: Session, base_shippers: tuple[Shipper, ...], shipments: tuple[Shipment, ...]
+    test_db_session: Session,
+    base_shippers: tuple[Shipper, ...],
+    shipments: tuple[Shipment, ...],
+    sqs_client_mock: Iterator[SQSClient],
 ) -> None:
     updated_shipment1 = shipments[0]
     assert updated_shipment1.shipping_status == ShippingStatus.NeedsAttention
@@ -584,7 +588,10 @@ def test_finalize_shipment_unauthorized(
 
 
 def test_finalize_shipment_already_finalized(
-    test_db_session: Session, base_shippers: tuple[Shipper, ...], shipments: tuple[Shipment, ...]
+    test_db_session: Session,
+    base_shippers: tuple[Shipper, ...],
+    shipments: tuple[Shipment, ...],
+    sqs_client_mock: Iterator[SQSClient],
 ) -> None:
     """
     Test that trying to finalize a shipment that is already finalized returns a 400.
@@ -1068,6 +1075,7 @@ def test_shipment_reject(
     base_shipments: tuple[Shipment, ...],
     shipment_offers: tuple[ShipmentOffer, ...],
     mock_send_dispatch_email: Iterator[MagicMock],
+    sqs_client_mock: Iterator[SQSClient],
     base_drivers: tuple[Driver, ...],
     base_trucks: tuple[Truck, ...],
 ) -> None:
@@ -1090,6 +1098,7 @@ def test_shipment_reject(
     test_db_session.refresh(updated_shipment)
 
     assert updated_shipment.assigned_transporter_id != base_transporters[0].id
+    sqs_client_mock.send_message.assert_called_once()  # type: ignore [attr-defined]
 
 
 def test_rate_shipment_success(
