@@ -1,18 +1,16 @@
 from __future__ import annotations
 
-import asyncio
 import json
 from datetime import date
 from datetime import timedelta
 from typing import Iterator
 from unittest.mock import MagicMock
-from unittest.mock import patch
 
 import pytest
 from sqlalchemy.orm import Session
-from src.clients.sqs import SQSClient
 
 from src.clients.google_maps import GoogleMapsClient
+from src.clients.sqs import SQSClient
 from src.conftest import get_test_client
 from src.constants import LoadPriority
 from src.constants import ShipmentActivityType
@@ -20,12 +18,9 @@ from src.constants import ShippingStatus
 from src.constants import TruckType
 from src.core.dt import now_utc
 from src.core.dt import now_utc_date
-from src.jobs.check_shipment_offer import CheckShipmentOfferJob
-from src.jobs.dispatch_shipment import DispatchShipmentJob
 from src.model.driver import Driver
 from src.model.shipment import Shipment
 from src.model.shipment_offer import ShipmentOffer
-from src.model.shipment_offer import ShipmentOfferStatus
 from src.model.shipper import Shipper
 from src.model.transporter import Transporter
 from src.model.truck import Truck
@@ -1074,9 +1069,6 @@ def test_shipment_assignment_invalid_shipping_status(
     assert body["msg"] == "Shipment is not allowed to be assigned"
 
 
-from src.core.config import CONFIG
-
-
 def test_shipment_reject(
     test_db_session: Session,
     base_transporters: tuple[Transporter, ...],
@@ -1106,7 +1098,7 @@ def test_shipment_reject(
     test_db_session.refresh(updated_shipment)
 
     assert updated_shipment.assigned_transporter_id != base_transporters[0].id
-    sqs_client_mock.send_message.assert_called_once()
+    sqs_client_mock.send_message.assert_called_once()  # type: ignore [attr-defined]
 
 
 def test_rate_shipment_success(

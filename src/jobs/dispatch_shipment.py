@@ -11,10 +11,10 @@ from src.core.db import get_session_registry
 from src.model.shipment import Shipment
 from src.services.dispatch_shipment import dispatch_shipment
 
-from .base import Job
+from src.jobs.base import Job
 
 
-class DispatchShipmentJob(Job):
+class DispatchShipment(Job):
     async def run(self, payload: Dict[str, Any]) -> None:
         shipment_id_str = payload.get("shipment_id")
         if not shipment_id_str:
@@ -29,7 +29,7 @@ class DispatchShipmentJob(Job):
             dispatch_shipment(sess, shipment)
             sess.commit()
         except Exception:
-            logger.info("Dispatch Shipment Job Exception")
+            logger.info("Dispatch Shipment Job Exception", extra=dict(reference_number=shipment.reference_number))
             sess.rollback()
             raise
         finally:

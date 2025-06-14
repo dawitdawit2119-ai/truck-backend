@@ -14,12 +14,15 @@ from src.core.app_logging import logger
 from src.core.config import CONFIG
 from src.core.dt import now_utc
 from src.core.email_utils import send_email
+from src.jobs.queue import enqueue_job
 from src.model.dispatcher_queue import DispatcherQueue
 from src.model.driver import Driver
 from src.model.shipment import Shipment
 from src.model.shipment_offer import ShipmentOffer
 from src.model.shipment_offer import ShipmentOfferStatus
 from src.model.truck import Truck
+
+DELAY_MINUTES = 15
 
 
 def escalate_notification(shipment: Shipment) -> None:
@@ -29,6 +32,7 @@ def escalate_notification(shipment: Shipment) -> None:
             "Shipment Escalation",
             f"No transporter available for shipment {shipment.reference_number}.",
         )
+        logger.info("Escalation email sent", extra=dict(reference_number=shipment.reference_number))
     except Exception:
         logger.exception("Failed to send escalation email")
 
@@ -40,8 +44,9 @@ def send_dispatch_notification(shipment: Shipment, email_to: EmailStr, transport
             "New Shipment Available",
             f"Shipment {shipment.reference_number} requires your action.",
         )
+        logger.info("Shipment dispatch notification email sent", extra=dict(reference_number=shipment.reference_number))
     except Exception:
-        logger.exception("Failed to send dispatch notification to transporter %s", transporter_id)
+        logger.exception("Failed to send shipment dispatch notification to transporter %s", transporter_id)
 
 
 def dispatch_shipment(sess: Session, shipment: Shipment) -> None:
@@ -149,3 +154,8 @@ def dispatch_shipment(sess: Session, shipment: Shipment) -> None:
     sess.flush()
 
     send_dispatch_notification(shipment, selected.transporter.company_email, selected.transporter_id)
+    enqueue_job(
+        "check_shipment_offer",
+        {"shipment_id": str(shipment.id), "transporter_id": str(selected.transporter_id)},
+        delay_seconds=DELAY_MINUTES * 60,
+    )

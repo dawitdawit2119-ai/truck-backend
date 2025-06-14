@@ -34,6 +34,7 @@ async def record_handler(record: SQSRecord) -> None:
     job_type = payload.get("job_type")
     data = payload.get("payload", {})
     job_cls = JOB_REGISTRY.get(job_type)
+
     if not job_cls:
         logger.error("Unknown job type: %s", job_type)
         return

@@ -15,8 +15,6 @@ from fastapi import File
 from fastapi import Query
 from fastapi import UploadFile
 from fastapi import status
-from pydantic import EmailStr
-from sqlalchemy import nullsfirst
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import joinedload
 
@@ -29,18 +27,15 @@ from src.constants import ShipmentActivityType
 from src.constants import ShippingStatus
 from src.constants import TruckStatus
 from src.core.app_logging import logger
-from src.core.config import CONFIG
 from src.core.db import get_session
 from src.core.dt import now_utc
 from src.core.dt import now_utc_date
-from src.core.email_utils import send_email
 from src.core.exceptions import CustomHTTPException
 from src.core.str import convert_pascal_to_snake
 from src.jobs.queue import enqueue_job
 from src.middlewares.auth_user import auth_shipper
 from src.middlewares.auth_user import auth_user
 from src.model.address_book_entry import AddressBookEntry
-from src.model.dispatcher_queue import DispatcherQueue
 from src.model.driver import Driver
 from src.model.shipment import Shipment
 from src.model.shipment_activity import ShipmentActivity
@@ -428,11 +423,6 @@ def finalize_shipment(
     enqueue_job(
         "dispatch_shipment",
         {"shipment_id": str(shipment.id)},
-    )
-    enqueue_job(
-        "check_shipment_offer",
-        {"shipment_id": str(shipment.id)},
-        delay_seconds=15 * 60,
     )
 
     return CustomORJSONResponse(
