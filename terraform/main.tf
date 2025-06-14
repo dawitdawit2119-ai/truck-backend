@@ -301,6 +301,10 @@ resource "aws_lambda_function" "job_handler" {
   timeout       = 900
   memory_size   = 512
 
+  image_config {
+    command = ["src.job_handler.handler"]  # For SQS worker
+  }
+  
   environment {
     variables = {
       ENV           = var.env
