@@ -50,7 +50,9 @@ class CheckShipmentOffer(Job):
             dispatch_shipment(sess, shipment)
             sess.commit()
         except Exception:
-            logger.info("Check Shipment Offer Job Exception", extra=dict(reference_number=shipment.reference_number))
+            logger.info(
+                "Check Shipment Offer Job Exception", extra=dict(shipment_id=shipment_id, transporter_id=transporter_id)
+            )
             sess.rollback()
             raise
         finally:

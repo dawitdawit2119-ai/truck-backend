@@ -8,10 +8,9 @@ from sqlalchemy.orm import Session
 
 from src.core.app_logging import logger
 from src.core.db import get_session_registry
+from src.jobs.base import Job
 from src.model.shipment import Shipment
 from src.services.dispatch_shipment import dispatch_shipment
-
-from src.jobs.base import Job
 
 
 class DispatchShipment(Job):
