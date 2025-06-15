@@ -40,7 +40,12 @@ class SchedulerClient:
                 ScheduleExpression=schedule_expression,
                 ScheduleExpressionTimezone="UTC",
                 FlexibleTimeWindow={"Mode": "OFF"},
-                Target={"Arn": queue_arn, "RoleArn": role_arn, "Input": body},
+                Target={
+                    "Arn": queue_arn,
+                    "RoleArn": role_arn,
+                    "Input": body,
+                    "RetryPolicy": {"MaximumRetryAttempts": 0},
+                },
             )
         except Exception:
             logger.exception(
