@@ -33,5 +33,5 @@ __pycache__/
 .idea/
 
 # Exclude terraform files
-terraform/.terraform/*
-terraform_prod/.terraform/*
+terraform/dev/.terraform/*
+terraform/prod/.terraform/*
