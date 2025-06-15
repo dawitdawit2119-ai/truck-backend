@@ -364,6 +364,13 @@ resource "aws_iam_role_policy" "lambda_scheduler_access" {
   })
 }
 
+# allow lambda pass role to scheduler
+resource "aws_iam_role_policy" "lambda_exec_pass_scheduler_role" {
+  name   = "AllowPassSchedulerRole"
+  role   = aws_iam_role.lambda_exec.name
+  policy = data.aws_iam_policy_document.allow_pass_scheduler_role.json
+}
+
 # Event source mapping: SQS → job_handler Lambda
 resource "aws_lambda_event_source_mapping" "job_queue_to_lambda" {
   event_source_arn = aws_sqs_queue.job_queue.arn
