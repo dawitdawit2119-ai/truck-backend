@@ -48,11 +48,27 @@ if CONFIG.ENV == Env.DEV:
         CORSMiddleware,
         allow_origins=[
             "https://dev.web.wetruck.ai",
+            "https://dev-transporter.wetruck.ai",
+            "https://dev-shipper.wetruck.ai",
+            "https://dev-driver.wetruck.ai",
             "https://www.wetruck.ai",
             "http://dev.web.wetruck.ai:8991",
             "http://localhost:8991",
             "http://localhost:8992",
             "http://localhost:8993",
+        ],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+elif CONFIG.ENV == Env.PROD:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[
+            "https://transporter.wetruck.ai",
+            "https://shipper.wetruck.ai",
+            "https://driver.wetruck.ai",
+            "https://www.wetruck.ai",
         ],
         allow_credentials=True,
         allow_methods=["*"],
