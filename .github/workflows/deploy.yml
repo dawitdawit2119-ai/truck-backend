@@ -1,0 +1,95 @@
+name: Deploy
+
+permissions:
+  contents: read
+  id-token: write
+
+on:
+  push:
+    branches:
+      - development
+      - production
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Environment to deploy"
+        required: true
+        default: "dev"
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Set deployment environment
+        id: setenv
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            if [ "${{ github.ref }}" = "refs/heads/production" ]; then
+              ENV=prod
+            else
+              ENV=dev
+            fi
+          else
+            ENV="${{ github.event.inputs.environment }}"
+          fi
+          echo "ENV=$ENV" >> $GITHUB_ENV
+          if [ "$ENV" = "prod" ]; then
+            echo "AWS_ROLE=${{ secrets.AWS_OIDC_ROLE_ARN_PROD }}" >> $GITHUB_ENV
+            echo "TF_STATE_BUCKET=wetruck-prod-terraform" >> $GITHUB_ENV
+            echo "TF_VAR_aws_region=af-south-1" >> $GITHUB_ENV
+          else
+            echo "AWS_ROLE=${{ secrets.AWS_OIDC_ROLE_ARN_DEV }}" >> $GITHUB_ENV
+            echo "TF_STATE_BUCKET=wetruck-dev-terraform" >> $GITHUB_ENV
+            echo "TF_VAR_aws_region=us-east-1" >> $GITHUB_ENV
+          fi
+          echo "TF_VAR_env=$ENV" >> $GITHUB_ENV
+          echo "TF_WORKING_DIR=./terraform/$ENV" >> $GITHUB_ENV
+          echo "IMAGE_REPO=backend-$ENV" >> $GITHUB_ENV
+
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v2
+        with:
+          role-to-assume: ${{ env.AWS_ROLE }}
+          aws-region: ${{ env.TF_VAR_aws_region }}
+
+      - name: Log in to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v1
+        with:
+          mask-password: true
+
+      - name: Build and push Docker image
+        run: |
+          LAST_IMAGE_ID=$(aws ecr describe-images --repository-name $IMAGE_REPO --query 'sort_by(imageDetails,& imagePushedAt)[-1].imageDigest' --output text)
+          docker pull "${{ steps.login-ecr.outputs.registry }}/$IMAGE_REPO@$LAST_IMAGE_ID" || true
+          if [ -n "$LAST_IMAGE_ID" ]; then
+            CACHE_ARG="--cache-from ${{ steps.login-ecr.outputs.registry }}/$IMAGE_REPO@$LAST_IMAGE_ID"
+          else
+            CACHE_ARG=""
+          fi
+          IMAGE_URI="${{ steps.login-ecr.outputs.registry }}/$IMAGE_REPO:${GITHUB_SHA::7}"
+          docker build -t "$IMAGE_URI" -f Dockerfile.lambda . $CACHE_ARG
+          docker push "$IMAGE_URI"
+          echo "IMAGE_URI=$IMAGE_URI" >> $GITHUB_ENV
+
+      - name: Setup Terraform CLI
+        uses: hashicorp/setup-terraform@v2
+        with:
+          terraform_version: "1.12.1"
+
+      - name: Terraform Init
+        working-directory: ${{ env.TF_WORKING_DIR }}
+        run: |
+          terraform init -input=false \
+            -backend-config="bucket=${TF_STATE_BUCKET}" \
+            -backend-config="region=${TF_VAR_aws_region}" \
+            -backend-config="key=backend/terraform.tfstate"
+
+      - name: Terraform Apply
+        working-directory: ${{ env.TF_WORKING_DIR }}
+        run: |
+          terraform apply -auto-approve \
+            -var="lambda_image_uri=${{ env.IMAGE_URI }}"

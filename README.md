@@ -83,8 +83,10 @@ poetry run isort src && poetry run black src && poetry run flake8 src && poetry 
 
 ## Terraform Deployments
 
-- Development infrastructure resides in `terraform/` and is applied via the `deploy-dev.yml` workflow.
-- Production infrastructure lives in `terraform_prod/` and is applied via the new `deploy-prod.yml` workflow.
+Terraform configurations are now organized under `terraform/ENV` where `ENV` is
+`dev`, `prod`, or another environment name. A single workflow (`deploy.yml`)
+deploys the selected environment by pointing Terraform at the appropriate
+subdirectory.
 
 ## Job Handler Architecture
 
