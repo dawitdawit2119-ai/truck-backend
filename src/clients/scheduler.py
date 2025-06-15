@@ -38,6 +38,7 @@ class SchedulerClient:
             self.client.create_schedule(
                 Name=schedule_name,
                 ScheduleExpression=schedule_expression,
+                ScheduleExpressionTimezone="UTC",
                 FlexibleTimeWindow={"Mode": "OFF"},
                 Target={"Arn": queue_arn, "RoleArn": role_arn, "Input": body},
             )
