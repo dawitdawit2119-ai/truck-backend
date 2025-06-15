@@ -1,0 +1,111 @@
+permissions:
+  contents: write    # needed to push back to production branch
+  id-token: write
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch to merge into production and deploy"
+        required: true
+        default: "development"
+      stack:
+        description: "Stack to deploy"
+        required: true
+        default: "production"
+      force:
+        description: "Override existing branch (yes if descired)"
+        required: false
+        default: "no"
+env:
+  TF_WORKING_DIR: "./terraform_prod"
+  TF_VAR_env:    "prod"
+  TF_VAR_aws_region: "af-south-1"
+
+jobs:
+  update_and_deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+          ref: ${{ github.event.inputs.ref }}
+      - name: Setup git config
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "<>"
+      - name: Merge and push
+        run: |
+          git checkout "${{ github.event.inputs.stack }}"
+          git merge "${{ github.event.inputs.ref }}" --no-ff --commit \
+            -m "chore: merge '${{ github.event.inputs.ref }}' into ${{ github.event.inputs.stack }}"
+          if [ "${{ github.event.inputs.force }}" = "yes" ]; then
+            git push origin --force-with-lease "${{ github.event.inputs.stack }}"
+          else
+            git push origin "${{ github.event.inputs.stack }}"
+          fi
+      # - name: Debug GitHub OIDC token
+      #   run: |
+      #     apt-get update && apt-get install -y jq
+      #     # 1) Fetch the raw OIDC JWT from GitHub
+      #     echo "Fetching OIDC token…"
+      #     TOKEN=$(curl -s \
+      #       -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+      #       "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" \
+      #       | jq -r .value)
+      #     echo "Token: $TOKEN"
+          
+      #     # 2) Decode the payload (second part of the JWT)
+      #     echo "Decoded payload:"
+      #     PAYLOAD=$(echo "$TOKEN" | cut -d. -f2 | tr '_-' '/+' | sed 's/\\n//g')
+      #     # Pad base64 if needed:
+      #     PAD=$((4 - ${#PAYLOAD}%4))
+      #     if [ $PAD -lt 4 ]; then PAYLOAD="$PAYLOAD$(printf '=%.0s' $(seq 1 $PAD))"; fi
+      #     echo "$PAYLOAD" | base64 -d | jq .
+
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v2
+        with:
+          role-to-assume: ${{ secrets.AWS_OIDC_ROLE_ARN_PROD }}
+          aws-region: ${{ env.TF_VAR_aws_region }}
+
+      - name: Log in to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v1
+        with:
+          mask-password: true
+
+      - name: Build and Push Docker image
+        run: |
+          LAST_IMAGE_ID=$(aws ecr describe-images \
+            --repository-name backend-prod \
+            --query 'sort_by(imageDetails,& imagePushedAt)[-1].imageDigest' \
+            --output text)
+          docker pull "${{ steps.login-ecr.outputs.registry }}/backend-prod@${LAST_IMAGE_ID}" || true
+          if [ -n "${LAST_IMAGE_ID}" ]; then
+            CACHE_ARG="--cache-from ${{ steps.login-ecr.outputs.registry }}/backend-prod@${LAST_IMAGE_ID}"
+          else
+            CACHE_ARG=""
+          fi
+          IMAGE_URI="${{ steps.login-ecr.outputs.registry }}/backend-prod:${GITHUB_SHA::7}"
+          docker build -t "$IMAGE_URI" -f Dockerfile.lambda . $CACHE_ARG
+          docker tag $IMAGE_URI $IMAGE_URI
+          docker push "$IMAGE_URI"
+          echo "IMAGE_URI=$IMAGE_URI" >> $GITHUB_ENV
+      - name: Setup Terraform CLI
+        uses: hashicorp/setup-terraform@v2
+        with:
+          terraform_version: "1.12.1"
+      - name: Terraform Init
+        working-directory: ${{ env.TF_WORKING_DIR }}
+        run: terraform init -input=false
+
+      - name: Terraform Apply
+        working-directory: ${{ env.TF_WORKING_DIR }}
+        run: |
+          echo "IMAGE_URI=${{ env.IMAGE_URI }}"
+          terraform apply -auto-approve \
+            -var="lambda_image_uri=${{ env.IMAGE_URI }}"
