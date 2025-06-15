@@ -25,23 +25,26 @@ class SchedulerClient:
     def create_schedule(
         self,
         *,
-        name: str,
+        schedule_name: str,
         schedule_expression: str,
         body: str,
         queue_arn: str,
         role_arn: str,
     ) -> None:
-        logger.info("Creating schedule", extra={"name": name, "schedule_expression": schedule_expression})
+        logger.info(
+            "Creating schedule", extra={"schedule_name": schedule_name, "schedule_expression": schedule_expression}
+        )
         try:
             self.client.create_schedule(
-                Name=name,
+                Name=schedule_name,
                 ScheduleExpression=schedule_expression,
                 FlexibleTimeWindow={"Mode": "OFF"},
                 Target={"Arn": queue_arn, "RoleArn": role_arn, "Input": body},
             )
         except Exception:
             logger.exception(
-                "Failed to create schedule", extra={"name": name, "schedule_expression": schedule_expression}
+                "Failed to create schedule",
+                extra={"schedule_name": schedule_name, "schedule_expression": schedule_expression},
             )
             raise
 
