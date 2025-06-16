@@ -17,6 +17,7 @@ from src.core.config import Env
 from src.core.exceptions import CustomHTTPException
 from src.core.exceptions import custom_http_exception_handler
 from src.middlewares.basic_auth import basic_auth
+from src.middlewares.request_logging import RequestLoggingMiddleware
 from src.routers import address_book_entry
 from src.routers import auth
 from src.routers import driver
@@ -42,6 +43,7 @@ handler = Mangum(app)
 handler = logger.inject_lambda_context(handler, clear_state=True)
 
 app.add_exception_handler(CustomHTTPException, custom_http_exception_handler)
+app.add_middleware(RequestLoggingMiddleware)
 # Set up CORS (Cross-Origin Resource Sharing) for frontend communication
 if CONFIG.ENV == Env.DEV:
     app.add_middleware(
