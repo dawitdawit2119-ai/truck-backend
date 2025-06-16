@@ -18,8 +18,8 @@ from src.core.config import Env
 from src.core.exceptions import CustomHTTPException
 from src.core.exceptions import custom_http_exception_handler
 from src.middlewares.basic_auth import basic_auth
+from src.middlewares.request_logging import AWSCorrelationIdLoggingMiddleware
 from src.middlewares.request_logging import RequestLoggingMiddleware
-from src.middlewares.aws_correlation_id import AWSCorrelationIdLoggingMiddleware
 from src.routers import address_book_entry
 from src.routers import auth
 from src.routers import driver
