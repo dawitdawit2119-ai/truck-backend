@@ -19,6 +19,10 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
         request: Request,
         call_next: Callable[[Request], Awaitable[Response]],
     ) -> Response:
+        host = request.headers.get("host")
+        proto = request.scope["scheme"]
+        uri = request.scope["path"]
+        query_string = request.scope["query_string"]
         method = request.method
         path = request.url.path
         token: Optional[str] = request.cookies.get("webToken")
@@ -35,9 +39,19 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
                 user_type = payload.get("user_type")
             except Exception:
                 pass
+
         logger.info(
             f"Incoming request {method} {path}",
-            extra={"method": method, "path": path, "user_type": user_type},
+            extra={
+                "host": host,
+                "proto": proto,
+                "uri": uri,
+                "query_string": query_string,
+                "method": method,
+                "path": path,
+                "user_type": user_type,
+            },
         )
+        logger.info("API Request Started")
         response = await call_next(request)
         return response

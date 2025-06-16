@@ -8,6 +8,7 @@ from typing import Any
 from fastapi import Depends
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.openapi.utils import get_openapi
 from mangum import Mangum
 
@@ -41,7 +42,7 @@ app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan
 
 handler = Mangum(app)
 handler = logger.inject_lambda_context(handler, clear_state=True)
-
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.add_exception_handler(CustomHTTPException, custom_http_exception_handler)
 app.add_middleware(RequestLoggingMiddleware)
 # Set up CORS (Cross-Origin Resource Sharing) for frontend communication
