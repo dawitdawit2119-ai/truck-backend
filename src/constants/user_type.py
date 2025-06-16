@@ -8,4 +8,4 @@ class UserType(Enum):
     Shipper = "shipper"
     Transporter = "transporter"
     Driver = "driver"
-    Agent = "Agent"
+    Agent = "agent"
