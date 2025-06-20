@@ -17,6 +17,7 @@ from src.core.config import CONFIG
 from src.core.config import Env
 from src.core.exceptions import CustomHTTPException
 from src.core.exceptions import custom_http_exception_handler
+from src.middlewares import ExceptionHandlerMiddleware
 from src.middlewares.basic_auth import basic_auth
 from src.middlewares.request_logging import AWSCorrelationIdLoggingMiddleware
 from src.middlewares.request_logging import RequestLoggingMiddleware
@@ -44,6 +45,7 @@ app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan
 handler = Mangum(app)
 handler = logger.inject_lambda_context(handler, clear_state=True)
 app.add_middleware(GZipMiddleware, minimum_size=1000)
+app.add_middleware(ExceptionHandlerMiddleware)
 app.add_exception_handler(CustomHTTPException, custom_http_exception_handler)
 app.add_middleware(AWSCorrelationIdLoggingMiddleware)
 app.add_middleware(RequestLoggingMiddleware)
