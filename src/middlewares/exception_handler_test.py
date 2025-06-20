@@ -4,10 +4,13 @@ from fastapi import status
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import IntegrityError
 
+from src.core.exceptions import CustomHTTPException
 from src.core.exceptions import UnauthorizedError
+from src.core.exceptions import custom_http_exception_handler
 from src.middlewares.exception_handler import ExceptionHandlerMiddleware
 
 app = FastAPI()
+app.add_exception_handler(CustomHTTPException, custom_http_exception_handler)
 app.add_middleware(ExceptionHandlerMiddleware)
 
 

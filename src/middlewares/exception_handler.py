@@ -27,15 +27,15 @@ class ExceptionHandlerMiddleware(BaseHTTPMiddleware):
             logger.info("API Request Completed")
             return response
         except HTTPException as exc:
-            logger.warning("HTTPException occurred: %s", exc.detail)
+            logger.warning("HTTPException occurred")
             custom_exc = CustomHTTPException(status_code=exc.status_code, msg=exc.detail)
             return await custom_http_exception_handler(request, custom_exc)
         except UnauthorizedError as exc:
-            logger.warning("UnauthorizedError: %s", exc)
+            logger.warning("UnauthorizedError")
             custom_exc = CustomHTTPException(status.HTTP_401_UNAUTHORIZED, str(exc))
             return await custom_http_exception_handler(request, custom_exc)
         except IntegrityError as exc:
-            logger.exception("IntegrityError: %s", exc)
+            logger.exception("IntegrityError")
             custom_exc = CustomHTTPException(status.HTTP_400_BAD_REQUEST, "Integrity error")
             return await custom_http_exception_handler(request, custom_exc)
         except RuntimeError as exc:
