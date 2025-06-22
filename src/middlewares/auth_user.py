@@ -48,19 +48,16 @@ def auth_user(
 
         else:
             raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Missing AccessToken")
-
     try:
         payload = jwt.decode(access_token, CONFIG.TOKEN_SECRET, algorithms=["HS256"])
         id = payload.get("sub")
         user_type = UserType(payload.get("user_type")) if payload.get("user_type") else payload.get("user_type")
         email = payload.get("email")
-
         if id is None:
             raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid token")
         auth_user = get_user_by_type(user_type, email, sess)
         if auth_user is None or str(auth_user.id) != id:
             raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Unauthorized user")
-
     except jwt.ExpiredSignatureError:
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Token expired")
     except jwt.InvalidTokenError:

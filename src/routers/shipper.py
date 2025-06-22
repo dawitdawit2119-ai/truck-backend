@@ -45,7 +45,6 @@ def get_by_id(
 ) -> CustomORJSONResponse:
     if auth_user.id != id:
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
-
     shipper = sess.query(Shipper).filter(Shipper.id == id).first()
     if shipper is None:
         raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Shipper not found")

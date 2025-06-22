@@ -14,10 +14,6 @@ class CustomHTTPException(HTTPException):
         self.data = data
 
 
-class UnauthorizedError(Exception):
-    """Raised when an unauthorized action is attempted."""
-
-
 async def custom_http_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     if isinstance(exc, CustomHTTPException):
         return JSONResponse(
