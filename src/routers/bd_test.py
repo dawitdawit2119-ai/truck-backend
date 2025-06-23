@@ -1,0 +1,72 @@
+from __future__ import annotations
+
+from datetime import timedelta
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from src.conftest import get_test_client
+from src.constants import UserType
+from src.constants import VerificationCodeType
+from src.core.dt import now_utc
+from src.main import app
+from src.model.business_developer import BusinessDeveloper
+from src.model.verification_code import VerificationCode
+from src.routers.auth import create_access_token
+from src.schemas.bussiness_developer import BDCreate
+
+test_client = TestClient(app)
+
+
+@pytest.fixture
+def verification_codes(test_db_session: Session) -> tuple[VerificationCode, ...]:
+    verification_code1 = VerificationCode(
+        code=111111,
+        email="test@test.com",
+        code_type=VerificationCodeType.Register.value,
+        user_type=UserType.BD,
+        expires_at=now_utc() + timedelta(minutes=15),
+        created_by=1,
+        updated_by=1,
+    )
+    test_db_session.add(verification_code1)
+    test_db_session.commit()
+
+    return (verification_code1,)
+
+
+def test_get_bd_by_id(
+    test_db_session: Session,
+    base_bds: tuple[BusinessDeveloper, ...],
+) -> None:
+    access_token = create_access_token(
+        data={
+            "sub": str(base_bds[0].id),
+            "email": base_bds[0].email,
+            "user_type": "business developer",
+        },
+        expires_delta=timedelta(days=1),
+    )
+    response = get_test_client(dict(webToken=access_token)).get(
+        f"/api/v1/bds/{base_bds[0].id}",
+    )
+    assert response.status_code == 200, response.text
+
+
+def test_register_shipper(test_db_session: Session, verification_codes: tuple[VerificationCode, ...]) -> None:
+    shipper_create = BDCreate(
+        first_name="testerfirst",
+        last_name="testerlast",
+        email="test@test.com",
+        phone_number="+19998880000",
+        account_password="testabc!23456789",
+        verification_code=111111,
+    )
+
+    response = test_client.post(
+        "/api/v1/bds/register", json=shipper_create.model_dump(exclude_unset=True, exclude_none=True)
+    )
+    assert response.status_code == 200, response.text
+    response_body = response.json()
+    assert response_body["msg"] == "Account Registered"

@@ -23,6 +23,7 @@ from src.middlewares.request_logging import AWSCorrelationIdLoggingMiddleware
 from src.middlewares.request_logging import RequestLoggingMiddleware
 from src.routers import address_book_entry
 from src.routers import auth
+from src.routers import bd
 from src.routers import driver
 from src.routers import ducks
 from src.routers import location
@@ -96,6 +97,7 @@ if CONFIG.ENV != Env.PROD:
 
 api_routers = [
     auth.router,
+    bd.router,
     shipper.router,
     driver.router,
     shipment.router,

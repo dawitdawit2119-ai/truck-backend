@@ -24,10 +24,10 @@ from src.core.email_utils import send_email
 from src.core.exceptions import CustomHTTPException
 from src.middlewares.auth_user import auth_user
 from src.middlewares.auth_user import get_user_by_type
+from src.model.business_developer import BusinessDeveloper
 from src.model.driver import Driver
 from src.model.shipper import Shipper
 from src.model.transporter import Transporter
-from src.model.business_developer import BusinessDeveloper
 from src.model.verification_code import VerificationCode
 from src.routers.responses import CustomORJSONResponse
 from src.schemas.auth import ChangePassReq
