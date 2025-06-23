@@ -136,7 +136,7 @@ def test_register_transporter_with_referral_code(
     transporter_create = TransporterCreate(
         first_name="testerfirst",
         last_name="testerlast",
-        company_email="ref@test.com",
+        company_email="test@test.com",
         phone_number="+19999999999",
         company_name="tester company name",
         company_phone_number="+19999999999",

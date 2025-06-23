@@ -113,7 +113,7 @@ def test_register_shipper_with_referral_code(
     shipper_create = ShipperCreate(
         first_name="testerfirst",
         last_name="testerlast",
-        email="test_ref@test.com",
+        email="test@test.com",
         phone_number="+19999999999",
         company_name="tester company name",
         company_phone_number="+19999999999",
