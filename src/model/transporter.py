@@ -4,6 +4,7 @@ import typing
 from datetime import datetime
 from typing import Optional
 
+from sqlalchemy import ForeignKey
 from sqlalchemy import Integer
 from sqlalchemy.orm import Mapped
 from sqlalchemy.orm import mapped_column
@@ -36,6 +37,8 @@ class Transporter(Base):
     uploaded_verification_docs: Mapped[Optional[bool]]
 
     account_password: Mapped[str]
+
+    bd_id: Mapped[Optional[int]] = mapped_column(ForeignKey("business_developers.id"), nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(default=now_utc, onupdate=now_utc)

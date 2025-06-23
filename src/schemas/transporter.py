@@ -22,6 +22,7 @@ class TransporterBase(CommonBaseModel):
 
 
 class TransporterCreate(TransporterBase):
+    referral_code: str | None = None
     account_password: str = Field(
         description="Password must be at least 8 characters long, "
         "contain at least one number, one letter, and "

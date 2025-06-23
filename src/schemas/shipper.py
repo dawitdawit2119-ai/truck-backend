@@ -24,6 +24,7 @@ class ShipperBase(CommonBaseModel):
 
 
 class ShipperCreate(ShipperBase):
+    referral_code: Optional[str] = None
     account_password: str = Field(
         description="Password must be at least 8 characters long, "
         "contain at least one number, one letter, and "

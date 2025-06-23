@@ -21,6 +21,7 @@ from src.core.db import get_session
 from src.core.dt import now_utc
 from src.core.exceptions import CustomHTTPException
 from src.middlewares.auth_user import auth_transporter
+from src.model.business_developer import BusinessDeveloper as BDModel
 from src.model.dispatcher_queue import DispatcherQueue
 from src.model.shipment import Shipment
 from src.model.transporter import Transporter
@@ -84,9 +85,16 @@ def register_transporter(
 
     transporter_create.account_password = hash_password(transporter_create.account_password)
 
+    bd_id = None
+    if transporter_create.referral_code:
+        bd = sess.query(BDModel).filter(BDModel.referral_code == transporter_create.referral_code).first()
+        if bd:
+            bd_id = bd.id
+
     new_transporter = Transporter(
-        **transporter_create.model_dump(exclude_unset=True, exclude={"verification_code"}),
+        **transporter_create.model_dump(exclude_unset=True, exclude={"verification_code", "referral_code"}),
         status_id=TransporterStatus.Registered,
+        bd_id=bd_id,
         created_by=1,
         updated_by=1,
     )
