@@ -16,6 +16,7 @@ from src.core.db import get_session
 from src.core.dt import now_utc
 from src.core.exceptions import CustomHTTPException
 from src.middlewares.auth_user import auth_shipper
+from src.model.business_developer import BusinessDeveloper as BDModel
 from src.model.shipper import Shipper
 from src.model.verification_code import VerificationCode
 from src.routers.auth import hash_password
@@ -131,9 +132,16 @@ def register_shipper(shipper_create: ShipperCreate, sess: Session = Depends(get_
 
     shipper_create.account_password = hash_password(shipper_create.account_password)
 
+    bd_id = None
+    if shipper_create.referral_code:
+        bd = sess.query(BDModel).filter(BDModel.referral_code == shipper_create.referral_code).first()
+        if bd:
+            bd_id = bd.id
+
     new_shipper = Shipper(
-        **shipper_create.model_dump(exclude_unset=True, exclude={"verification_code"}),
+        **shipper_create.model_dump(exclude_unset=True, exclude={"verification_code", "referral_code"}),
         is_active=True,
+        bd_id=bd_id,
         created_by=1,
         updated_by=1,
     )
