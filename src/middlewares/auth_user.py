@@ -14,7 +14,7 @@ from src.constants import UserType
 from src.core.config import CONFIG
 from src.core.db import get_session
 from src.core.exceptions import CustomHTTPException
-from src.model.bd import BD
+from src.model.business_developer import BusinessDeveloper
 from src.model.driver import Driver
 from src.model.shipper import Shipper
 from src.model.transporter import Transporter
@@ -22,7 +22,7 @@ from src.model.transporter import Transporter
 
 def get_user_by_type(
     user_type: Optional[UserType], email: Optional[str], sess: Session = Depends(get_session)
-) -> Shipper | Driver | Transporter | BD | None:
+) -> Shipper | Driver | Transporter | BusinessDeveloper | None:
     match user_type:
         case UserType.Shipper:
             return sess.query(Shipper).filter(Shipper.email == email).first()
@@ -31,7 +31,7 @@ def get_user_by_type(
         case UserType.Transporter:
             return sess.query(Transporter).filter(Transporter.company_email == email).first()
         case UserType.BD:
-            return sess.query(BD).filter(BD.email == email).first()
+            return sess.query(BusinessDeveloper).filter(BusinessDeveloper.email == email).first()
         case _:
             raise CustomHTTPException(status_code=status.HTTP_400_BAD_REQUEST, msg="Invalid user type")
 
@@ -40,7 +40,7 @@ def auth_user(
     sess: Session = Depends(get_session),
     access_token: Optional[str] = Cookie(alias="webToken", default=None),
     authorization: Optional[str] = Header(None),
-) -> Union[Shipper, Driver, Transporter, BD]:
+) -> Union[Shipper, Driver, Transporter, BusinessDeveloper]:
     if not access_token:
         if authorization:
             parts = authorization.split(" ")
@@ -69,19 +69,27 @@ def auth_user(
     return auth_user
 
 
-def auth_shipper(user: Union[Shipper, Driver, Transporter, BD] = Depends(auth_user)) -> Shipper:
+def auth_shipper(user: Union[Shipper, Driver, Transporter, BusinessDeveloper] = Depends(auth_user)) -> Shipper:
     if not isinstance(user, Shipper):
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Unauthorized user")
     return user
 
 
-def auth_driver(user: Union[Shipper, Driver, Transporter, BD] = Depends(auth_user)) -> Driver:
+def auth_driver(user: Union[Shipper, Driver, Transporter, BusinessDeveloper] = Depends(auth_user)) -> Driver:
     if not isinstance(user, Driver):
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Unauthorized user")
     return user
 
 
-def auth_transporter(user: Union[Shipper, Driver, Transporter, BD] = Depends(auth_user)) -> Transporter:
+def auth_transporter(user: Union[Shipper, Driver, Transporter, BusinessDeveloper] = Depends(auth_user)) -> Transporter:
     if not isinstance(user, Transporter):
+        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Unauthorized user")
+    return user
+
+
+def auth_bd(
+    user: Union[Shipper, Driver, Transporter, BusinessDeveloper] = Depends(auth_user),
+) -> BusinessDeveloper:
+    if not isinstance(user, BusinessDeveloper):
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Unauthorized user")
     return user

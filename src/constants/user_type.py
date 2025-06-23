@@ -9,4 +9,4 @@ class UserType(Enum):
     Transporter = "transporter"
     Driver = "driver"
     Agent = "agent"
-    BD = "bd"
+    BD = "business developer"
