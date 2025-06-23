@@ -7,7 +7,7 @@ from src.model.shipment import Shipment
 from src.model.shipment_activity import ShipmentActivity
 from src.model.shipment_offer import ShipmentOffer
 from src.model.shipper import Shipper
-from src.model.bd import BD
+from src.model.business_developer import BusinessDeveloper
 from src.model.transporter import Transporter
 from src.model.truck import Truck
 from src.model.verification_code import VerificationCode
@@ -15,6 +15,7 @@ from src.model.verification_code import VerificationCode
 __all__ = [
     "AccountVerification",
     "AddressBookEntry",
+    "BusinessDeveloper",
     "DispatcherQueue",
     "Driver",
     "DriverLocation",
@@ -22,7 +23,6 @@ __all__ = [
     "ShipmentActivity",
     "ShipmentOffer",
     "Shipper",
-    "BD",
     "Transporter",
     "Truck",
     "VerificationCode",

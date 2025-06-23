@@ -27,7 +27,7 @@ from src.middlewares.auth_user import get_user_by_type
 from src.model.driver import Driver
 from src.model.shipper import Shipper
 from src.model.transporter import Transporter
-from src.model.bd import BD
+from src.model.business_developer import BusinessDeveloper
 from src.model.verification_code import VerificationCode
 from src.routers.responses import CustomORJSONResponse
 from src.schemas.auth import ChangePassReq
@@ -114,7 +114,7 @@ def create_access_token(data: dict[str, str | datetime], expires_delta: Optional
 
 
 def response_with_login(
-    user: Union[Shipper, Driver, Transporter, BD], req: Request, user_type: UserType
+    user: Union[Shipper, Driver, Transporter, BusinessDeveloper], req: Request, user_type: UserType
 ) -> CustomORJSONResponse:
     user_agent = req.headers.get("User-Agent", "").lower()
 
@@ -183,7 +183,7 @@ def validate_code(
     code: int,
     sess: Session,
     code_type: Optional[VerificationCodeType] = None,
-) -> Union[Shipper, Driver, Transporter, BD]:
+) -> Union[Shipper, Driver, Transporter, BusinessDeveloper]:
     user = get_user_by_type(user_type, email, sess)
 
     if not user:
@@ -243,7 +243,7 @@ def change_password(change_pass_req: ChangePassReq, sess: Session = Depends(get_
 @router.post("/logout")
 def logout(
     sess: Session = Depends(get_session),
-    auth_user: Union[Shipper, Driver, Transporter, BD] = Depends(auth_user),
+    auth_user: Union[Shipper, Driver, Transporter, BusinessDeveloper] = Depends(auth_user),
 ) -> CustomORJSONResponse:
     response = CustomORJSONResponse(code=status.HTTP_200_OK, msg="Logout success")
     response.set_cookie(

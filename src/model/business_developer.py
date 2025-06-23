@@ -8,8 +8,8 @@ from src.core.dt import now_utc
 from src.model.base import Base
 
 
-class BD(Base):
-    __tablename__ = "bds"
+class BusinessDeveloper(Base):
+    __tablename__ = "bussiness_developers"
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     first_name: Mapped[str]
