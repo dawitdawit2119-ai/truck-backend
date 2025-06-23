@@ -18,6 +18,7 @@ from src.model.bd import BD
 from src.model.driver import Driver
 from src.model.shipper import Shipper
 from src.model.transporter import Transporter
+from src.model.bd import BD
 
 
 def get_user_by_type(
