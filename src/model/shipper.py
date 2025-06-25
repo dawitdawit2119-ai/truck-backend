@@ -5,7 +5,6 @@ from typing import Optional
 from uuid import UUID
 from uuid import uuid4
 
-from sqlalchemy import ForeignKey
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped
 from sqlalchemy.orm import mapped_column
@@ -32,7 +31,6 @@ class Shipper(Base):
     logged_out: Mapped[Optional[bool]]
     verification_docs_key: Mapped[Optional[str]]
     uploaded_verification_docs: Mapped[Optional[bool]]
-    bd_id: Mapped[Optional[int]] = mapped_column(ForeignKey("business_developers.id"), nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(default=now_utc, onupdate=now_utc)
