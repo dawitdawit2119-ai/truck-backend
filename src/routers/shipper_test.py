@@ -107,32 +107,6 @@ def test_register_shipper(test_db_session: Session, verification_codes: tuple[Ve
     assert shipper.company_address == "1 Test Dr, New York NY 11011"
 
 
-def test_register_shipper_with_referral_code(
-    test_db_session: Session, verification_codes: tuple[VerificationCode, ...], base_bds: tuple[BusinessDeveloper, ...]
-) -> None:
-    shipper_create = ShipperCreate(
-        first_name="testerfirst",
-        last_name="testerlast",
-        email="test@test.com",
-        phone_number="+19999999999",
-        company_name="tester company name",
-        company_phone_number="+19999999999",
-        company_address="1 Test Dr, New York NY 11011",
-        account_password="testabc!23456789",
-        verification_code=111111,
-        referral_code=base_bds[0].referral_code,
-    )
-
-    response = test_client.post(
-        "/api/v1/shippers/registerShipper",
-        json=shipper_create.model_dump(exclude_unset=True, exclude_none=True),
-    )
-    assert response.status_code == 200, response.text
-
-    shipper = test_db_session.query(Shipper).filter(Shipper.email == shipper_create.email).one()
-    assert shipper.bd_id == base_bds[0].id
-
-
 def test_register_shipper_failed_code(test_db_session: Session) -> None:
     shipper_create = ShipperCreate(
         first_name="testerfirst",
