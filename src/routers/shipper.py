@@ -132,7 +132,7 @@ def register_shipper(shipper_create: ShipperCreate, sess: Session = Depends(get_
     shipper_create.account_password = hash_password(shipper_create.account_password)
 
     new_shipper = Shipper(
-        **shipper_create.model_dump(exclude_unset=True, exclude={"verification_code", "referral_code"}),
+        **shipper_create.model_dump(exclude_unset=True, exclude={"verification_code"}),
         is_active=True,
         created_by=1,
         updated_by=1,

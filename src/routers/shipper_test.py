@@ -13,7 +13,6 @@ from src.conftest import get_test_client
 from src.constants import VerificationCodeType
 from src.core.dt import now_utc
 from src.main import app
-from src.model.business_developer import BusinessDeveloper
 from src.model.shipper import Shipper
 from src.model.verification_code import VerificationCode
 from src.routers.auth import create_access_token
