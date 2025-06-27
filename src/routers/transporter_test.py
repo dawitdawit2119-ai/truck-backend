@@ -12,6 +12,7 @@ from src.constants import UserType
 from src.constants import VerificationCodeType
 from src.core.dt import now_utc
 from src.main import app
+from src.model.business_developer import BusinessDeveloper
 from src.model.shipment import Shipment
 from src.model.transporter import Transporter
 from src.model.verification_code import VerificationCode
@@ -125,6 +126,37 @@ def test_register_transporter(test_db_session: Session, verification_codes: tupl
     assert transporter.company_phone_number == "+19999999999"
     assert transporter.company_address == "1 Test Dr, New York NY 11011"
     assert transporter.status_id == TransporterStatus.Registered
+
+
+def test_register_transporter_with_referral_code(
+    test_db_session: Session,
+    verification_codes: tuple[VerificationCode, ...],
+    base_bds: tuple[BusinessDeveloper, ...],
+) -> None:
+    transporter_create = TransporterCreate(
+        first_name="testerfirst",
+        last_name="testerlast",
+        company_email="test@test.com",
+        phone_number="+19999999999",
+        company_name="tester company name",
+        company_phone_number="+19999999999",
+        company_address="1 Test Dr, New York NY 11011",
+        insurance_policy_number="testpolicy223",
+        account_password="testabc!23456789",
+        verification_code=111111,
+        referral_code=base_bds[0].referral_code,
+    )
+
+    response = test_client.post(
+        "/api/v1/transporters/registerTransporter",
+        json=transporter_create.model_dump(exclude_unset=True, exclude_none=True),
+    )
+    assert response.status_code == 200, response.text
+
+    transporter = (
+        test_db_session.query(Transporter).filter(Transporter.company_email == transporter_create.company_email).one()
+    )
+    assert transporter.bd_id == base_bds[0].id
 
 
 def test_register_transporter_failed_code(test_db_session: Session) -> None:

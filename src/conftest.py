@@ -33,14 +33,17 @@ from src.core.dt import now_utc
 from src.core.dt import now_utc_date
 from src.main import app
 from src.model.base import Base
+from src.model.business_developer import BusinessDeveloper
 from src.model.dispatcher_queue import DispatcherQueue
 from src.model.driver import Driver
 from src.model.shipment import Shipment
 from src.model.shipper import Shipper
 from src.model.transporter import Transporter
 from src.model.truck import Truck
+from src.model.business_developer_payout import BusinessDeveloperPayout
 from src.model.verification_code import VerificationCode
 from src.routers.auth import hash_password
+from src.routers.bd import _generate_referral_code
 from src.schemas.common import LatLng
 from src.schemas.shipment import FacilityDetails
 from src.schemas.shipment import PackagingDetails
@@ -180,6 +183,28 @@ def sqs_client_mock() -> Iterator[SQSClient]:
     sqs._client = mocked_client
     yield mocked_client
     sqs._client = None
+
+
+@pytest.fixture
+def base_bds(
+    test_db_session: Session,
+) -> tuple[BusinessDeveloper, ...]:
+    referral_code = _generate_referral_code(test_db_session)
+    bd1 = BusinessDeveloper(
+        first_name="bdFirst",
+        last_name="bdLast",
+        email="BD@wetruck.ai",
+        phone_number="18889992222",
+        account_password=hash_password("testpassword1234!"),
+        referral_code=referral_code,
+        created_by=1,
+        updated_by=1,
+        created_at=now_utc(),
+        updated_at=now_utc(),
+    )
+    test_db_session.add(bd1)
+    test_db_session.commit()
+    return (bd1,)
 
 
 @pytest.fixture
@@ -612,3 +637,29 @@ def base_shipments(
     test_db_session.commit()
 
     return (shipment1, shipment2, shipment3, shipment4, shipment5)
+
+
+@pytest.fixture
+def base_bd_payouts(test_db_session: Session, base_bds: tuple[BusinessDeveloper, ...]) -> tuple[BusinessDeveloperPayout, ...]:
+    payout1 = BusinessDeveloperPayout(
+        bd_id=base_bds[0].id,
+        payout_month=now_utc().date().replace(day=1) - timedelta(days=30),
+        commission_rate=0.15,
+        total_amount=1000.0,
+        paid_at=now_utc() - timedelta(days=15),
+        created_by=1,
+        updated_by=1,
+    )
+    payout2 = BusinessDeveloperPayout(
+        bd_id=base_bds[0].id,
+        payout_month=now_utc().date().replace(day=1) - timedelta(days=60),
+        commission_rate=0.15,
+        total_amount=500.0,
+        paid_at=now_utc() - timedelta(days=45),
+        created_by=1,
+        updated_by=1,
+    )
+    test_db_session.add(payout1)
+    test_db_session.add(payout2)
+    test_db_session.commit()
+    return payout1, payout2
