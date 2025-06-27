@@ -12,9 +12,12 @@ from src.constants import VerificationCodeType
 from src.core.dt import now_utc
 from src.main import app
 from src.model.business_developer import BusinessDeveloper
+from src.model.transporter import Transporter
+from src.model.truck import Truck
 from src.model.verification_code import VerificationCode
 from src.routers.auth import create_access_token
 from src.schemas.bussiness_developer import BDCreate
+from src.schemas.common import PageParams
 
 test_client = TestClient(app)
 
@@ -70,3 +73,49 @@ def test_register_shipper(test_db_session: Session, verification_codes: tuple[Ve
     assert response.status_code == 200, response.text
     response_body = response.json()
     assert response_body["msg"] == "Account Registered"
+
+
+def _bd_headers(bd: BusinessDeveloper) -> dict[str, str]:
+    token = create_access_token(
+        data={"sub": str(bd.id), "email": bd.email, "user_type": "business developer"},
+        expires_delta=timedelta(days=1),
+    )
+    return dict(webToken=token)
+
+
+def test_get_referred_transporters(
+    test_db_session: Session,
+    base_bds: tuple[BusinessDeveloper, ...],
+    base_transporters: tuple[Transporter, ...],
+    base_trucks: tuple[Truck, ...],
+) -> None:
+    for t in base_transporters:
+        t.bd_id = base_bds[0].id
+    test_db_session.commit()
+
+    headers = _bd_headers(base_bds[0])
+    page_params = PageParams()
+    resp = get_test_client(headers).get(
+        f"/api/v1/bds/{base_bds[0].id}/transporters?sortOrder=desc&pageNo={page_params.page_no}&pageSize={page_params.page_size}"
+    )
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert len(data["data"]["list"]) == len(base_transporters)
+
+
+def test_get_bd_commission(
+    test_db_session: Session,
+    base_bds: tuple[BusinessDeveloper, ...],
+    base_transporters: tuple[Transporter, ...],
+    base_trucks: tuple[Truck, ...],
+) -> None:
+    for t in base_transporters:
+        t.bd_id = base_bds[0].id
+    test_db_session.commit()
+
+    headers = _bd_headers(base_bds[0])
+    resp = get_test_client(headers).get(f"/api/v1/bds/{base_bds[0].id}/commission")
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert data["data"]["totalTrucks"] == len(base_trucks)
+    assert data["data"]["commissionRate"] == 0.15

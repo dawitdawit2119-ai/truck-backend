@@ -22,3 +22,17 @@ class BDCreate(BDBase):
 class BD(BDBase):
     id: int
     referral_code: str
+
+
+class BDTransporterInfo(CommonBaseModel):
+    id: int
+    company_name: str
+    company_phone_number: str
+    company_email: EmailStr
+    company_address: str
+    trucks_count: int
+
+
+class BDCommission(CommonBaseModel):
+    total_trucks: int
+    commission_rate: float
