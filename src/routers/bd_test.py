@@ -14,6 +14,8 @@ from src.main import app
 from src.model.business_developer import BusinessDeveloper
 from src.model.transporter import Transporter
 from src.model.truck import Truck
+from src.model.shipment import Shipment
+from src.model.business_developer_payout import BusinessDeveloperPayout
 from src.model.verification_code import VerificationCode
 from src.routers.auth import create_access_token
 from src.schemas.bussiness_developer import BDCreate
@@ -119,3 +121,35 @@ def test_get_bd_commission(
     data = resp.json()
     assert data["data"]["totalTrucks"] == len(base_trucks)
     assert data["data"]["commissionRate"] == 0.15
+
+
+def test_get_payout_summary(
+    test_db_session: Session,
+    base_bds: tuple[BusinessDeveloper, ...],
+    base_transporters: tuple[Transporter, ...],
+    base_trucks: tuple[Truck, ...],
+    base_shipments: tuple[Shipment, ...],
+    base_bd_payouts: tuple[BusinessDeveloperPayout, ...],
+) -> None:
+    for t in base_transporters:
+        t.bd_id = base_bds[0].id
+    test_db_session.commit()
+
+    headers = _bd_headers(base_bds[0])
+    resp = get_test_client(headers).get(f"/api/v1/bds/{base_bds[0].id}/payouts/summary")
+    assert resp.status_code == 200, resp.text
+    data = resp.json()["data"]
+    assert data["totalPayout"] >= data["currentMonthPayout"]
+
+
+def test_get_payout_history(
+    test_db_session: Session,
+    base_bds: tuple[BusinessDeveloper, ...],
+    base_bd_payouts: tuple[BusinessDeveloperPayout, ...],
+) -> None:
+    headers = _bd_headers(base_bds[0])
+    resp = get_test_client(headers).get(
+        f"/api/v1/bds/{base_bds[0].id}/payouts/history?pageNo=1&pageSize=10"
+    )
+    assert resp.status_code == 200, resp.text
+    assert len(resp.json()["data"]["list"]) == len(base_bd_payouts)

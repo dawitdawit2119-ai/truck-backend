@@ -7,6 +7,7 @@ from src.model.driver_location import DriverLocation
 from src.model.shipment import Shipment
 from src.model.shipment_activity import ShipmentActivity
 from src.model.shipment_offer import ShipmentOffer
+from src.model.business_developer_payout import BusinessDeveloperPayout
 from src.model.shipper import Shipper
 from src.model.transporter import Transporter
 from src.model.truck import Truck
@@ -22,6 +23,7 @@ __all__ = [
     "Shipment",
     "ShipmentActivity",
     "ShipmentOffer",
+    "BusinessDeveloperPayout",
     "Shipper",
     "Transporter",
     "Truck",

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import date, datetime
 from typing import Optional
 
 from pydantic import EmailStr
@@ -36,3 +37,18 @@ class BDTransporterInfo(CommonBaseModel):
 class BDCommission(CommonBaseModel):
     total_trucks: int
     commission_rate: float
+
+
+class BDPayout(CommonBaseModel):
+    id: int
+    payout_month: date
+    commission_rate: float
+    total_amount: float
+    paid_at: datetime | None = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class BDPayoutSummary(CommonBaseModel):
+    current_month_payout: float
+    total_payout: float
