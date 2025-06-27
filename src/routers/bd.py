@@ -8,6 +8,7 @@ from fastapi import Depends
 from fastapi import status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
+from datetime import date
 
 from src.constants import VerificationCodeType
 from src.core.db import get_session
@@ -15,8 +16,11 @@ from src.core.dt import now_utc
 from src.core.exceptions import CustomHTTPException
 from src.middlewares.auth_user import auth_bd
 from src.model.business_developer import BusinessDeveloper as BDModel
+from src.model.business_developer_payout import BusinessDeveloperPayout
 from src.model.transporter import Transporter
 from src.model.truck import Truck
+from src.model.shipment import Shipment
+from src.constants import ShippingStatus
 from src.model.verification_code import VerificationCode
 from src.routers.auth import hash_password
 from src.routers.responses import CustomORJSONResponse
@@ -24,6 +28,8 @@ from src.schemas.bussiness_developer import BD as BDSchema
 from src.schemas.bussiness_developer import BDCommission
 from src.schemas.bussiness_developer import BDCreate
 from src.schemas.bussiness_developer import BDTransporterInfo
+from src.schemas.bussiness_developer import BDPayout
+from src.schemas.bussiness_developer import BDPayoutSummary
 from src.schemas.common import PageParams
 from src.schemas.common import SortParams
 
@@ -45,6 +51,40 @@ def _commission_rate(total_trucks: int) -> float:
     if total_trucks <= 100:
         return 0.25
     return 0.35
+
+
+def _month_bounds(day: date) -> tuple[date, date]:
+    start = day.replace(day=1)
+    if start.month == 12:
+        end = start.replace(year=start.year + 1, month=1)
+    else:
+        end = start.replace(month=start.month + 1)
+    return start, end
+
+
+def _current_month_payout(sess: Session, bd_id: int) -> float:
+    start, end = _month_bounds(now_utc().date())
+    revenue = (
+        sess.query(func.sum(Shipment.base_rate))
+        .join(Transporter, Shipment.assigned_transporter_id == Transporter.id)
+        .filter(
+            Transporter.bd_id == bd_id,
+            Shipment.shipping_status == ShippingStatus.Past,
+            Shipment.updated_at >= start,
+            Shipment.updated_at < end,
+        )
+        .scalar()
+        or 0.0
+    )
+    total_trucks = (
+        sess.query(func.count(Truck.id))
+        .join(Transporter, Truck.transporter_id == Transporter.id)
+        .filter(Transporter.bd_id == bd_id)
+        .scalar()
+        or 0
+    )
+    commission = _commission_rate(total_trucks)
+    return float(revenue) * commission
 
 
 @router.post("/register")
@@ -147,4 +187,60 @@ def get_bd_commission(
         BDCommission(total_trucks=total_trucks, commission_rate=commission),
         code=status.HTTP_200_OK,
         msg="Commission retrieved",
+    )
+
+
+@router.get("/{id}/payouts/summary", response_model=BDPayoutSummary)
+def get_payout_summary(
+    id: int,
+    sess: Session = Depends(get_session),
+    auth_user: BDModel = Depends(auth_bd),
+) -> CustomORJSONResponse:
+    if auth_user.id != id:
+        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
+
+    current_payout = _current_month_payout(sess, id)
+    historic_payout = (
+        sess.query(func.sum(BusinessDeveloperPayout.total_amount))
+        .filter(BusinessDeveloperPayout.bd_id == id)
+        .scalar()
+        or 0.0
+    )
+
+    return CustomORJSONResponse(
+        BDPayoutSummary(
+            current_month_payout=current_payout,
+            total_payout=current_payout + float(historic_payout),
+        ),
+        code=status.HTTP_200_OK,
+        msg="Payout summary retrieved",
+    )
+
+
+@router.get("/{id}/payouts/history", response_model=BDPayout)
+def get_payout_history(
+    id: int,
+    page_params: PageParams = Depends(),
+    sort_params: SortParams = Depends(),
+    sess: Session = Depends(get_session),
+    auth_user: BDModel = Depends(auth_bd),
+) -> CustomORJSONResponse:
+    if auth_user.id != id:
+        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
+
+    query = sess.query(BusinessDeveloperPayout).filter(BusinessDeveloperPayout.bd_id == id)
+    query = query.order_by(
+        BusinessDeveloperPayout.payout_month.asc()
+        if sort_params.sort_order == "asc"
+        else BusinessDeveloperPayout.payout_month.desc()
+    )
+    raw = page_params.to_raw_params()
+    payouts = query.offset(raw.offset).limit(raw.limit).all()
+    results = [BDPayout.model_validate(p) for p in payouts]
+
+    return CustomORJSONResponse(
+        results,
+        page_params=page_params,
+        code=status.HTTP_200_OK,
+        msg="Payout history retrieved",
     )
