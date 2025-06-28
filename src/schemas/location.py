@@ -21,3 +21,9 @@ class DriverLocationCreate(DriverLocationBase):
 class DriverLocation(DriverLocationBase):
     id: int
     driver_id: int
+
+
+class ShipmentPath(CommonBaseModel):
+    encoded_polyline: str
+    point_count: int
+    length_meters: float
