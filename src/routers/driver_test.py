@@ -18,6 +18,8 @@ from src.model.driver import Driver
 from src.model.shipment import Shipment
 from src.model.transporter import Transporter
 from src.model.truck import Truck
+from src.model.address_book_entry import AddressBookEntry
+from src.model.shipper import Shipper
 from src.routers.auth import create_access_token
 from src.routers.auth import verify_password
 from src.schemas.driver import DriverCreate
@@ -585,3 +587,38 @@ def test_driver_returning_containers(
 
     body = response.json()
     assert body["data"]["isReturning"] is False
+
+
+def test_addresses_added_on_past_shipment(
+    test_db_session: Session,
+    base_drivers: tuple[Driver, ...],
+    base_shipments: tuple[Shipment, ...],
+    base_shippers: tuple[Shipper, ...],
+) -> None:
+    driver = base_drivers[0]
+    shipment = base_shipments[4]
+    shipper = base_shippers[0]
+    driver.active_shipment_id = shipment.id
+    test_db_session.commit()
+
+    assert (
+        test_db_session.query(AddressBookEntry)
+        .filter(AddressBookEntry.shipper_id == shipper.id)
+        .count()
+        == 0
+    )
+
+    response = get_test_client(_driver_headers(driver)).post(
+        f"/api/v1/drivers/{driver.id}/shipments/{shipment.id}/containerReturn"
+    )
+
+    assert response.status_code == 200, response.text
+
+    entries = (
+        test_db_session.query(AddressBookEntry)
+        .filter(AddressBookEntry.shipper_id == shipper.id)
+        .all()
+    )
+    addresses = {e.address for e in entries}
+    assert shipment.pickup_facility.address in addresses
+    assert shipment.delivery_facility.address in addresses
