@@ -14,12 +14,12 @@ from src.constants import ShipmentActivityType
 from src.constants import ShippingStatus
 from src.core.config import CONFIG
 from src.main import app
+from src.model.address_book_entry import AddressBookEntry
 from src.model.driver import Driver
 from src.model.shipment import Shipment
+from src.model.shipper import Shipper
 from src.model.transporter import Transporter
 from src.model.truck import Truck
-from src.model.address_book_entry import AddressBookEntry
-from src.model.shipper import Shipper
 from src.routers.auth import create_access_token
 from src.routers.auth import verify_password
 from src.schemas.driver import DriverCreate
@@ -601,12 +601,7 @@ def test_addresses_added_on_past_shipment(
     driver.active_shipment_id = shipment.id
     test_db_session.commit()
 
-    assert (
-        test_db_session.query(AddressBookEntry)
-        .filter(AddressBookEntry.shipper_id == shipper.id)
-        .count()
-        == 0
-    )
+    assert test_db_session.query(AddressBookEntry).filter(AddressBookEntry.shipper_id == shipper.id).count() == 0
 
     response = get_test_client(_driver_headers(driver)).post(
         f"/api/v1/drivers/{driver.id}/shipments/{shipment.id}/containerReturn"
@@ -614,11 +609,7 @@ def test_addresses_added_on_past_shipment(
 
     assert response.status_code == 200, response.text
 
-    entries = (
-        test_db_session.query(AddressBookEntry)
-        .filter(AddressBookEntry.shipper_id == shipper.id)
-        .all()
-    )
+    entries = test_db_session.query(AddressBookEntry).filter(AddressBookEntry.shipper_id == shipper.id).all()
     addresses = {e.address for e in entries}
     assert shipment.pickup_facility.address in addresses
     assert shipment.delivery_facility.address in addresses

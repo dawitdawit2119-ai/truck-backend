@@ -26,12 +26,11 @@ from src.core.exceptions import CustomHTTPException
 from src.middlewares.auth_user import auth_driver
 from src.middlewares.auth_user import auth_transporter
 from src.middlewares.auth_user import auth_user
+from src.model.address_book_entry import AddressBookEntry
 from src.model.driver import Driver
 from src.model.shipment import Shipment
 from src.model.shipment_activity import ShipmentActivity
 from src.model.transporter import Transporter
-from src.model.address_book_entry import AddressBookEntry
-from src.model.shipper import Shipper
 from src.routers.auth import hash_password
 from src.routers.responses import CustomORJSONResponse
 from src.schemas.common import PageParams
@@ -40,8 +39,8 @@ from src.schemas.driver import Driver as DriverSchema
 from src.schemas.driver import DriverCreate
 from src.schemas.driver import DriverUpdate
 from src.schemas.shipment import DriverShipment
-from src.schemas.shipment import TransporterShipment
 from src.schemas.shipment import FacilityDetails
+from src.schemas.shipment import TransporterShipment
 
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "image/heic", "image/heif"}
 
@@ -74,9 +73,7 @@ def verify_driver_register_token(token: str) -> int:
     return int(data.get("driver_id"))
 
 
-def _add_address(
-    sess: Session, facility: FacilityDetails, shipper_id: UUID
-) -> None:
+def _add_address(sess: Session, facility: FacilityDetails, shipper_id: UUID) -> None:
     existing = (
         sess.query(AddressBookEntry)
         .filter(

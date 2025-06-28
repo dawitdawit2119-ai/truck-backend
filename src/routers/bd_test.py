@@ -12,10 +12,10 @@ from src.constants import VerificationCodeType
 from src.core.dt import now_utc
 from src.main import app
 from src.model.business_developer import BusinessDeveloper
+from src.model.business_developer_payout import BusinessDeveloperPayout
+from src.model.shipment import Shipment
 from src.model.transporter import Transporter
 from src.model.truck import Truck
-from src.model.shipment import Shipment
-from src.model.business_developer_payout import BusinessDeveloperPayout
 from src.model.verification_code import VerificationCode
 from src.routers.auth import create_access_token
 from src.schemas.bussiness_developer import BDCreate
@@ -98,7 +98,8 @@ def test_get_referred_transporters(
     headers = _bd_headers(base_bds[0])
     page_params = PageParams()
     resp = get_test_client(headers).get(
-        f"/api/v1/bds/{base_bds[0].id}/transporters?sortOrder=desc&pageNo={page_params.page_no}&pageSize={page_params.page_size}"
+        f"/api/v1/bds/{base_bds[0].id}/transporters?"
+        f"sortOrder=desc&pageNo={page_params.page_no}&pageSize={page_params.page_size}"
     )
     assert resp.status_code == 200, resp.text
     data = resp.json()
@@ -148,8 +149,6 @@ def test_get_payout_history(
     base_bd_payouts: tuple[BusinessDeveloperPayout, ...],
 ) -> None:
     headers = _bd_headers(base_bds[0])
-    resp = get_test_client(headers).get(
-        f"/api/v1/bds/{base_bds[0].id}/payouts/history?pageNo=1&pageSize=10"
-    )
+    resp = get_test_client(headers).get(f"/api/v1/bds/{base_bds[0].id}/payouts/history?pageNo=1&pageSize=10")
     assert resp.status_code == 200, resp.text
     assert len(resp.json()["data"]["list"]) == len(base_bd_payouts)

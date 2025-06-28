@@ -34,13 +34,13 @@ from src.core.dt import now_utc_date
 from src.main import app
 from src.model.base import Base
 from src.model.business_developer import BusinessDeveloper
+from src.model.business_developer_payout import BusinessDeveloperPayout
 from src.model.dispatcher_queue import DispatcherQueue
 from src.model.driver import Driver
 from src.model.shipment import Shipment
 from src.model.shipper import Shipper
 from src.model.transporter import Transporter
 from src.model.truck import Truck
-from src.model.business_developer_payout import BusinessDeveloperPayout
 from src.model.verification_code import VerificationCode
 from src.routers.auth import hash_password
 from src.routers.bd import _generate_referral_code
@@ -640,7 +640,9 @@ def base_shipments(
 
 
 @pytest.fixture
-def base_bd_payouts(test_db_session: Session, base_bds: tuple[BusinessDeveloper, ...]) -> tuple[BusinessDeveloperPayout, ...]:
+def base_bd_payouts(
+    test_db_session: Session, base_bds: tuple[BusinessDeveloper, ...]
+) -> tuple[BusinessDeveloperPayout, ...]:
     payout1 = BusinessDeveloperPayout(
         bd_id=base_bds[0].id,
         payout_month=now_utc().date().replace(day=1) - timedelta(days=30),

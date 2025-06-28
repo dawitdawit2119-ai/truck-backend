@@ -2,14 +2,15 @@ from __future__ import annotations
 
 import secrets
 import string
+from datetime import date
 
 from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
-from datetime import date
 
+from src.constants import ShippingStatus
 from src.constants import VerificationCodeType
 from src.core.db import get_session
 from src.core.dt import now_utc
@@ -17,19 +18,18 @@ from src.core.exceptions import CustomHTTPException
 from src.middlewares.auth_user import auth_bd
 from src.model.business_developer import BusinessDeveloper as BDModel
 from src.model.business_developer_payout import BusinessDeveloperPayout
+from src.model.shipment import Shipment
 from src.model.transporter import Transporter
 from src.model.truck import Truck
-from src.model.shipment import Shipment
-from src.constants import ShippingStatus
 from src.model.verification_code import VerificationCode
 from src.routers.auth import hash_password
 from src.routers.responses import CustomORJSONResponse
 from src.schemas.bussiness_developer import BD as BDSchema
 from src.schemas.bussiness_developer import BDCommission
 from src.schemas.bussiness_developer import BDCreate
-from src.schemas.bussiness_developer import BDTransporterInfo
 from src.schemas.bussiness_developer import BDPayout
 from src.schemas.bussiness_developer import BDPayoutSummary
+from src.schemas.bussiness_developer import BDTransporterInfo
 from src.schemas.common import PageParams
 from src.schemas.common import SortParams
 
@@ -201,9 +201,7 @@ def get_payout_summary(
 
     current_payout = _current_month_payout(sess, id)
     historic_payout = (
-        sess.query(func.sum(BusinessDeveloperPayout.total_amount))
-        .filter(BusinessDeveloperPayout.bd_id == id)
-        .scalar()
+        sess.query(func.sum(BusinessDeveloperPayout.total_amount)).filter(BusinessDeveloperPayout.bd_id == id).scalar()
         or 0.0
     )
 
