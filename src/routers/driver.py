@@ -30,6 +30,8 @@ from src.model.driver import Driver
 from src.model.shipment import Shipment
 from src.model.shipment_activity import ShipmentActivity
 from src.model.transporter import Transporter
+from src.model.address_book_entry import AddressBookEntry
+from src.model.shipper import Shipper
 from src.routers.auth import hash_password
 from src.routers.responses import CustomORJSONResponse
 from src.schemas.common import PageParams
@@ -39,6 +41,7 @@ from src.schemas.driver import DriverCreate
 from src.schemas.driver import DriverUpdate
 from src.schemas.shipment import DriverShipment
 from src.schemas.shipment import TransporterShipment
+from src.schemas.shipment import FacilityDetails
 
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "image/heic", "image/heif"}
 
@@ -69,6 +72,43 @@ def verify_driver_register_token(token: str) -> int:
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid token")
 
     return int(data.get("driver_id"))
+
+
+def _add_address(
+    sess: Session, facility: FacilityDetails, shipper_id: UUID
+) -> None:
+    existing = (
+        sess.query(AddressBookEntry)
+        .filter(
+            AddressBookEntry.shipper_id == shipper_id,
+            AddressBookEntry.address == facility.address,
+            AddressBookEntry.region == facility.region,
+            AddressBookEntry.country == facility.country,
+            AddressBookEntry.is_deleted.isnot(True),
+        )
+        .one_or_none()
+    )
+    if not existing:
+        entry = AddressBookEntry(
+            shipper_id=shipper_id,
+            name=facility.name or facility.address,
+            contact_name=facility.contact_name or "",
+            contact_phone_number=facility.contact_phone_number or "",
+            contact_email=facility.contact_email or "",
+            notes=facility.notes,
+            country=facility.country,
+            region=facility.region,
+            address=facility.address,
+            is_deleted=False,
+            created_by=1,
+            updated_by=1,
+        )
+        sess.add(entry)
+
+
+def _add_facilities_to_address_book(sess: Session, shipment: Shipment) -> None:
+    _add_address(sess, shipment.pickup_facility, shipment.shipper_id)
+    _add_address(sess, shipment.delivery_facility, shipment.shipper_id)
 
 
 @router.get("/registerDriver", response_model=DriverSchema)
@@ -415,6 +455,7 @@ def mark_delivery_complete(
         shipment.shipping_status = ShippingStatus.Past
         shipment.is_returning = False
         auth_user.active_shipment_id = None
+        _add_facilities_to_address_book(sess, shipment)
 
     shipment.activities.append(
         ShipmentActivity(
@@ -454,6 +495,7 @@ def container_return(
     shipment.shipping_status = ShippingStatus.Past
     shipment.is_returning = False
     auth_user.active_shipment_id = None
+    _add_facilities_to_address_book(sess, shipment)
     shipment.activities.append(
         ShipmentActivity(
             shipment_id=shipment.id,
