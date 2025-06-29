@@ -8,6 +8,7 @@ from fastapi import Depends
 from fastapi import Query
 from fastapi import status
 from sqlalchemy import func
+from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.orm import Session
 
 from src.core.db import get_session
@@ -118,7 +119,8 @@ def get_shipment_path(
     if not authorized:
         raise CustomHTTPException(status_code=status.HTTP_403_FORBIDDEN, msg="Not authorized")
 
-    line_expr = func.ST_MakeLine(DriverLocation._coords_raw).order_by(DriverLocation.recorded_at)
+    ordered_coords = aggregate_order_by(DriverLocation._coords_raw, DriverLocation.recorded_at)
+    line_expr = func.ST_MakeLine(ordered_coords)
     simplified = func.ST_Simplify(line_expr, tolerance)
     encoded = func.ST_AsEncodedPolyline(simplified)
     point_count = func.ST_NPoints(line_expr)

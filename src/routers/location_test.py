@@ -161,6 +161,7 @@ def test_get_locations_transporter_unauthorized(
     response = get_test_client(headers).get(f"/api/v1/locations/shipments/{base_shipments[0].id}")
     assert response.status_code == 403, response.text
 
+
 def test_get_shipment_path(
     test_db_session: Session,
     base_shippers: tuple[Shipper, ...],
@@ -168,9 +169,7 @@ def test_get_shipment_path(
     driver_locations: tuple[DriverLocation, ...],
 ) -> None:
     headers = _shipper_headers(base_shippers[0])
-    response = get_test_client(headers).get(
-        f"/api/v1/locations/shipments/{base_shipments[0].id}/path"
-    )
+    response = get_test_client(headers).get(f"/api/v1/locations/shipments/{base_shipments[0].id}/path")
     assert response.status_code == 200, response.text
     data = response.json()["data"]
     assert isinstance(data["encodedPolyline"], str)
