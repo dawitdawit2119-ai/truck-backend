@@ -1,8 +1,8 @@
 from __future__ import annotations
 
+from contextlib import contextmanager
 from typing import Any
 from typing import Iterator
-from contextlib import contextmanager
 
 import sqlalchemy.event
 from sqlalchemy import create_engine
