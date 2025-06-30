@@ -11,6 +11,7 @@ from fastapi import Query
 from fastapi import UploadFile
 from fastapi import status
 from itsdangerous import URLSafeTimedSerializer
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from src.clients import s3
@@ -173,6 +174,37 @@ def get_drivers(
         page_params=page_params,
         code=status.HTTP_200_OK,
         msg="Drivers retrieved",
+    )
+
+
+@router.get("/search")
+def search_drivers(
+    q: str = Query(..., description="Search drivers by name, email, phone or license"),
+    page_params: PageParams = Depends(),
+    sort_params: SortParams = Depends(),
+    sess: Session = Depends(get_session),
+    auth_user: Transporter = Depends(auth_transporter),
+) -> CustomORJSONResponse:
+    query = sess.query(Driver).filter(Driver.transporter_id == auth_user.id)
+    query = query.filter(
+        or_(
+            Driver.first_name.ilike(f"%{q}%"),
+            Driver.last_name.ilike(f"%{q}%"),
+            Driver.phone_number.ilike(f"%{q}%"),
+            Driver.email.ilike(f"%{q}%"),
+            Driver.driver_license_number.ilike(f"%{q}%"),
+        )
+    )
+
+    query = query.order_by(Driver.updated_at.asc() if sort_params.sort_order == "asc" else Driver.updated_at.desc())
+    raw = page_params.to_raw_params()
+    drivers = query.offset(raw.offset).limit(raw.limit).all()
+
+    return CustomORJSONResponse(
+        [DriverSchema.model_validate(driver) for driver in drivers],
+        page_params=page_params,
+        code=status.HTTP_200_OK,
+        msg="Drivers retrieved based on search",
     )
 
 

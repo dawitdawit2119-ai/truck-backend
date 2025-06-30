@@ -613,3 +613,42 @@ def test_addresses_added_on_past_shipment(
     addresses = {e.address for e in entries}
     assert shipment.pickup_facility.address in addresses
     assert shipment.delivery_facility.address in addresses
+
+
+def test_search_drivers(
+    test_db_session: Session,
+    base_transporters: tuple[Transporter, ...],
+    base_drivers: tuple[Driver, ...],
+) -> None:
+    access_token = create_access_token(
+        data={
+            "sub": str(base_transporters[0].id),
+            "email": base_transporters[0].company_email,
+            "user_type": "transporter",
+        },
+        expires_delta=timedelta(days=1),
+    )
+    query = base_drivers[0].first_name[:3]
+    response = get_test_client(dict(webToken=access_token)).get(f"/api/v1/drivers/search?q={query}")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["msg"] == "Drivers retrieved based on search"
+    assert any(d["id"] == base_drivers[0].id for d in body["data"]["list"])
+
+
+def test_search_drivers_no_match(
+    test_db_session: Session,
+    base_transporters: tuple[Transporter, ...],
+) -> None:
+    access_token = create_access_token(
+        data={
+            "sub": str(base_transporters[0].id),
+            "email": base_transporters[0].company_email,
+            "user_type": "transporter",
+        },
+        expires_delta=timedelta(days=1),
+    )
+    response = get_test_client(dict(webToken=access_token)).get("/api/v1/drivers/search?q=nomatch")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["data"]["list"] == []

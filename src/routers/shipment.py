@@ -238,13 +238,13 @@ def get_shipments(
 
 @router.get("/search")
 def search_shipments(
-    q: str = Query(..., description="Search shipments by reference number, and etc.."),
+    q: str = Query(..., description="Search shipments by reference number"),
     page_params: PageParams = Depends(),
     sort_params: SortParams = Depends(),
     sess: Session = Depends(get_session),
-    auth_user: Shipper = Depends(auth_shipper),
+    auth_user_obj: Union[Shipper, Transporter] = Depends(auth_user),
 ) -> CustomORJSONResponse:
-    query = (
+    base_query = (
         sess.query(Shipment)
         .options(
             joinedload(Shipment.activities),
@@ -252,15 +252,29 @@ def search_shipments(
             joinedload(Shipment.driver),
             joinedload(Shipment.truck),
         )
-        .filter(Shipment.shipper_id == auth_user.id, Shipment.reference_number.ilike(f"%{q}%"))
     )
+
+    if isinstance(auth_user_obj, Shipper):
+        query = base_query.filter(
+            Shipment.shipper_id == auth_user_obj.id,
+            Shipment.reference_number.ilike(f"%{q}%"),
+        )
+        serializer = ShipmentSchema
+    elif isinstance(auth_user_obj, Transporter):
+        query = base_query.filter(
+            Shipment.assigned_transporter_id == auth_user_obj.id,
+            Shipment.reference_number.ilike(f"%{q}%"),
+        )
+        serializer = TransporterShipment
+    else:
+        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Unauthorized user")
+
     query = query.order_by(Shipment.updated_at.asc() if sort_params.sort_order == "asc" else Shipment.updated_at.desc())
     raw_params = page_params.to_raw_params()
-    query = query.offset(raw_params.offset).limit(raw_params.limit)
-    shipments = query.all()
+    shipments = query.offset(raw_params.offset).limit(raw_params.limit).all()
 
     return CustomORJSONResponse(
-        [ShipmentSchema.model_validate(s) for s in shipments],
+        [serializer.model_validate(s) for s in shipments],
         page_params=page_params,
         code=status.HTTP_200_OK,
         msg="Shipments retrieved based on reference number search",

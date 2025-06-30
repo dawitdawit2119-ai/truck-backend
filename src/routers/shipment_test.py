@@ -791,6 +791,28 @@ def test_search_shipments_no_match(test_db_session: Session, base_shippers: tupl
     assert len(shipments_data["list"]) == 0  # No results expected
 
 
+def test_search_shipments_transporter(
+    test_db_session: Session,
+    base_transporters: tuple[Transporter, ...],
+    base_shipments: tuple[Shipment, ...],
+) -> None:
+    transporter = base_transporters[0]
+    shipment = base_shipments[0]
+    access_token = create_access_token(
+        data={
+            "sub": str(transporter.id),
+            "user_type": "transporter",
+            "email": transporter.company_email,
+        },
+        expires_delta=timedelta(days=1),
+    )
+    client = get_test_client(cookies={"webToken": access_token})
+    response = client.get(f"/api/v1/shipments/search?q={shipment.reference_number}")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert any(s["id"] == str(shipment.id) for s in body["data"]["list"])
+
+
 def test_shipment_counts(
     test_db_session: Session, base_shippers: tuple[Shipper, ...], shipments: tuple[Shipment, ...]
 ) -> None:
