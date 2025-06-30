@@ -9,6 +9,7 @@ from fastapi import File
 from fastapi import Query
 from fastapi import UploadFile
 from fastapi import status
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from src.clients import s3
@@ -53,6 +54,29 @@ def get_trucks(
         page_params=page_params,
         msg="Trucks retrieved",
         code=status.HTTP_200_OK,
+    )
+
+
+@router.get("/search")
+def search_trucks(
+    q: str = Query(..., description="Search trucks by VIN or plate number"),
+    page_params: PageParams = Depends(),
+    sort_params: SortParams = Depends(),
+    sess: Session = Depends(get_session),
+    auth_user: Transporter = Depends(auth_transporter),
+) -> CustomORJSONResponse:
+    query = sess.query(Truck).filter(Truck.transporter_id == auth_user.id)
+    query = query.filter(or_(Truck.vin.ilike(f"%{q}%"), Truck.plate_number.ilike(f"%{q}%")))
+
+    query = query.order_by(Truck.updated_at.asc() if sort_params.sort_order == "asc" else Truck.updated_at.desc())
+    raw = page_params.to_raw_params()
+    trucks = query.offset(raw.offset).limit(raw.limit).all()
+
+    return CustomORJSONResponse(
+        [TruckSchema.model_validate(t) for t in trucks],
+        page_params=page_params,
+        code=status.HTTP_200_OK,
+        msg="Trucks retrieved based on search",
     )
 
 

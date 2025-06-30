@@ -207,3 +207,28 @@ def test_get_truck_shipment_by_id(
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["data"]["id"] == str(base_shipments[0].id)
+
+
+def test_search_trucks(
+    test_db_session: Session,
+    base_transporters: tuple[Transporter, ...],
+    base_trucks: tuple[Truck, ...],
+) -> None:
+    headers = _auth_headers(base_transporters[0])
+    query = base_trucks[0].vin[:5]
+    response = get_test_client(headers).get(f"/api/v1/trucks/search?q={query}")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["msg"] == "Trucks retrieved based on search"
+    assert any(t["id"] == base_trucks[0].id for t in body["data"]["list"])
+
+
+def test_search_trucks_no_match(
+    test_db_session: Session,
+    base_transporters: tuple[Transporter, ...],
+) -> None:
+    headers = _auth_headers(base_transporters[0])
+    response = get_test_client(headers).get("/api/v1/trucks/search?q=nomatch")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["data"]["list"] == []
