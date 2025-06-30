@@ -5,6 +5,7 @@ import random
 import string
 from datetime import timedelta
 from typing import Optional
+from typing import Type
 from typing import Union
 from uuid import UUID
 
@@ -45,6 +46,7 @@ from src.model.shipper import Shipper
 from src.model.transporter import Transporter
 from src.model.truck import Truck
 from src.routers.responses import CustomORJSONResponse
+from src.schemas.common import CommonBaseModel
 from src.schemas.common import LatLng
 from src.schemas.common import PageParams
 from src.schemas.common import SortParams
@@ -244,28 +246,25 @@ def search_shipments(
     sess: Session = Depends(get_session),
     auth_user_obj: Union[Shipper, Transporter] = Depends(auth_user),
 ) -> CustomORJSONResponse:
-    base_query = (
-        sess.query(Shipment)
-        .options(
-            joinedload(Shipment.activities),
-            joinedload(Shipment.transporter),
-            joinedload(Shipment.driver),
-            joinedload(Shipment.truck),
-        )
+    base_query = sess.query(Shipment).options(
+        joinedload(Shipment.activities),
+        joinedload(Shipment.transporter),
+        joinedload(Shipment.driver),
+        joinedload(Shipment.truck),
     )
-
+    response_schema: Type[CommonBaseModel]
     if isinstance(auth_user_obj, Shipper):
         query = base_query.filter(
             Shipment.shipper_id == auth_user_obj.id,
             Shipment.reference_number.ilike(f"%{q}%"),
         )
-        serializer = ShipmentSchema
+        response_schema = ShipmentSchema
     elif isinstance(auth_user_obj, Transporter):
         query = base_query.filter(
             Shipment.assigned_transporter_id == auth_user_obj.id,
             Shipment.reference_number.ilike(f"%{q}%"),
         )
-        serializer = TransporterShipment
+        response_schema = TransporterShipment
     else:
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Unauthorized user")
 
@@ -274,7 +273,7 @@ def search_shipments(
     shipments = query.offset(raw_params.offset).limit(raw_params.limit).all()
 
     return CustomORJSONResponse(
-        [serializer.model_validate(s) for s in shipments],
+        [response_schema.model_validate(s) for s in shipments],
         page_params=page_params,
         code=status.HTTP_200_OK,
         msg="Shipments retrieved based on reference number search",
