@@ -4,10 +4,8 @@ from typing import Any
 from typing import Dict
 from uuid import UUID
 
-from sqlalchemy.orm import Session
-
 from src.core.app_logging import logger
-from src.core.db import get_session_registry
+from src.core.db import session_scope
 from src.core.dt import now_utc
 from src.jobs.base import Job
 from src.model.shipment import Shipment
@@ -25,35 +23,32 @@ class CheckShipmentOffer(Job):
             return
         shipment_id = UUID(str(shipment_id_str))
         transporter_id = int(transporter_id_str)
-        sess: Session = get_session_registry()()
-        try:
-            shipment = (
-                sess.query(Shipment)
-                .filter(Shipment.id == shipment_id, Shipment.assigned_transporter_id == transporter_id)
-                .one_or_none()
-            )
-            if not shipment:
-                return
-            offer = (
-                sess.query(ShipmentOffer)
-                .filter(
-                    ShipmentOffer.shipment_id == shipment.id,
-                    ShipmentOffer.transporter_id == transporter_id,
+        with session_scope() as sess:
+            try:
+                shipment = (
+                    sess.query(Shipment)
+                    .filter(Shipment.id == shipment_id, Shipment.assigned_transporter_id == transporter_id)
+                    .one_or_none()
                 )
-                .one_or_none()
-            )
-            if not offer or offer.response_status is not None:
-                return
-            offer.response_status = ShipmentOfferStatus.REJECTED
-            offer.response_at = now_utc()
-            sess.flush()
-            dispatch_shipment(sess, shipment)
-            sess.commit()
-        except Exception:
-            logger.info(
-                "Check Shipment Offer Job Exception", extra=dict(shipment_id=shipment_id, transporter_id=transporter_id)
-            )
-            sess.rollback()
-            raise
-        finally:
-            sess.close()
+                if not shipment:
+                    return
+                offer = (
+                    sess.query(ShipmentOffer)
+                    .filter(
+                        ShipmentOffer.shipment_id == shipment.id,
+                        ShipmentOffer.transporter_id == transporter_id,
+                    )
+                    .one_or_none()
+                )
+                if not offer or offer.response_status is not None:
+                    return
+                offer.response_status = ShipmentOfferStatus.REJECTED
+                offer.response_at = now_utc()
+                sess.flush()
+                dispatch_shipment(sess, shipment)
+            except Exception:
+                logger.info(
+                    "Check Shipment Offer Job Exception",
+                    extra=dict(shipment_id=shipment_id, transporter_id=transporter_id),
+                )
+                raise

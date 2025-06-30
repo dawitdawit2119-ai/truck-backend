@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from contextlib import contextmanager
 from typing import Any
 from typing import Iterator
 
@@ -18,6 +19,25 @@ from src.core.math_utils import constrain
 DEFAULT_POOL_SIZE = max(CONFIG.THREAD_COUNT, 20)
 
 SESSION_REGISTRY = None
+
+
+@contextmanager
+def session_scope() -> Iterator[Session]:
+    """Provide a transactional scope around a series of operations."""
+    session_registry = get_session_registry()
+    sess = session_registry()
+    try:
+        logger.info(f"Yielding DB Session {id(sess)}")
+        yield sess
+        logger.info(f"Committing DB Transaction {id(sess)}")
+        sess.commit()
+        logger.info(f"Committed DB Transaction {id(sess)}")
+    except Exception:
+        logger.info("DB Transaction Rollling Back", exc_info=True)
+        sess.rollback()
+        raise
+    finally:
+        sess.close()
 
 
 def build_db_url() -> URL:
@@ -42,21 +62,9 @@ def make_pool_args() -> dict[str, Any]:
 
 
 def get_session() -> Iterator[Session]:
-    session_registry = get_session_registry()
-    sess = session_registry()
-    try:
-        logger.info(f"Yielding DB Session {id(sess)}")
+    """FastAPI dependency that yields a database session."""
+    with session_scope() as sess:
         yield sess
-        logger.info(f"Committing DB Transaction {id(sess)}")
-        sess.commit()
-        logger.info(f"Committed DB Transaction {id(sess)}")
-
-    except Exception:
-        logger.info("DB Transaction Rollling Back", exc_info=True)
-        sess.rollback()
-        raise
-    finally:
-        sess.close()
 
 
 def get_session_registry() -> sessionmaker[Session]:
