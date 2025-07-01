@@ -17,6 +17,7 @@ from src.core.config import CONFIG
 from src.core.config import Env
 from src.core.exceptions import CustomHTTPException
 from src.core.exceptions import custom_http_exception_handler
+from src.core.third_party_logging import install_third_party_client_logging
 from src.middlewares import ExceptionHandlerMiddleware
 from src.middlewares.basic_auth import basic_auth
 from src.middlewares.request_logging import AWSCorrelationIdLoggingMiddleware
@@ -37,6 +38,7 @@ from src.routers import truck
 async def lifespan(app: FastAPI):  # type: ignore[no-untyped-def]
     loop = asyncio.get_running_loop()
     loop.set_default_executor(ThreadPoolExecutor(max_workers=CONFIG.THREAD_COUNT))
+    install_third_party_client_logging()
     yield
 
 
