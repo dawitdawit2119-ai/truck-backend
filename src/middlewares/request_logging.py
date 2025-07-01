@@ -7,22 +7,12 @@ from typing import Optional
 
 import jwt
 from fastapi import Request
-from pydantic import BaseModel
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import Response
 
+from src.clients.common import RequestMetadata
 from src.core.app_logging import logger
 from src.core.config import CONFIG
-
-
-class RequestMetadata(BaseModel):
-    host: Optional[str] = None
-    method: Optional[str] = None
-    proto: Optional[str] = None
-    uri: Optional[str] = None
-    client: Optional[str] = None
-    query_string: Optional[str] = None
-    body: Optional[str] = None
 
 
 class RequestLoggingMiddleware(BaseHTTPMiddleware):
@@ -54,7 +44,7 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
             except Exception:
                 pass
 
-        logger.append_keys(request_meta=ctx, uesr_type=user_type)
+        logger.append_keys(request_meta=ctx, user_type=user_type)
         logger.info("API Request Started")
         response = await call_next(request)
         return response

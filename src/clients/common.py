@@ -33,7 +33,7 @@ def log_request(client: str, request: httpx.Request) -> None:
             uri=str(request.url),
             client=client,
             body=request._content or "",  # type: ignore[arg-type]
-        )
+        ).model_dump(exclude_none=True, exclude_unset=True)
     )
     logger.info(f"Outgoing Request from {client} started")
 

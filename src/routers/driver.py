@@ -434,6 +434,11 @@ def mark_in_transit_to_pickup(
         raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Shipment not found")
 
     shipment.shipping_status = ShippingStatus.InProgress
+    if auth_user.active_shipment_id:
+        raise CustomHTTPException(
+            status_code=status.HTTP_409_CONFLICT, msg="Not allow to start work on multiple shipments at the same time"
+        )
+
     auth_user.active_shipment_id = shipment.id
     shipment.activities.append(
         ShipmentActivity(
