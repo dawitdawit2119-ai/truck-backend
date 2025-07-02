@@ -65,7 +65,8 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
           "elasticloadbalancing:DeleteLoadBalancer",
           "elasticloadbalancing:SetRulePriorities",
           "elasticloadbalancing:CreateRule",
-          "elasticloadbalancing:DeleteRule"
+          "elasticloadbalancing:DeleteRule",
+          "elasticloadbalancing:SetSubnets"
         ]
         Resource = aws_lb.api_lb.arn
       },
