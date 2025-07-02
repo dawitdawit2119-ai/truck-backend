@@ -2,7 +2,7 @@ resource "aws_lb" "api_lb" {
   name               = "api-lb-${var.env}"
   internal           = false
   load_balancer_type = "application"
-  subnets            = data.aws_subnets.public.ids
+  subnets            = slice(data.aws_subnets.public.ids, 0, 2)
   security_groups    = [aws_security_group.lb_sg.id]
 }
 
