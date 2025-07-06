@@ -48,6 +48,12 @@ class Config(BaseModel):
     FCM_CONFIG: str
     FCM_SERVICE_ACCOUNT: str
     FCM_PROJECT_ID: str
+    TELEBIRR_FABRIC_APP_ID: str
+    TELEBIRR_APP_SECRET: str
+    TELEBIRR_PRIV_KEY: str
+    MERCHANT_APP_ID: str
+    TELEBIRR_PRIV_KEY: str
+    TELEBIRR_API_URL: str
 
 
 _sm_client = boto3.client("secretsmanager")
