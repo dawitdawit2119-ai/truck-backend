@@ -287,6 +287,8 @@ def test_upload_verification_docs(
         "id_back": ("id_back.jpg", b"fake-image-bytes", "image/jpeg"),
         "license_front": ("license_front.pdf", b"fake-pdf-bytes", "application/pdf"),
         "license_back": ("license_back.png", b"fake-image-bytes", "image/png"),
+        "custom_license_front": ("custom_license_front.png", b"fake-image-bytes", "image/png"),
+        "custom_licnse_back": ("custom_licnse_back.png", b"fake-image-bytes", "image/png"),
     }
 
     response = get_test_client(cookies=dict(webToken=access_token)).post(
@@ -298,7 +300,7 @@ def test_upload_verification_docs(
     response_data = response.json()
     assert response_data["code"] == 200
     assert response_data["msg"] == "Documents uploaded successfully"
-    assert s3_client_mock.upload_file.call_count == 4  # type: ignore[attr-defined]
+    assert s3_client_mock.upload_file.call_count == 6  # type: ignore[attr-defined]
     test_db_session.refresh(shipper)
     assert shipper.verification_docs_key is not None
     assert shipper.uploaded_verification_docs is True
@@ -328,6 +330,8 @@ def test_get_verification_docs(
             {"Key": f"{shipper.id}/{timestamp}/id_back.jpg"},
             {"Key": f"{shipper.id}/{timestamp}/license_front.pdf"},
             {"Key": f"{shipper.id}/{timestamp}/license_back.png"},
+            {"Key": f"{shipper.id}/{timestamp}/custom_license_front.png"},
+            {"Key": f"{shipper.id}/{timestamp}/custom_license_back.png"},
         ]
     }
     s3_client_mock.get_presigned_url_read = lambda key: f"https://mock-s3/{key}"  # type: ignore[attr-defined]
@@ -346,3 +350,5 @@ def test_get_verification_docs(
     assert data["idBack"] == f"https://mock-s3/{shipper.id}/{timestamp}/id_back.jpg"
     assert data["licenseFront"] == f"https://mock-s3/{shipper.id}/{timestamp}/license_front.pdf"
     assert data["licenseBack"] == f"https://mock-s3/{shipper.id}/{timestamp}/license_back.png"
+    assert data["customLicenseFront"] == f"https://mock-s3/{shipper.id}/{timestamp}/custom_license_front.png"
+    assert data["customLicenseBack"] == f"https://mock-s3/{shipper.id}/{timestamp}/custom_license_back.png"

@@ -68,4 +68,4 @@ class VerificationFileUrl(CommonBaseModel):
     license_front: str
     license_back: str
     custom_license_front: str
-    custom_licnse_back: str
+    custom_license_back: str
