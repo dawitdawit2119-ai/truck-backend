@@ -151,12 +151,21 @@ def upload_verification_files(
     id_back: UploadFile = File(...),
     license_front: UploadFile = File(...),
     license_back: UploadFile = File(...),
+    custom_license_front: UploadFile = File(...),
+    custom_licnse_back: UploadFile = File(...),
     sess: Session = Depends(get_session),
     auth_user: Shipper = Depends(auth_shipper),
 ) -> CustomORJSONResponse:
     if auth_user.id != id:
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
-    files = {"id_front": id_front, "id_back": id_back, "license_front": license_front, "license_back": license_back}
+    files = {
+        "id_front": id_front,
+        "id_back": id_back,
+        "license_front": license_front,
+        "license_back": license_back,
+        "custom_license_front": custom_license_front,
+        "custom_licnse_back": custom_licnse_back,
+    }
     client = s3.client()
     now = now_utc()
     for field_key, file in files.items():
