@@ -308,6 +308,9 @@ def get_shipment(
 def calculate_base_rate(
     shipment_base: ShipmentBase, auth_user: Shipper = Depends(auth_shipper)
 ) -> CustomORJSONResponse:
+    if not auth_user.is_verified:
+        raise CustomHTTPException(status_code=status.HTTP_403_FORBIDDEN, msg="Unverified shipper")
+
     route_info = calculate_route(shipment_base.pickup_facility, shipment_base.delivery_facility)
     if not route_info:
         raise CustomHTTPException(
