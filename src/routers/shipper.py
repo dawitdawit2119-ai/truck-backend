@@ -149,11 +149,10 @@ def upload_verification_files(
     id: UUID,
     id_front: UploadFile = File(...),
     id_back: UploadFile = File(...),
-    license_front: UploadFile = File(...),
-    license_back: UploadFile = File(...),
-    custom_license_front: UploadFile = File(...),
-    custom_license_back: UploadFile = File(...),
-    custome_business_certificate: UploadFile = File(...),
+    business_license: UploadFile = File(...),
+    custom_agent_id_front: UploadFile = File(...),
+    custom_agent_id_back: UploadFile = File(...),
+    custom_business_certificate: UploadFile = File(...),
     sess: Session = Depends(get_session),
     auth_user: Shipper = Depends(auth_shipper),
 ) -> CustomORJSONResponse:
@@ -162,11 +161,10 @@ def upload_verification_files(
     files = {
         "id_front": id_front,
         "id_back": id_back,
-        "license_front": license_front,
-        "license_back": license_back,
-        "custom_license_front": custom_license_front,
-        "custom_license_back": custom_license_back,
-        "custome_business_certificate": custome_business_certificate,
+        "business_license": business_license,
+        "custom_agent_id_front": custom_agent_id_front,
+        "custom_agent_id_back": custom_agent_id_back,
+        "custom_business_certificate": custom_business_certificate,
     }
     client = s3.client()
     now = now_utc()

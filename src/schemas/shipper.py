@@ -65,8 +65,7 @@ class ShipperResp(CommonResp):
 class VerificationFileUrl(CommonBaseModel):
     id_front: str
     id_back: str
-    license_front: str
-    license_back: str
-    custom_license_front: str
-    custom_license_back: str
-    custome_business_certificate: str
+    business_license: str
+    custom_agent_id_front: str
+    custom_agent_id_back: str
+    custom_business_certificate: str
