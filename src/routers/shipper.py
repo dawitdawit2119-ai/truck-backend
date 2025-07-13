@@ -153,6 +153,7 @@ def upload_verification_files(
     license_back: UploadFile = File(...),
     custom_license_front: UploadFile = File(...),
     custom_license_back: UploadFile = File(...),
+    custome_business_certificate: UploadFile = File(...),
     sess: Session = Depends(get_session),
     auth_user: Shipper = Depends(auth_shipper),
 ) -> CustomORJSONResponse:
@@ -165,6 +166,7 @@ def upload_verification_files(
         "license_back": license_back,
         "custom_license_front": custom_license_front,
         "custom_license_back": custom_license_back,
+        "custome_business_certificate": custome_business_certificate,
     }
     client = s3.client()
     now = now_utc()
