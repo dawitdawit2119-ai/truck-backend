@@ -10,6 +10,7 @@ from src.constants.transporter import TransporterStatus
 from src.constants.truck import TruckStatus
 from src.constants.truck import TruckType
 from src.constants.user_type import UserType
+from src.constants.device import DevicePlatform
 
 __all__ = [
     "AssignmentStatus",
@@ -21,5 +22,6 @@ __all__ = [
     "TruckStatus",
     "TruckType",
     "UserType",
+    "DevicePlatform",
     "VerificationCodeType",
 ]

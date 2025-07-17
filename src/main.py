@@ -32,6 +32,7 @@ from src.routers import shipment
 from src.routers import shipper
 from src.routers import transporter
 from src.routers import truck
+from src.routers import device
 
 
 @asynccontextmanager
@@ -114,6 +115,7 @@ api_routers = [
     transporter.router,
     truck.router,
     location.router,
+    device.router,
 ]
 for router in api_routers:
     app.include_router(router, prefix="/api/v1")

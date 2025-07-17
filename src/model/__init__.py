@@ -12,6 +12,7 @@ from src.model.shipper import Shipper
 from src.model.transporter import Transporter
 from src.model.truck import Truck
 from src.model.verification_code import VerificationCode
+from src.model.device import Device
 
 __all__ = [
     "AccountVerification",
@@ -27,5 +28,6 @@ __all__ = [
     "Shipper",
     "Transporter",
     "Truck",
+    "Device",
     "VerificationCode",
 ]
