@@ -5,7 +5,7 @@ from datetime import datetime
 from sqlalchemy import UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
-from src.constants import DevicePlatform, UserType
+from src.constants import UserType
 from src.core.dt import now_utc
 from src.model.base import Base, StringEnum
 
@@ -17,7 +17,7 @@ class Device(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[str]
     user_type: Mapped[UserType] = mapped_column(StringEnum(UserType))
-    platform: Mapped[DevicePlatform] = mapped_column(StringEnum(DevicePlatform))
+    platform: Mapped[str]
     fcm_token: Mapped[str]
 
     created_at: Mapped[datetime] = mapped_column(default=now_utc)
