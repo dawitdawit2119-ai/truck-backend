@@ -89,6 +89,7 @@ def base_shippers(
         email="test@example.com",
         account_password=hash_password("testpassword1234!"),
         is_active=True,
+        is_verified=True,
         created_by=1,
         updated_by=1,
         created_at=now_utc(),

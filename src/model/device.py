@@ -3,11 +3,13 @@ from __future__ import annotations
 from datetime import datetime
 
 from sqlalchemy import UniqueConstraint
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped
+from sqlalchemy.orm import mapped_column
 
 from src.constants import UserType
 from src.core.dt import now_utc
-from src.model.base import Base, StringEnum
+from src.model.base import Base
+from src.model.base import StringEnum
 
 
 class Device(Base):
