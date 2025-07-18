@@ -2,6 +2,7 @@ from src.model.account_verification import AccountVerification
 from src.model.address_book_entry import AddressBookEntry
 from src.model.business_developer import BusinessDeveloper
 from src.model.business_developer_payout import BusinessDeveloperPayout
+from src.model.device import Device
 from src.model.dispatcher_queue import DispatcherQueue
 from src.model.driver import Driver
 from src.model.driver_location import DriverLocation
@@ -27,5 +28,6 @@ __all__ = [
     "Shipper",
     "Transporter",
     "Truck",
+    "Device",
     "VerificationCode",
 ]

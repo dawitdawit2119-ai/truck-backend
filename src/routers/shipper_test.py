@@ -54,7 +54,7 @@ def test_get_by_id(test_db_session: Session, base_shippers: tuple[Shipper, ...])
     response_body = response.json()
     assert response_body["data"]["uploadedVerificationDocs"] is None
     assert response_body["data"]["isActive"] is True
-    assert response_body["data"]["isVerified"] is False
+    assert response_body["data"]["isVerified"] is True
     assert response_body["data"]["email"] == "test@example.com"
 
 
@@ -285,10 +285,10 @@ def test_upload_verification_docs(
     files = {
         "id_front": ("id_front.jpg", b"fake-image-bytes", "image/jpeg"),
         "id_back": ("id_back.jpg", b"fake-image-bytes", "image/jpeg"),
-        "license_front": ("license_front.pdf", b"fake-pdf-bytes", "application/pdf"),
-        "license_back": ("license_back.png", b"fake-image-bytes", "image/png"),
-        "custom_license_front": ("custom_license_front.png", b"fake-image-bytes", "image/png"),
-        "custom_licnse_back": ("custom_licnse_back.png", b"fake-image-bytes", "image/png"),
+        "business_license": ("business_license.png", b"fake-image-bytes", "image/png"),
+        "custom_agent_id_front": ("custom_agent_id_front.png", b"fake-image-bytes", "image/png"),
+        "custom_agent_id_back": ("custom_agent_id_back.png", b"fake-image-bytes", "image/png"),
+        "custom_business_certificate": ("custom_business_certificate.png", b"fake-image-bytes", "image/png"),
     }
 
     response = get_test_client(cookies=dict(webToken=access_token)).post(
@@ -328,10 +328,10 @@ def test_get_verification_docs(
         "Contents": [
             {"Key": f"{shipper.id}/{timestamp}/id_front.jpg"},
             {"Key": f"{shipper.id}/{timestamp}/id_back.jpg"},
-            {"Key": f"{shipper.id}/{timestamp}/license_front.pdf"},
-            {"Key": f"{shipper.id}/{timestamp}/license_back.png"},
-            {"Key": f"{shipper.id}/{timestamp}/custom_license_front.png"},
-            {"Key": f"{shipper.id}/{timestamp}/custom_license_back.png"},
+            {"Key": f"{shipper.id}/{timestamp}/business_license.png"},
+            {"Key": f"{shipper.id}/{timestamp}/custom_agent_id_front.png"},
+            {"Key": f"{shipper.id}/{timestamp}/custom_agent_id_back.png"},
+            {"Key": f"{shipper.id}/{timestamp}/custom_business_certificate.png"},
         ]
     }
     s3_client_mock.get_presigned_url_read = lambda key: f"https://mock-s3/{key}"  # type: ignore[attr-defined]
@@ -348,7 +348,9 @@ def test_get_verification_docs(
     data = response_data["data"]
     assert data["idFront"] == f"https://mock-s3/{shipper.id}/{timestamp}/id_front.jpg"
     assert data["idBack"] == f"https://mock-s3/{shipper.id}/{timestamp}/id_back.jpg"
-    assert data["licenseFront"] == f"https://mock-s3/{shipper.id}/{timestamp}/license_front.pdf"
-    assert data["licenseBack"] == f"https://mock-s3/{shipper.id}/{timestamp}/license_back.png"
-    assert data["customLicenseFront"] == f"https://mock-s3/{shipper.id}/{timestamp}/custom_license_front.png"
-    assert data["customLicenseBack"] == f"https://mock-s3/{shipper.id}/{timestamp}/custom_license_back.png"
+    assert data["businessLicense"] == f"https://mock-s3/{shipper.id}/{timestamp}/business_license.png"
+    assert data["customAgentIdFront"] == f"https://mock-s3/{shipper.id}/{timestamp}/custom_agent_id_front.png"
+    assert data["customAgentIdBack"] == f"https://mock-s3/{shipper.id}/{timestamp}/custom_agent_id_back.png"
+    assert (
+        data["customBusinessCertificate"] == f"https://mock-s3/{shipper.id}/{timestamp}/custom_business_certificate.png"
+    )

@@ -25,6 +25,7 @@ from src.middlewares.request_logging import RequestLoggingMiddleware
 from src.routers import address_book_entry
 from src.routers import auth
 from src.routers import bd
+from src.routers import device
 from src.routers import driver
 from src.routers import ducks
 from src.routers import location
@@ -114,6 +115,7 @@ api_routers = [
     transporter.router,
     truck.router,
     location.router,
+    device.router,
 ]
 for router in api_routers:
     app.include_router(router, prefix="/api/v1")
