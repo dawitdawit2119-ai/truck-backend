@@ -45,6 +45,9 @@ class Config(BaseModel):
     JOB_QUEUE_URL: str
     AWS_REGION: str
     SCHEDULER_ROLE_ARN: str
+    FCM_CONFIG: str
+    FCM_SERVICE_ACCOUNT: str
+    FCM_PROJECT_ID: str
 
 
 _sm_client = boto3.client("secretsmanager")

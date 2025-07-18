@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from src.constants import DriverStatus
 from src.constants import ShippingStatus
 from src.constants import TruckStatus
+from src.constants import UserType
 from src.core.app_logging import logger
 from src.core.config import CONFIG
 from src.core.dt import now_utc
@@ -46,6 +47,23 @@ def send_dispatch_notification(shipment: Shipment, email_to: EmailStr, transport
             f"Shipment {shipment.reference_number} requires your action.",
         )
         logger.info("Shipment dispatch notification email sent", extra=dict(reference_number=shipment.reference_number))
+    except Exception:
+        logger.exception("Failed to send shipment dispatch notification to transporter %s", transporter_id)
+
+    try:
+        enqueue_job(
+            "notify_transporter_new_shipment",
+            {
+                "user_id": str(transporter_id),
+                "user_type": UserType.Transporter.value,
+                "title": "New Shipment Available",
+                "body": f"Shipment {shipment.reference_number} requires your action.",
+                "data": {"shipment_id": str(shipment.id)},
+            },
+        )
+        logger.info(
+            "Shipment dispatch notification request sent", extra=dict(reference_number=shipment.reference_number)
+        )
     except Exception:
         logger.exception("Failed to send shipment dispatch notification to transporter %s", transporter_id)
 
