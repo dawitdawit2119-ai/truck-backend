@@ -479,6 +479,30 @@ def test_complete_driver_register(test_db_session: Session, base_drivers: tuple[
     assert verify_password(driver_update.account_password, driver.account_password)
 
 
+def test_driver_registered(test_db_session: Session, base_drivers: tuple[Driver, ...]) -> None:
+    driver = base_drivers[0]
+    serializer = URLSafeTimedSerializer(CONFIG.TOKEN_SECRET)
+    token = serializer.dumps(dict(driver_id=driver.id), salt="driver-registration")
+
+    driver_update = DriverUpdate(
+        transporter_id=driver.transporter_id,
+        first_name="UpdatedFirst",
+        last_name="testLast",
+        phone_number="+19999999998",
+        email=driver.email,
+        driver_license_number="estDriverLicenseNumber",
+        account_password="testpassword1234!",
+    )
+
+    response = get_test_client().post(
+        "/api/v1/drivers/registerDriver",
+        params={"token": token},
+        json=driver_update.model_dump(exclude_none=True, exclude_unset=True),
+    )
+
+    assert response.status_code == 400, response.text
+
+
 def test_upload_driver_license(
     test_db_session: Session, base_drivers: tuple[Driver, ...], s3_client_mock: MagicMock
 ) -> None:
