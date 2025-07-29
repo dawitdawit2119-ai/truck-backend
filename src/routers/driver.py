@@ -53,7 +53,7 @@ def generate_driver_register_link(driver_id: int) -> str:
     token = serializer.dumps(dict(driver_id=driver_id), salt="driver-registration")
 
     return (
-        f"https://{CONFIG.ENV.value}-driver.wetruck.ai/register?token={token}"
+        f"https://{CONFIG.ENV.value}-driver.wetruck.ai/pages/register?token={token}"
         if CONFIG.ENV != Env.PROD
         else f"https://driver.wetruck.ai/register?token={token}"
     )
