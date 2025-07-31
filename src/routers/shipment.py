@@ -28,6 +28,8 @@ from src.constants import ShipmentActivityType
 from src.constants import ShippingStatus
 from src.constants import TruckStatus
 from src.core.app_logging import logger
+from src.core.config import CONFIG
+from src.core.config import Env
 from src.core.db import get_session
 from src.core.dt import now_utc
 from src.core.dt import now_utc_date
@@ -80,7 +82,7 @@ def validate_file_type(file: UploadFile) -> None:
         )
 
 
-UNIT_RATE = 350000
+UNIT_RATE = 350000 if CONFIG.ENV is Env.PROD else 1000
 
 DORALEH_COORDS = LatLng(latitude=11.590, longitude=43.095)
 MODJO_COORDS = LatLng(latitude=8.6500, longitude=39.0830)
