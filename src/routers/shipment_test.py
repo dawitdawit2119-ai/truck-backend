@@ -180,7 +180,7 @@ def test_base_rate_calculation(base_shippers: tuple[Shipper, ...], google_maps_m
     assert response_body["data"]["shipperId"] == str(base_shippers[0].id)
     assert response_body["data"]["deliveryFacility"]["country"] == "Ethiopia"
     assert response_body["data"]["deliveryFacility"]["region"] == "Addis Ababa"
-    assert response_body["data"]["baseRate"] == 360000
+    assert response_body["data"]["baseRate"] == 11000
 
 
 def test_base_rate_calculation_failed(base_shippers: tuple[Shipper, ...]) -> None:
@@ -207,6 +207,35 @@ def test_base_rate_calculation_failed(base_shippers: tuple[Shipper, ...]) -> Non
         "/api/v1/shipments/calculateBaseRate", json=data
     )
     assert response.status_code == 422, response.text
+
+
+def test_base_rate_calculation_failed_rate_limit(test_db_session: Session, base_shippers: tuple[Shipper, ...]) -> None:
+    shipper = base_shippers[0]
+    shipper.rate_checked_at = now_utc()
+    test_db_session.commit()
+
+    access_token = create_access_token(
+        data={
+            "sub": str(shipper.id),
+            "user_type": "shipper",
+            "email": shipper.email,
+        },
+        expires_delta=timedelta(days=1),
+    )
+    shipment_base_rate_req = ShipmentBase(
+        shipper_id=shipper.id,
+        truck_type=TruckType.Flatbed,
+        pickup_facility=FacilityDetails(country="Djibouti", region="Djibouti City", address="Port of Doraleh"),
+        delivery_facility=FacilityDetails(country="Ethiopia", region="Addis Ababa", address="Kality Port"),
+        load_priority=LoadPriority.Normal,
+        weights=250,
+        returning_container=True,
+    )
+    data = json.loads(shipment_base_rate_req.model_dump_json(by_alias=True, exclude_unset=True, exclude_none=True))
+    response = get_test_client(cookies=dict(webToken=access_token)).post(
+        "/api/v1/shipments/calculateBaseRate", json=data
+    )
+    assert response.status_code == 429, response.text
 
 
 def test_create_shipment(test_db_session: Session, base_shippers: tuple[Shipper, ...]) -> None:

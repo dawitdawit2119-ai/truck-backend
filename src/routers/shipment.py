@@ -313,6 +313,11 @@ def calculate_base_rate(
     if not auth_user.is_verified:
         raise CustomHTTPException(status_code=status.HTTP_403_FORBIDDEN, msg="Unverified shipper")
 
+    if auth_user.rate_checked_at and auth_user.rate_checked_at + timedelta(minutes=1) > now_utc():
+        raise CustomHTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS, msg="Too many requests, try again later"
+        )
+
     route_info = calculate_route(shipment_base.pickup_facility, shipment_base.delivery_facility)
     if not route_info:
         raise CustomHTTPException(
