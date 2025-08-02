@@ -68,6 +68,7 @@ from src.schemas.shipment import TransporterShipment
 from src.services.dispatch_shipment import DELAY_MINUTES
 
 ALLOWED_CONTENT_TYPES = {"application/pdf"}
+RATE_CHECK_LIMIT = 1  # SET 1 MINUTE FOR RATE CHECK FREQUENCY
 
 router = APIRouter(
     prefix="/shipments",
@@ -313,7 +314,7 @@ def calculate_base_rate(
     if not auth_user.is_verified:
         raise CustomHTTPException(status_code=status.HTTP_403_FORBIDDEN, msg="Unverified shipper")
 
-    if auth_user.rate_checked_at and auth_user.rate_checked_at + timedelta(minutes=1) > now_utc():
+    if auth_user.rate_checked_at and auth_user.rate_checked_at + timedelta(minutes=RATE_CHECK_LIMIT) > now_utc():
         raise CustomHTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS, msg="Too many requests, try again later"
         )
