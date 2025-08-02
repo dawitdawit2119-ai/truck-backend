@@ -143,7 +143,9 @@ def shipments(test_db_session: Session, base_shippers: tuple[Shipper, ...]) -> t
     return shipment1, shipment2, shipment3
 
 
-def test_base_rate_calculation(base_shippers: tuple[Shipper, ...], google_maps_mock: GoogleMapsClient) -> None:
+def test_base_rate_calculation(
+    test_db_session: Session, base_shippers: tuple[Shipper, ...], google_maps_mock: GoogleMapsClient
+) -> None:
     google_maps_mock.get_route_distance_time.return_value = RouteInfo(  # type: ignore[attr-defined]
         origin_coords=LatLng(latitude=11.5938528, longitude=43.1056507),
         destination_coords=LatLng(latitude=8.9409796, longitude=38.7674735),
@@ -168,6 +170,9 @@ def test_base_rate_calculation(base_shippers: tuple[Shipper, ...], google_maps_m
         weights=250,
         returning_container=True,
     )
+
+    assert base_shippers[0].rate_checked_at is None
+
     data = json.loads(shipment_base_rate_req.model_dump_json(by_alias=True, exclude_unset=True, exclude_none=True))
     response = get_test_client(cookies=dict(webToken=access_token)).post(
         "/api/v1/shipments/calculateBaseRate", json=data
@@ -181,6 +186,9 @@ def test_base_rate_calculation(base_shippers: tuple[Shipper, ...], google_maps_m
     assert response_body["data"]["deliveryFacility"]["country"] == "Ethiopia"
     assert response_body["data"]["deliveryFacility"]["region"] == "Addis Ababa"
     assert response_body["data"]["baseRate"] == 11000
+    updated_shipper = base_shippers[0]
+    test_db_session.refresh(updated_shipper)
+    assert base_shippers[0].rate_checked_at is not None
 
 
 def test_base_rate_calculation_failed(base_shippers: tuple[Shipper, ...]) -> None:

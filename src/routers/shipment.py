@@ -335,6 +335,8 @@ def calculate_base_rate(
     if not base_rate:
         raise CustomHTTPException(status_code=status.HTTP_400_BAD_REQUEST, msg="Cannot determine rate.")
 
+    auth_user.rate_checked_at = now_utc()
+
     return CustomORJSONResponse(
         ShipmentBaseRate(**shipment_base.model_dump(), base_rate=base_rate, route_info=route_info),
         code=status.HTTP_200_OK,
