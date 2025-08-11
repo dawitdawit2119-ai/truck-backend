@@ -69,7 +69,6 @@ class TelebirrClient(CommonHTTPClient):
         self.merchant_code = CONFIG.TELEBIRR_SHORT_CODE
         self.base_url = CONFIG.TELEBIRR_API_URL
         self.notify_path = "https://4794a5e0da51.ngrok-free.app/external/telebirr/callback"
-        self.req = {"title": "test hello world", "amount": 500000}
 
     def apply_fabric_token(self) -> Any:
         headers = {"Content-Type": "application/json", "X-APP-Key": self.fabric_app_id}
@@ -102,14 +101,12 @@ class TelebirrClient(CommonHTTPClient):
     #     return response.json()
     ################################################################################################
 
-    def create_order(self) -> str:
-        title = self.req["title"]
-        amount = self.req["amount"]
+    def create_order(self, title: str, amount: str) -> str:
         fabric_token = self.apply_fabric_token()
         create_order_result = self.request_create_order(
             fabric_token,
-            title=title,  # type: ignore[arg-type]
-            amount=str(amount),  # type: ignore[arg-type]
+            title=title,
+            amount=amount,
         )
 
         prepay_id = create_order_result["biz_content"]["prepay_id"]
@@ -117,7 +114,7 @@ class TelebirrClient(CommonHTTPClient):
 
         return raw_request
 
-    def request_create_order(self, fabric_token: str, title: str, amount: float) -> Any:
+    def request_create_order(self, fabric_token: str, title: str, amount: str) -> Any:
         headers = {"Content-Type": "application/json", "X-APP-Key": self.fabric_app_id, "Authorization": fabric_token}
         payload = self.create_request_object(title, amount)
 
@@ -133,7 +130,7 @@ class TelebirrClient(CommonHTTPClient):
         self,
         # app_token: str,
         title: str,
-        amount: float,
+        amount: str,
     ) -> str:
         """
         Creates the request object required for the Auth Token request.
@@ -155,7 +152,7 @@ class TelebirrClient(CommonHTTPClient):
             "resource_type": "OpenId",
             "merch_order_id": create_merchant_order_id(),
             "title": title,
-            "total_amount": str(amount),
+            "total_amount": amount,
             "trans_currency": "ETB",
             "timeout_express": "120m",
             "payee_identifier": "220311",  # what is it?
