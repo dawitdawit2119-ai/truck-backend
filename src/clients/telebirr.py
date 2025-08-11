@@ -68,7 +68,7 @@ class TelebirrClient(CommonHTTPClient):
         self.merchant_app_id = CONFIG.TELEBIRR_MERCHANT_APP_ID
         self.merchant_code = CONFIG.TELEBIRR_SHORT_CODE
         self.base_url = CONFIG.TELEBIRR_API_URL
-        self.notify_path = "not available"
+        self.notify_path = "https://4794a5e0da51.ngrok-free.app/external/telebirr/callback"
         self.req = {"title": "test hello world", "amount": 500000}
 
     def apply_fabric_token(self) -> Any:
@@ -109,8 +109,9 @@ class TelebirrClient(CommonHTTPClient):
         create_order_result = self.request_create_order(
             fabric_token,
             title=title,  # type: ignore[arg-type]
-            amount=amount,  # type: ignore[arg-type]
+            amount=str(amount),  # type: ignore[arg-type]
         )
+
         prepay_id = create_order_result["biz_content"]["prepay_id"]
         raw_request = self.create_raw_request(prepay_id)
 
@@ -125,6 +126,7 @@ class TelebirrClient(CommonHTTPClient):
             headers=headers,
             data=payload,  # type: ignore[arg-type]
         )
+
         return server_output.json()
 
     def create_request_object(
@@ -146,7 +148,7 @@ class TelebirrClient(CommonHTTPClient):
         biz = {
             "notify_url": self.notify_path,
             # "access_token": app_token,
-            "business_type": "ShippingService",
+            "business_type": "BuyGoods",
             "trade_type": "InApp",
             "appid": self.merchant_app_id,
             "merch_code": self.merchant_code,
