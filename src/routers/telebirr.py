@@ -8,7 +8,7 @@ from fastapi import status
 
 from src.clients.telebirr import TelebirrClient
 
-# from src.core.app_logging import logger
+from src.core.app_logging import logger
 from src.routers.responses import CustomORJSONResponse
 from src.schemas.telebirr import TelebirrOrderCreate
 from src.schemas.telebirr import TelebirrOrderResp
@@ -30,7 +30,5 @@ callback_router = APIRouter(prefix="/external/telebirr", tags=["telebirr"])
 
 @callback_router.post("/callback")
 async def telebirr_callback(request: Request, payload: dict[str, Any]) -> CustomORJSONResponse:
-    """Endpoint called by Telebirr after payment completion."""
-    # Currently we just acknowledge the callback.
-    print("payload", payload)
+    logger.info("Telebirr callback")
     return CustomORJSONResponse(code=status.HTTP_200_OK, msg="success")

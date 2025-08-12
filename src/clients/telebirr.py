@@ -68,7 +68,7 @@ class TelebirrClient(CommonHTTPClient):
         self.merchant_app_id = CONFIG.TELEBIRR_MERCHANT_APP_ID
         self.merchant_code = CONFIG.TELEBIRR_SHORT_CODE
         self.base_url = CONFIG.TELEBIRR_API_URL
-        self.notify_path = "https://4794a5e0da51.ngrok-free.app/external/telebirr/callback"
+        self.notify_path = f"{CONFIG.COOKIE_DOMAIN}/external/telebirr/callback"
 
     def apply_fabric_token(self) -> Any:
         headers = {"Content-Type": "application/json", "X-APP-Key": self.fabric_app_id}
@@ -145,19 +145,19 @@ class TelebirrClient(CommonHTTPClient):
         biz = {
             "notify_url": self.notify_path,
             # "access_token": app_token,
-            "business_type": "BuyGoods",
-            "trade_type": "InApp",
+            "business_type": "TransferToOtherOrg",
+            "trade_type": "Checkout",
             "appid": self.merchant_app_id,
             "merch_code": self.merchant_code,
-            "resource_type": "OpenId",
+            # "resource_type": "OpenId",
             "merch_order_id": create_merchant_order_id(),
             "title": title,
             "total_amount": amount,
             "trans_currency": "ETB",
             "timeout_express": "120m",
-            "payee_identifier": "220311",  # what is it?
-            "payee_identifier_type": "04",  # what is it?
-            "payee_type": "5000",  # what is it?
+            # "payee_identifier": "220311",  # what is it?
+            # "payee_identifier_type": "04",  # what is it?
+            # "payee_type": "5000",  # what is it?
         }
 
         req["biz_content"] = biz
@@ -181,5 +181,6 @@ class TelebirrClient(CommonHTTPClient):
             raw_request = raw_request + key + "=" + value + "&"
 
         raw_request = raw_request + "sign=" + sign_req(maps)
+        raw_request = raw_request + "&version=1.0&trade_type=Checkout&use_notice_key=false&language=en"
 
         return raw_request
