@@ -11,6 +11,7 @@ from Crypto.PublicKey import RSA
 from Crypto.Signature import pss
 
 from src.clients.common import CommonHTTPClient
+from src.core.app_logging import logger
 from src.core.config import CONFIG
 from src.core.config import Env
 
@@ -74,13 +75,14 @@ class TelebirrClient(CommonHTTPClient):
         headers = {"Content-Type": "application/json", "X-APP-Key": self.fabric_app_id}
         payload = {"appSecret": self.app_secret}
         data = json.dumps(payload)
-
-        fabric_token_res = self._client.post(
-            url=self.base_url + "/payment/v1/token",
-            headers=headers,
-            data=data,  # type: ignore[arg-type]
-        )
-
+        try:
+            fabric_token_res = self._client.post(
+                url=self.base_url + "/payment/v1/token",
+                headers=headers,
+                data=data,  # type: ignore[arg-type]
+            )
+        except Exception:
+            logger.exception("Error getting fabric token from telebirr")
         return fabric_token_res.json()["token"]
 
     ################################################################################################
