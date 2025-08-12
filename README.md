@@ -8,7 +8,7 @@ Freight App Backend
     PGPASSWORD=test123abc psql -h localhost -U test -d test
 
 ### Start dev envivironment locally
-    ENV=dev poetry run uvicorn src.main:app --reload
+    ENV=local_dev poetry run uvicorn src.main:app --reload
 
 ### Pull repo to server
     1. start the ssh agent locally:

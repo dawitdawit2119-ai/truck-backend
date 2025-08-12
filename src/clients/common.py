@@ -60,6 +60,7 @@ class CommonHTTPClient:
     def __init__(self, *args: Any, transport: httpx.BaseTransport = httpx.HTTPTransport(), **kwargs: Any):
         if CONFIG.ENV == Env.LOCAL_TEST:
             assert isinstance(transport, MockTransport), f"Unmocked {self.__class__} client in test"
+
         self._client = httpx.Client(
             *args,
             transport=transport,

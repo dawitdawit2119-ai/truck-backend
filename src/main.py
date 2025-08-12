@@ -31,6 +31,7 @@ from src.routers import ducks
 from src.routers import location
 from src.routers import shipment
 from src.routers import shipper
+from src.routers import telebirr
 from src.routers import transporter
 from src.routers import truck
 
@@ -116,9 +117,13 @@ api_routers = [
     truck.router,
     location.router,
     device.router,
+    telebirr.router,
 ]
+
 for router in api_routers:
     app.include_router(router, prefix="/api/v1")
+
+app.include_router(telebirr.callback_router)
 
 
 @app.get("/openapi.json", tags=["ducks"], include_in_schema=False)
