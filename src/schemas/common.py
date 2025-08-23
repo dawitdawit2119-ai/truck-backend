@@ -46,9 +46,7 @@ def validate_password(value: str) -> str:
     if not any(char.isalpha() for char in value):
         raise ValueError("Password must contain at least one letter")
     if not re.search(r"[~!@#$%^&*_+-=]", value):
-        raise ValueError(
-            "Password must contain at least one special character (~, !, @, #, $, %, ^, &, *, _, +, -, =)"
-        )
+        raise ValueError("Password must contain at least one special character (~, !, @, #, $, %, ^, &, *, _, +, -, =)")
     return value
 
 
