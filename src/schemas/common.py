@@ -39,14 +39,23 @@ def normalize_whitespace(string: str) -> str:
 
 
 def validate_password(value: str) -> str:
-    if len(value) < 8:
-        raise ValueError("Password must be at least 8 characters long")
-    if not any(char.isdigit() for char in value):
-        raise ValueError("Password must contain at least one number")
-    if not any(char.isalpha() for char in value):
-        raise ValueError("Password must contain at least one letter")
-    if not re.search(r"[~!@#$%^&*_+=\-]", value):
-        raise ValueError("Password must contain at least one special character (~, !, @, #, $, %, ^, &, *, _, +, -, =)")
+    pattern = re.compile(
+        r"""
+        ^                       # start of string
+        (?=.*[0-9])             # at least one digit
+        (?=.*[a-z])             # at least one lowercase
+        (?=.*[A-Z])             # at least one uppercase
+        (?=.*[~!@#$%^&*_+=\-])  # at least one special char
+        .{8,}                   # at least 8 characters total
+        $                       # end of string
+        """,
+        re.VERBOSE,
+    )
+    if not pattern.match(value):
+        raise ValueError(
+            "Password must be at least 8 chars, include upper and lower case letters, "
+            "a number, and a special char (~!@#$%^&*_+-=)"
+        )
     return value
 
 
