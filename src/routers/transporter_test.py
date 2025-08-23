@@ -84,7 +84,7 @@ def test_register_transporter_existed_email(
         company_phone_number="+19999999999",
         company_address="1 Test Dr, New York NY 11011",
         insurance_policy_number="testpolicy123",
-        account_password="testabc!23456789",
+        account_password="testAbc!23456789",
         verification_code=111111,
     )
 
@@ -105,7 +105,7 @@ def test_register_transporter(test_db_session: Session, verification_codes: tupl
         company_phone_number="+19999999999",
         company_address="1 Test Dr, New York NY 11011",
         insurance_policy_number="testpolicy223",
-        account_password="testabc!23456789",
+        account_password="testAbc!23456789",
         verification_code=111111,
     )
 
@@ -142,7 +142,7 @@ def test_register_transporter_with_referral_code(
         company_phone_number="+19999999999",
         company_address="1 Test Dr, New York NY 11011",
         insurance_policy_number="testpolicy223",
-        account_password="testabc!23456789",
+        account_password="testAbc!23456789",
         verification_code=111111,
         referral_code=base_bds[0].referral_code,
     )
@@ -169,7 +169,7 @@ def test_register_transporter_failed_code(test_db_session: Session) -> None:
         company_phone_number="+19999999999",
         company_address="1 Test Dr, New York NY 11011",
         insurance_policy_number="testpolicy123",
-        account_password="testabc!23456789",
+        account_password="testAbc!23456789",
         verification_code=111111,
     )
 
@@ -193,7 +193,7 @@ def test_register_transporter_no_email(test_db_session: Session) -> None:
         company_phone_number="+19999999999",
         company_address="1 Test Dr, New York NY 11011",
         insurance_policy_number="testpolicy123",
-        account_password="testabc!23456789",
+        account_password="testAbc!23456789",
         verification_code=111111,
     )
 
@@ -219,7 +219,7 @@ def test_register_transporter_incorrect_email_format(test_db_session: Session) -
         company_phone_number="+19999999999",
         company_address="1 Test Dr, New York NY 11011",
         insurance_policy_number="testpolicy123",
-        account_password="testabc!23456789",
+        account_password="testAbc!23456789",
         verification_code=111111,
     )
     json_data = transporter_create.model_dump(exclude_unset=True, exclude_none=True)

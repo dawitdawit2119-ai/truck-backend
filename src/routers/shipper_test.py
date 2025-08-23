@@ -85,7 +85,7 @@ def test_register_shipper(test_db_session: Session, verification_codes: tuple[Ve
         company_name="tester company name",
         company_phone_number="+19999999999",
         company_address="1 Test Dr, New York NY 11011",
-        account_password="testabc!23456789",
+        account_password="testAbc!23456789",
         verification_code=111111,
     )
 
@@ -115,7 +115,7 @@ def test_register_shipper_failed_code(test_db_session: Session) -> None:
         company_name="tester company name",
         company_phone_number="+19999999999",
         company_address="1 Test Dr, New York NY 11011",
-        account_password="testabc!23456789",
+        account_password="testAbc!23456789",
         verification_code=111111,
     )
 
@@ -137,7 +137,7 @@ def test_register_shipper_no_email(test_db_session: Session) -> None:
         company_name="tester company name",
         company_phone_number="+19999999999",
         company_address="1 Test Dr, New York NY 11011",
-        account_password="testabc!23456789",
+        account_password="testAbc!23456789",
         verification_code=111111,
     )
 
@@ -162,7 +162,7 @@ def test_register_shipper_incorrect_email_format(test_db_session: Session) -> No
         company_name="tester company name",
         company_phone_number="+19999999999",
         company_address="1 Test Dr, New York NY 11011",
-        account_password="testabc!23456789",
+        account_password="testAbc!23456789",
         verification_code=111111,
     )
     json_data = shipper_create.model_dump(exclude_unset=True, exclude_none=True)

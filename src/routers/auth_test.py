@@ -194,7 +194,11 @@ def test_change_password_failed_422_invalid_new_password(
         },
     )
     assert response.status_code == 422, response.text
-    assert response.json()["detail"][0]["msg"] == "Value error, Password must contain at least one letter"
+    assert (
+        response.json()["detail"][0]["msg"]
+        == "Value error, Password must be at least 8 chars, include upper and lower case "
+        "letters, a number, and a special char (~!@#$%^&*_+-=)"
+    )
 
 
 def test_change_password_failed_404(test_db_session: Session, base_shippers: tuple[Shipper, ...]) -> None:

@@ -463,7 +463,7 @@ def test_complete_driver_register(test_db_session: Session, base_drivers: tuple[
         phone_number="+19999999199",
         email=driver.email,
         driver_license_number="NEW12345",
-        account_password="testpassword1234!",
+        account_password="testPassword1234!",
     )
 
     response = get_test_client().post(
@@ -501,7 +501,10 @@ def test_complete_driver_register_weak_password(test_db_session: Session, base_d
     )
 
     assert response.status_code == 422, response.text
-    assert response.json()["detail"][0]["msg"] == "Value error, Password must contain at least one letter"
+    assert (
+        response.json()["detail"][0]["msg"] == "Value error, Password must be at least 8 chars, include upper"
+        " and lower case letters, a number, and a special char (~!@#$%^&*_+-=)"
+    )
 
 
 def test_upload_driver_license(
