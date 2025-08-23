@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import re
-
 from pydantic import EmailStr
 from pydantic import Field
 from pydantic import field_validator
