@@ -501,7 +501,7 @@ def test_complete_driver_register_weak_password(test_db_session: Session, base_d
     )
 
     assert response.status_code == 422, response.text
-    assert response.json()["detail"][0]["msg"] == "Password must contain at least one letter"
+    assert response.json()["detail"][0]["msg"] == "Value error, Password must contain at least one letter"
 
 
 def test_upload_driver_license(
