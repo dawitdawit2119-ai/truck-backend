@@ -181,6 +181,22 @@ def test_change_password_failed_401(test_db_session: Session, base_shippers: tup
     assert response.json() == {"code": 401, "msg": "Invalid credentials", "data": None}
 
 
+def test_change_password_failed_422_invalid_new_password(
+    test_db_session: Session, base_shippers: tuple[Shipper, ...]
+) -> None:
+    response = test_client.put(
+        "api/v1/auth/changePassword",
+        json={
+            "email": base_shippers[0].email,
+            "password": "testpassword1234!",
+            "newPass": "12345678",
+            "userType": "shipper",
+        },
+    )
+    assert response.status_code == 422, response.text
+    assert response.json()["detail"][0]["msg"] == "Password must contain at least one letter"
+
+
 def test_change_password_failed_404(test_db_session: Session, base_shippers: tuple[Shipper, ...]) -> None:
     response = test_client.put(
         "api/v1/auth/changePassword",

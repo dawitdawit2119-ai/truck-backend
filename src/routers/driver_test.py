@@ -479,28 +479,29 @@ def test_complete_driver_register(test_db_session: Session, base_drivers: tuple[
     assert verify_password(driver_update.account_password, driver.account_password)
 
 
-def test_driver_registered(test_db_session: Session, base_drivers: tuple[Driver, ...]) -> None:
-    driver = base_drivers[0]
+def test_complete_driver_register_weak_password(test_db_session: Session, base_drivers: tuple[Driver, ...]) -> None:
+    driver = base_drivers[1]
     serializer = URLSafeTimedSerializer(CONFIG.TOKEN_SECRET)
     token = serializer.dumps(dict(driver_id=driver.id), salt="driver-registration")
 
-    driver_update = DriverUpdate(
-        transporter_id=driver.transporter_id,
-        first_name="UpdatedFirst",
-        last_name="testLast",
-        phone_number="+19999999998",
-        email=driver.email,
-        driver_license_number="estDriverLicenseNumber",
-        account_password="testpassword1234!",
-    )
+    data = {
+        "transporterId": driver.transporter_id,
+        "firstName": "UpdatedFirst",
+        "lastName": "Driver",
+        "phoneNumber": "+19999999199",
+        "email": driver.email,
+        "driverLicenseNumber": "NEW12345",
+        "accountPassword": "12345678",
+    }
 
     response = get_test_client().post(
         "/api/v1/drivers/registerDriver",
         params={"token": token},
-        json=driver_update.model_dump(exclude_none=True, exclude_unset=True),
+        json=data,
     )
 
-    assert response.status_code == 400, response.text
+    assert response.status_code == 422, response.text
+    assert response.json()["detail"][0]["msg"] == "Password must contain at least one letter"
 
 
 def test_upload_driver_license(

@@ -10,6 +10,7 @@ from pydantic import field_validator
 
 from src.schemas.common import CommonBaseModel
 from src.schemas.common import CommonResp
+from src.schemas.common import validate_password
 
 
 class ShipperBase(CommonBaseModel):
@@ -34,17 +35,7 @@ class ShipperCreate(ShipperBase):
     @field_validator("account_password")
     @classmethod
     def password_validation(cls, value: str) -> str:
-        if len(value) < 8:
-            raise ValueError("Password must be at least 8 characters long")
-        if not any(char.isdigit() for char in value):
-            raise ValueError("Password must contain at least one number")
-        if not any(char.isalpha() for char in value):
-            raise ValueError("Password must contain at least one letter")
-        if not re.search(r"[~!@#$%^&*_+-=]", value):
-            raise ValueError(
-                "Password must contain at least one special character (~, !, @, #, $, %, ^, &, *, _, +, -, =)"
-            )
-        return value
+        return validate_password(value)
 
 
 class ShipperUpdate(ShipperBase):

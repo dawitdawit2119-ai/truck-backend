@@ -6,10 +6,12 @@ from uuid import UUID
 
 from pydantic import EmailStr
 from pydantic import Field
+from pydantic import field_validator
 
 from src.constants import UserType
 from src.constants import VerificationCodeType
 from src.schemas.common import CommonBaseModel
+from src.schemas.common import validate_password
 
 
 class LoginReq(CommonBaseModel):
@@ -25,11 +27,29 @@ class LoginCodeReq(CommonBaseModel):
 
 
 class ForgetPassReq(LoginCodeReq):
-    new_pass: str
+    new_pass: str = Field(
+        description="Password must be at least 8 characters long, "
+        "contain at least one number, one letter, and "
+        "one special character (~, !, @, #, $, %, ^, &, *, _, +, -, =)"
+    )
+
+    @field_validator("new_pass")
+    @classmethod
+    def password_validation(cls, value: str) -> str:
+        return validate_password(value)
 
 
 class ChangePassReq(LoginReq):
-    new_pass: str
+    new_pass: str = Field(
+        description="Password must be at least 8 characters long, "
+        "contain at least one number, one letter, and "
+        "one special character (~, !, @, #, $, %, ^, &, *, _, +, -, =)"
+    )
+
+    @field_validator("new_pass")
+    @classmethod
+    def password_validation(cls, value: str) -> str:
+        return validate_password(value)
 
 
 class VerificationCodeReq(CommonBaseModel):

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import typing
 from types import UnionType
 from typing import Any
@@ -35,6 +36,20 @@ def to_camel(string: str) -> str:
 
 def normalize_whitespace(string: str) -> str:
     return " ".join(string.strip().split())
+
+
+def validate_password(value: str) -> str:
+    if len(value) < 8:
+        raise ValueError("Password must be at least 8 characters long")
+    if not any(char.isdigit() for char in value):
+        raise ValueError("Password must contain at least one number")
+    if not any(char.isalpha() for char in value):
+        raise ValueError("Password must contain at least one letter")
+    if not re.search(r"[~!@#$%^&*_+-=]", value):
+        raise ValueError(
+            "Password must contain at least one special character (~, !, @, #, $, %, ^, &, *, _, +, -, =)"
+        )
+    return value
 
 
 class CommonBaseModel(PydanticBase):
