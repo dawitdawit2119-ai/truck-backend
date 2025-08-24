@@ -21,3 +21,17 @@ Remote state is stored in S3. Adjust `backend.tf` with your bucket
 ### CI/CD
 The repository includes a GitHub Actions workflow that pull, build and push images from and to AWS ECR.
 With new image uri passing to terraform for deploying to Lambda functions
+
+### Local Deployment with Github OIDC Role
+configure ~/.aws/config
+```bash
+[profile assumed-role]
+role_arn = arn:aws:iam::{AWS-ACCOUNT-ID}:role/github-actions-ecr-role-dev
+source_profile = wetruck-dev
+```
+```bash
+aws sts get-caller-identity --profile assumed-role
+terraform plan -var "lambda_image_uri=xxxx"
+terraform apply --auto-approve -var "lambda_image_uri=xxxx"
+```
+
