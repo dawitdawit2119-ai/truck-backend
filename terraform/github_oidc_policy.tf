@@ -256,7 +256,7 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Sid      = "AllowCreateWafv2"
         Effect   = "Allow"
         Action   = ["wafv2:CreateWebACL"]
-        Resource = '*"
+        Resource = "*"
       }
     ]
   })
