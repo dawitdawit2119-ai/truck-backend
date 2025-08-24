@@ -237,6 +237,13 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Effect   = "Allow"
         Action   = ["iam:PutRolePolicy"]
         Resource = aws_iam_role.github_actions_oidc.arn
+      },
+      
+      {
+        Sid      = "AllowWafv2"
+        Effect   = "Allow"
+        Action   = ["wafv2:*"]
+        Resource = "*"
       }
     ]
   })
