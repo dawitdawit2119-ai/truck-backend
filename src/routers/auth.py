@@ -125,7 +125,7 @@ def response_with_login(
                 "user_type": user_type.value,
                 "email": user.company_email if isinstance(user, Transporter) else user.email,
             },
-            expires_delta=timedelta(days=30),
+            expires_delta=timedelta(minutes=15),
         )
 
         return CustomORJSONResponse(
@@ -141,7 +141,7 @@ def response_with_login(
                 "user_type": user_type.value,
                 "email": user.company_email if isinstance(user, Transporter) else user.email,
             },
-            expires_delta=timedelta(days=7),
+            expires_delta=timedelta(minutes=15),
         )
 
         response = CustomORJSONResponse(
@@ -154,8 +154,8 @@ def response_with_login(
             key="webToken",
             value=access_token,
             httponly=True,
-            max_age=7 * 24 * 60 * 60,
-            expires=7 * 24 * 60 * 60,
+            max_age=15 * 60,
+            expires=15 * 60,
             secure=not CONFIG.INSECURE_COOKIE_INSECURE,
             samesite="strict",
             domain=CONFIG.COOKIE_DOMAIN,
