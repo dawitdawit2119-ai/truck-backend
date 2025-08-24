@@ -240,10 +240,23 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
       },
       
       {
-        Sid      = "AllowWafv2"
+        Sid      = "AllowUpdateWafv2"
         Effect   = "Allow"
-        Action   = ["wafv2:*"]
-        Resource = "*"
+        Action   = [
+          "wafv2:GetWebACL",
+          "wafv2:UpdateWebACL",
+          "wafv2:DeleteWebACL",
+          "wafv2:AssociateWebACL",
+          "wafv2:DisassociateWebACL"
+        ]
+        Resource = aws_wafv2_web_acl.api.arn
+      },
+
+      {
+        Sid      = "AllowCreateWafv2"
+        Effect   = "Allow"
+        Action   = ["wafv2:CreateWebACL"]
+        Resource = '*"
       }
     ]
   })
