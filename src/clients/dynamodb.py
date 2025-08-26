@@ -1,0 +1,72 @@
+from __future__ import annotations
+
+from typing import Any
+from typing import Optional
+
+import boto3
+from boto3.dynamodb.types import TypeSerializer
+
+from src.core.app_logging import logger
+from src.core.config import CONFIG
+from src.core.config import Env
+
+
+HASH_KEY = "user_type_user_id"
+RANGE_KEY = "user_device"
+
+
+class DynamoDBClient:
+    def __init__(self) -> None:
+        if CONFIG.ENV is Env.LOCAL_TEST:
+            boto_session = boto3.Session(
+                aws_access_key_id="testing",
+                aws_secret_access_key="testing",
+                aws_session_token="testing",
+            )
+        else:
+            boto_session = boto3.Session()
+        self.client = boto_session.client("dynamodb", region_name=CONFIG.AWS_REGION)
+        self.table_name = CONFIG.REFRESH_TOKEN_TABLE
+        self._serializer = TypeSerializer()
+        logger.info(f"Creating DynamoDB Client in {CONFIG.ENV.value} environment")
+
+    def _serialize_key(self, hash_key: str, range_key: str) -> dict[str, Any]:
+        return {
+            HASH_KEY: self._serializer.serialize(hash_key),
+            RANGE_KEY: self._serializer.serialize(range_key),
+        }
+
+    def get_item(self, hash_key: str, range_key: str) -> Optional[dict[str, Any]]:
+        key = self._serialize_key(hash_key, range_key)
+        response = self.client.get_item(TableName=self.table_name, Key=key)
+        return response.get("Item")
+
+    def delete_item(self, hash_key: str, range_key: str) -> None:
+        key = self._serialize_key(hash_key, range_key)
+        self.client.delete_item(TableName=self.table_name, Key=key)
+
+    def update_item(self, hash_key: str, range_key: str, attributes: dict[str, Any]) -> None:
+        key = self._serialize_key(hash_key, range_key)
+        update_parts = []
+        expr_attr_vals: dict[str, Any] = {}
+        for attr_key, value in attributes.items():
+            placeholder = f":{attr_key}"
+            update_parts.append(f"{attr_key} = {placeholder}")
+            expr_attr_vals[placeholder] = self._serializer.serialize(value)
+        update_expression = "SET " + ", ".join(update_parts)
+        self.client.update_item(
+            TableName=self.table_name,
+            Key=key,
+            UpdateExpression=update_expression,
+            ExpressionAttributeValues=expr_attr_vals,
+        )
+
+
+_client: Optional[DynamoDBClient] = None
+
+
+def client() -> DynamoDBClient:
+    global _client
+    if _client is None:
+        _client = DynamoDBClient()
+    return _client

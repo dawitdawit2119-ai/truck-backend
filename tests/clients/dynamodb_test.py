@@ -1,0 +1,49 @@
+from __future__ import annotations
+
+from botocore.stub import Stubber
+
+from src.clients.dynamodb import DynamoDBClient
+from src.clients.dynamodb import HASH_KEY
+from src.clients.dynamodb import RANGE_KEY
+from src.core.config import CONFIG
+from src.core.config import Env
+
+
+def test_dynamodb_client_region_default() -> None:
+    client = DynamoDBClient()
+    expected_region = "af-south-1" if CONFIG.ENV is Env.PROD else "us-east-1"
+    assert client.client.meta.region_name == expected_region
+
+
+def test_dynamodb_client_get_update_delete() -> None:
+    dynamo = DynamoDBClient()
+    stubber = Stubber(dynamo.client)
+
+    key = {HASH_KEY: {"S": "type_user"}, RANGE_KEY: {"S": "device1"}}
+    stubber.add_response(
+        "get_item",
+        {"Item": {"data": {"S": "value"}}},
+        {"TableName": CONFIG.REFRESH_TOKEN_TABLE, "Key": key},
+    )
+    stubber.add_response(
+        "update_item",
+        {},
+        {
+            "TableName": CONFIG.REFRESH_TOKEN_TABLE,
+            "Key": key,
+            "UpdateExpression": "SET refresh_token = :refresh_token",
+            "ExpressionAttributeValues": {":refresh_token": {"S": "newtoken"}},
+        },
+    )
+    stubber.add_response(
+        "delete_item",
+        {},
+        {"TableName": CONFIG.REFRESH_TOKEN_TABLE, "Key": key},
+    )
+
+    stubber.activate()
+    item = dynamo.get_item("type_user", "device1")
+    assert item == {"data": {"S": "value"}}
+    dynamo.update_item("type_user", "device1", {"refresh_token": "newtoken"})
+    dynamo.delete_item("type_user", "device1")
+    stubber.deactivate()
