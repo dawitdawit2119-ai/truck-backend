@@ -258,7 +258,8 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Effect = "Allow"
         Action = [
           "dynamodb:CreateTable",
-          "dynamodb:ListTables"
+          "dynamodb:ListTables",
+          "dynamodb:DescribeContinuousBackups"
         ]
         Resource = "*"
       },
