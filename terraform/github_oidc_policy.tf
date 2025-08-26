@@ -224,25 +224,25 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         ],
         Resource = "*"
       },
-      
+
       {
         Sid      = "AllowUpdateLambda"
         Effect   = "Allow"
         Action   = ["lambda:*"]
         Resource = [aws_lambda_function.rest_backend.arn, aws_lambda_function.job_handler.arn, aws_lambda_event_source_mapping.job_queue_to_lambda.arn]
       },
-      
+
       {
         Sid      = "AllowIAMPutRolePolicy"
         Effect   = "Allow"
         Action   = ["iam:PutRolePolicy"]
         Resource = aws_iam_role.github_actions_oidc.arn
       },
-      
+
       {
-        Sid      = "AllowUpdateWafv2"
-        Effect   = "Allow"
-        Action   = [
+        Sid    = "AllowUpdateWafv2"
+        Effect = "Allow"
+        Action = [
           "wafv2:GetWebACL",
           "wafv2:UpdateWebACL",
           "wafv2:DeleteWebACL",
@@ -251,6 +251,34 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
           "wafv2:ListTagsForResource"
         ]
         Resource = aws_wafv2_web_acl.api.arn
+      },
+
+      {
+        Sid    = "AllowCreateDynamoDBTable"
+        Effect = "Allow"
+        Action = [
+          "dynamodb:CreateTable",
+          "dynamodb:ListTables"
+        ]
+        Resource = "*"
+      },
+      {
+        Sid    = "AllowManageRefreshTokenTable"
+        Effect = "Allow"
+        Action = [
+          "dynamodb:DescribeTable",
+          "dynamodb:UpdateTable",
+          "dynamodb:DeleteTable",
+          "dynamodb:PutItem",
+          "dynamodb:GetItem",
+          "dynamodb:DeleteItem",
+          "dynamodb:UpdateItem",
+          "dynamodb:Query"
+        ]
+        Resource = [
+          aws_dynamodb_table.refresh_tokens.arn,
+          "${aws_dynamodb_table.refresh_tokens.arn}/*"
+        ]
       },
 
       {
