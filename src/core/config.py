@@ -54,6 +54,7 @@ class Config(BaseModel):
     TELEBIRR_PRIV_KEY: str
     TELEBIRR_API_URL: str
     TELEBIRR_SHORT_CODE: str
+    TELEBIRR_WEB_URL: str
     REFRESH_TOKEN_TABLE: str
 
 
