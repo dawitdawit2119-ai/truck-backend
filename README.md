@@ -102,3 +102,10 @@ using EventBridge Scheduler. A sample schedule named `example-job` is
 provisioned which posts an `example` job to the queue every five minutes.
 New jobs can be created by adding a class in `src/jobs` and registering it in
 `src/jobs/__init__.py`.
+
+## Helpful commands
+```bash
+docker compose down --rmi all --volumes --remove-orphans
+ENV=local_dev docker compose build --no-cache
+ENV=local_dev docker compose up -d
+```
