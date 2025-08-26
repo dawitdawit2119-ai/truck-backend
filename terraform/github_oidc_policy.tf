@@ -260,7 +260,8 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
           "dynamodb:CreateTable",
           "dynamodb:ListTables",
           "dynamodb:DescribeContinuousBackups",
-          "dynamodb:DescribeTimeToLive"
+          "dynamodb:DescribeTimeToLive",
+          "dynamodb:*"
         ]
         Resource = "*"
       },
