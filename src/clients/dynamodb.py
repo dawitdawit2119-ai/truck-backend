@@ -45,6 +45,12 @@ class DynamoDBClient:
         key = self._serialize_key(hash_key, range_key)
         self.client.delete_item(TableName=self.table_name, Key=key)
 
+    def put_item(self, hash_key: str, range_key: str, attributes: dict[str, Any]) -> None:
+        item = self._serialize_key(hash_key, range_key)
+        for attr_key, value in attributes.items():
+            item[attr_key] = self._serializer.serialize(value)
+        self.client.put_item(TableName=self.table_name, Item=item)
+
     def update_item(self, hash_key: str, range_key: str, attributes: dict[str, Any]) -> None:
         key = self._serialize_key(hash_key, range_key)
         update_parts = []

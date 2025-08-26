@@ -15,14 +15,20 @@ def test_dynamodb_client_region_default() -> None:
     assert client.client.meta.region_name == expected_region
 
 
-def test_dynamodb_client_get_update_delete() -> None:
+def test_dynamodb_client_put_get_update_delete() -> None:
     dynamo = DynamoDBClient()
     stubber = Stubber(dynamo.client)
 
     key = {HASH_KEY: {"S": "type_user"}, RANGE_KEY: {"S": "device1"}}
+    item = {HASH_KEY: {"S": "type_user"}, RANGE_KEY: {"S": "device1"}, "refresh_token": {"S": "token"}}
+    stubber.add_response(
+        "put_item",
+        {},
+        {"TableName": CONFIG.REFRESH_TOKEN_TABLE, "Item": item},
+    )
     stubber.add_response(
         "get_item",
-        {"Item": {"data": {"S": "value"}}},
+        {"Item": {"refresh_token": {"S": "token"}}},
         {"TableName": CONFIG.REFRESH_TOKEN_TABLE, "Key": key},
     )
     stubber.add_response(
@@ -42,8 +48,9 @@ def test_dynamodb_client_get_update_delete() -> None:
     )
 
     stubber.activate()
+    dynamo.put_item("type_user", "device1", {"refresh_token": "token"})
     item = dynamo.get_item("type_user", "device1")
-    assert item == {"data": {"S": "value"}}
+    assert item == {"refresh_token": {"S": "token"}}
     dynamo.update_item("type_user", "device1", {"refresh_token": "newtoken"})
     dynamo.delete_item("type_user", "device1")
     stubber.deactivate()
