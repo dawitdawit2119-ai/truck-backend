@@ -2,9 +2,9 @@ from __future__ import annotations
 
 from botocore.stub import Stubber
 
-from src.clients.dynamodb import DynamoDBClient
 from src.clients.dynamodb import HASH_KEY
 from src.clients.dynamodb import RANGE_KEY
+from src.clients.dynamodb import DynamoDBClient
 from src.core.config import CONFIG
 from src.core.config import Env
 
@@ -49,7 +49,7 @@ def test_dynamodb_client_put_get_update_delete() -> None:
 
     stubber.activate()
     dynamo.put_item("type_user", "device1", {"refresh_token": "token"})
-    item = dynamo.get_item("type_user", "device1")
+    item = dynamo.get_item("type_user", "device1")  # type: ignore [assignment]
     assert item == {"refresh_token": {"S": "token"}}
     dynamo.update_item("type_user", "device1", {"refresh_token": "newtoken"})
     dynamo.delete_item("type_user", "device1")

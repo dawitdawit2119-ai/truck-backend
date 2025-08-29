@@ -10,7 +10,6 @@ from src.core.app_logging import logger
 from src.core.config import CONFIG
 from src.core.config import Env
 
-
 HASH_KEY = "user_type_user_id"
 RANGE_KEY = "user_device"
 
@@ -39,7 +38,7 @@ class DynamoDBClient:
     def get_item(self, hash_key: str, range_key: str) -> Optional[dict[str, Any]]:
         key = self._serialize_key(hash_key, range_key)
         response = self.client.get_item(TableName=self.table_name, Key=key)
-        return response.get("Item")
+        return response.get("Item")  # type: ignore [no-any-return]
 
     def delete_item(self, hash_key: str, range_key: str) -> None:
         key = self._serialize_key(hash_key, range_key)
