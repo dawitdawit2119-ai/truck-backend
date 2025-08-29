@@ -49,7 +49,7 @@ app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan
 
 handler = Mangum(app)
 handler = logger.inject_lambda_context(handler, clear_state=True)
-if CONFIG.ENV == Env.DEV:
+if CONFIG.ENV in (Env.DEV, Env.LOCAL_DEV):
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[
@@ -135,6 +135,10 @@ def openapi(username: str = Depends(basic_auth(CONFIG.SWAGGER_USERNAME, CONFIG.S
 def root() -> dict[str, str]:
     return {"message": "Hello World"}
 
+
+# import sys
+# import os
+# import uvicorn
 
 # if __name__ == "__main__":
 #     is_bundled = getattr(sys, "frozen", False)

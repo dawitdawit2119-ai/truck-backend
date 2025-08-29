@@ -1,6 +1,7 @@
 import json
+import secrets
+import string
 import time
-import uuid
 from base64 import b64decode
 from base64 import b64encode
 from typing import Any
@@ -48,16 +49,29 @@ def sign_with_rsa(data: str, key: str, sign_type: str = SIGN_TYPE) -> str:
         return "Only allowed to the type SHA256withRSA hash"
 
 
+# def create_merchant_order_id() -> str:
+#     utc_now = datetime.now(timezone.utc)
+#     utc_timestamp = utc_now.timestamp()
+#     return str(int(utc_timestamp))
+
+
+# def create_timestamp() -> str:
+#     utc_now = datetime.now(timezone.utc)
+#     utc_timestamp = utc_now.timestamp()
+#     return str(int(utc_timestamp))
+
+
+def create_nonce_str() -> str:
+    alphabet = string.ascii_letters + string.digits
+    return "".join(secrets.choice(alphabet) for _ in range(32))
+
+
 def create_merchant_order_id() -> str:
     return str(int(time.time()))
 
 
 def create_timestamp() -> str:
     return str(int(time.time()))
-
-
-def create_nonce_str() -> str:
-    return str(uuid.uuid1())
 
 
 class TelebirrClient(CommonHTTPClient):
@@ -69,8 +83,8 @@ class TelebirrClient(CommonHTTPClient):
         self.merchant_app_id = CONFIG.TELEBIRR_MERCHANT_APP_ID
         self.merchant_code = CONFIG.TELEBIRR_SHORT_CODE
         self.base_url = CONFIG.TELEBIRR_API_URL
-        self.notify_path = f"https://{CONFIG.COOKIE_DOMAIN}/external/telebirr/callback"
-        # self.notify_path = f"http://100.26.110.39:8000/external/telebirr/callback"
+        # self.notify_path = f"https://{CONFIG.COOKIE_DOMAIN}/external/telebirr/callback"
+        self.notify_path = "http://100.26.110.39:8000/external/telebirr/callback"
 
         self.web_url = CONFIG.TELEBIRR_WEB_URL
 
@@ -151,9 +165,8 @@ class TelebirrClient(CommonHTTPClient):
 
         biz = {
             "notify_url": self.notify_path,
-            # "access_token": app_token,
             "business_type": "TransferToOtherOrg",
-            "trade_type": "Checkout",
+            "trade_type": "WebCheckout",
             "appid": self.merchant_app_id,
             "merch_code": self.merchant_code,
             # "resource_type": "OpenId",
@@ -162,7 +175,7 @@ class TelebirrClient(CommonHTTPClient):
             "total_amount": amount,
             "trans_currency": "ETB",
             "timeout_express": "120m",
-            "payee_identifier": "220311",  # what is it?
+            "payee_identifier": self.merchant_code,  # what is it?
             "payee_identifier_type": "04",  # what is it?
             "payee_type": "5000",  # what is it?
         }
@@ -188,6 +201,6 @@ class TelebirrClient(CommonHTTPClient):
             raw_request = raw_request + key + "=" + value + "&"
 
         raw_request = raw_request + "sign=" + sign_req(maps)
-        raw_request = raw_request + "&version=1.0&trade_type=Checkout&use_notice_key=false&language=en"
+        raw_request = raw_request + "&version=1.0&trade_type=WebCheckout&use_notice_key=false&language=en"
 
         return self.web_url + raw_request
