@@ -5,10 +5,16 @@ from datetime import datetime
 from datetime import timedelta
 from typing import Optional
 from typing import Union
+from uuid import uuid4
 
 import bcrypt
 import jwt
+import secrets
+import hashlib
+import hmac
+import base64
 from fastapi import APIRouter
+from fastapi import Cookie
 from fastapi import Depends
 from fastapi import Request
 from fastapi import status
@@ -24,6 +30,7 @@ from src.core.email_utils import send_email
 from src.core.exceptions import CustomHTTPException
 from src.middlewares.auth_user import auth_user
 from src.middlewares.auth_user import get_user_by_type
+from src.clients import dynamodb
 from src.model.business_developer import BusinessDeveloper
 from src.model.driver import Driver
 from src.model.shipper import Shipper
@@ -36,7 +43,9 @@ from src.schemas.auth import LoginCodeReq
 from src.schemas.auth import LoginReq
 from src.schemas.auth import LoginRespMobile
 from src.schemas.auth import LoginRespWeb
+from src.schemas.auth import RefreshReq
 from src.schemas.auth import VerificationCodeReq
+from src.core.app_logging import logger
 
 router = APIRouter(
     prefix="/auth",
@@ -113,56 +122,132 @@ def create_access_token(data: dict[str, str | datetime], expires_delta: Optional
     return encoded_jwt
 
 
+def generate_refresh_token() -> str:
+    return secrets.token_urlsafe(64)
+
+
+def hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def sign_token(token: str) -> str:
+    signature = (
+        base64.b64encode(
+            hmac.new(
+                CONFIG.TOKEN_SECRET.encode("utf-8"),
+                msg=token.encode("utf-8"),
+                digestmod=hashlib.sha256,
+            ).digest()
+        )
+        .decode()
+        .rstrip("=")
+    )
+    return f"s:{token}.{signature}"
+
+
+def verify_signed_token(signed_token: str) -> str:
+    if not signed_token.startswith("s:"):
+        raise ValueError("Invalid token format")
+    try:
+        token, signature = signed_token[2:].rsplit(".", 1)
+    except ValueError as exc:
+        raise ValueError("Invalid token format") from exc
+    expected_signature = (
+        base64.b64encode(
+            hmac.new(
+                CONFIG.TOKEN_SECRET.encode("utf-8"),
+                msg=token.encode("utf-8"),
+                digestmod=hashlib.sha256,
+            ).digest()
+        )
+        .decode()
+        .rstrip("=")
+    )
+    if not hmac.compare_digest(signature, expected_signature):
+        raise ValueError("Invalid token signature")
+    return token
+
+
 def response_with_login(
     user: Union[Shipper, Driver, Transporter, BusinessDeveloper], req: Request, user_type: UserType
 ) -> CustomORJSONResponse:
-    user_agent = req.headers.get("User-Agent", "").lower()
+    user_agent = req.headers.get("User-Agent", "")
 
-    if "mobile" in user_agent:
-        access_token = create_access_token(
-            data={
-                "sub": str(user.id),
-                "user_type": user_type.value,
-                "email": user.company_email if isinstance(user, Transporter) else user.email,
-            },
-            expires_delta=timedelta(minutes=15),
-        )
+    access_token = create_access_token(
+        data={
+            "sub": str(user.id),
+            "user_type": user_type.value,
+            "email": user.company_email if isinstance(user, Transporter) else user.email,
+        },
+        expires_delta=timedelta(minutes=15),
+    )
+    device_id = req.cookies.get("deviceId")
+    if not device_id:
+        device_id = str(uuid4())
+    partition_key = f"{user_type.value}#{user.id}"
 
+    raw_refresh = generate_refresh_token()
+    refresh_token_id = str(uuid4())
+    expire = now_utc() + timedelta(days=7)
+    token_hash = hash_token(raw_refresh)
+
+    dynamodb.client().put_item(
+        partition_key,
+        device_id,
+        {
+            "refresh_token_id": refresh_token_id,
+            "token_hash": token_hash,
+            "expires_at": int(expire.timestamp()),
+            "created_at": int(now_utc().timestamp()),
+            "ip_address": req.client.host if req.client else "",
+            "user_agent": user_agent,
+            "email": user.company_email if isinstance(user, Transporter) else user.email,
+        },
+    )
+
+    if "mobile" in user_agent.lower():
         return CustomORJSONResponse(
-            model=LoginRespMobile(id=user.id, user_type=user_type, access_token=access_token),
+            model=LoginRespMobile(
+                id=user.id,
+                user_type=user_type,
+                access_token=access_token,
+                secondary_token=sign_token(raw_refresh),
+                device_id=device_id,
+            ),
             code=status.HTTP_200_OK,
             msg="Login Successful",
         )
 
-    else:
-        access_token = create_access_token(
-            data={
-                "sub": str(user.id),
-                "user_type": user_type.value,
-                "email": user.company_email if isinstance(user, Transporter) else user.email,
-            },
-            expires_delta=timedelta(minutes=15),
-        )
+    response = CustomORJSONResponse(
+        model=LoginRespWeb(id=user.id, user_type=user_type, access_token=access_token),
+        code=status.HTTP_200_OK,
+        msg="Login Successful",
+    )
 
-        response = CustomORJSONResponse(
-            model=LoginRespWeb(id=user.id, user_type=user_type),
-            code=status.HTTP_200_OK,
-            msg="Login Successful",
-        )
+    response.set_cookie(
+        key="deviceId",
+        value=device_id,
+        httponly=True,
+        max_age=365 * 24 * 60 * 60,
+        secure=not CONFIG.INSECURE_COOKIE_INSECURE,
+        samesite="strict",
+        domain=CONFIG.COOKIE_DOMAIN,
+        path="/",
+    )
 
-        response.set_cookie(
-            key="webToken",
-            value=access_token,
-            httponly=True,
-            max_age=15 * 60,
-            expires=15 * 60,
-            secure=not CONFIG.INSECURE_COOKIE_INSECURE,
-            samesite="strict",
-            domain=CONFIG.COOKIE_DOMAIN,
-            path="/",
-        )
+    response.set_cookie(
+        key="secondaryToken",
+        value=sign_token(raw_refresh),
+        httponly=True,
+        max_age=7 * 24 * 60 * 60,
+        expires=7 * 24 * 60 * 60,
+        secure=not CONFIG.INSECURE_COOKIE_INSECURE,
+        samesite="strict",
+        domain=CONFIG.COOKIE_DOMAIN,
+        path="/",
+    )
 
-        return response
+    return response
 
 
 @router.post("/login")
@@ -224,6 +309,116 @@ def login_with_code(
     return response_with_login(user, req, login_req.user_type)
 
 
+@router.post("/refresh")
+def refresh_tokens(
+    req: Request,
+    refresh_req: Optional[RefreshReq] = None,
+    secondary_token: Optional[str] = Cookie(alias="secondaryToken", default=None),
+    device_id: Optional[str] = Cookie(alias="deviceId", default=None),
+) -> CustomORJSONResponse:
+    signed_token = secondary_token or (refresh_req.secondary_token if refresh_req else None)
+    if not signed_token:
+        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Missing secondary token")
+
+    try:
+        token = verify_signed_token(signed_token)
+    except Exception:
+        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid token")
+
+    partition_key = f"{refresh_req.user_type.value}#{refresh_req.id}"
+    try:
+        item = dynamodb.client().get_item(partition_key, device_id)
+    except:
+        logger.exception(
+            "no item found",
+            extra=dict(device_id=device_id, user_type=refresh_req.user_type.value, user_id=refresh_req.id),
+        )
+        raise CustomHTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, msg="No valid secondary tokne found, please login again"
+        )
+
+    stored_hash = item.get("token_hash", {}).get("S")
+    if stored_hash != hash_token(token):
+        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid token")
+
+    expires_at = int(item.get("expires_at", {}).get("N", "0"))
+    if expires_at < int(now_utc().timestamp()):
+        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Token expired")
+
+    stored_ip = item.get("ip_address", {}).get("S")
+    stored_ua = item.get("user_agent", {}).get("S")
+    if stored_ip and req.client and stored_ip != req.client.host:
+        logger.info("ip changed", extra=dict(stored_ip=stored_ip, access_ip=req.client.host))
+    if stored_ua and stored_ua != req.headers.get("User-Agent", ""):
+        logger.info(
+            "user agent different", extra=dict(stored_ua=stored_ua, access_ua=req.headers.get("User-Agent", ""))
+        )
+
+    email = item.get("email", {}).get("S")
+    if not email:
+        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid token")
+
+    new_token = generate_refresh_token()
+    new_token_hash = hash_token(new_token)
+    new_token_id = str(uuid4())
+    expire = now_utc() + timedelta(days=7)
+
+    dynamodb.client().update_item(
+        partition_key,
+        device_id,
+        {
+            "refresh_token_id": new_token_id,
+            "token_hash": new_token_hash,
+            "expires_at": int(expire.timestamp()),
+            "created_at": int(now_utc().timestamp()),
+            "ip_address": req.client.host if req.client else "",
+            "user_agent": req.headers.get("User-Agent", ""),
+            "email": email,
+        },
+    )
+
+    access_token = create_access_token(
+        {
+            "sub": str(refresh_req.id),
+            "user_type": refresh_req.user_type.value,
+            "email": email,
+        },
+        expires_delta=timedelta(minutes=15),
+    )
+    signed_token = sign_token(new_token)
+    if secondary_token:
+        response = CustomORJSONResponse(
+            model=LoginRespWeb(id=refresh_req.id, user_type=refresh_req.user_type, access_token=access_token),
+            code=status.HTTP_200_OK,
+            msg="Token refreshed",
+        )
+
+        response.set_cookie(
+            key="secondaryToken",
+            value=signed_token,
+            httponly=True,
+            max_age=7 * 24 * 60 * 60,
+            expires=7 * 24 * 60 * 60,
+            secure=not CONFIG.INSECURE_COOKIE_INSECURE,
+            samesite="strict",
+            domain=CONFIG.COOKIE_DOMAIN,
+            path="/",
+        )
+        return response
+
+    return CustomORJSONResponse(
+        model=LoginRespMobile(
+            id=refresh_req.id,
+            user_type=refresh_req.user_type,
+            access_token=access_token,
+            secondary_token=signed_token,
+            device_id=device_id,
+        ),
+        code=status.HTTP_200_OK,
+        msg="Token refreshed",
+    )
+
+
 @router.put("/changePassword")
 def change_password(change_pass_req: ChangePassReq, sess: Session = Depends(get_session)) -> CustomORJSONResponse:
     user = get_user_by_type(change_pass_req.user_type, change_pass_req.email, sess)
@@ -242,22 +437,28 @@ def change_password(change_pass_req: ChangePassReq, sess: Session = Depends(get_
 
 @router.post("/logout")
 def logout(
-    sess: Session = Depends(get_session),
-    auth_user: Union[Shipper, Driver, Transporter, BusinessDeveloper] = Depends(auth_user),
+    refresh_req: Optional[RefreshReq] = None,
+    device_id: Optional[str] = Cookie(alias="deviceId", default=None),
+    secondary_token: Optional[str] = Cookie(alias="secondaryToken", default=None),
 ) -> CustomORJSONResponse:
+    partition_key = f"{refresh_req.user_type.value}#{refresh_req.id}"
+    try:
+        dynamodb.client().delete_item(partition_key, device_id)
+    except Exception:
+        pass
+
     response = CustomORJSONResponse(code=status.HTTP_200_OK, msg="Logout success")
     response.set_cookie(
-        key="webToken",
+        key="secondaryToken",
         value="",
-        expires=None,
+        expires=0,
+        max_age=0,
+        httponly=True,
         secure=not CONFIG.INSECURE_COOKIE_INSECURE,
         samesite="strict",
-        domain=CONFIG.COOKIE_DOMAIN,  # need to be updated for production
+        domain=CONFIG.COOKIE_DOMAIN,
         path="/",
     )
-
-    sess.flush()
-
     return response
 
 

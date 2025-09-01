@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-# from typing import Optional
+from typing import Optional
 from typing import Union
 from uuid import UUID
 
@@ -68,7 +68,15 @@ class VerifyAccountReq(CommonBaseModel):
 class LoginRespWeb(CommonBaseModel):
     id: Union[UUID, int]
     user_type: UserType
+    access_token: str
 
 
 class LoginRespMobile(LoginRespWeb):
-    access_token: str
+    secondary_token: str
+    device_id: str
+
+
+class RefreshReq(CommonBaseModel):
+    secondary_token: Optional[str] = None
+    id: Union[UUID, int]
+    user_type: UserType
