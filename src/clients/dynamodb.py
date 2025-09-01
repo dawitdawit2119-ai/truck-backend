@@ -4,6 +4,7 @@ from typing import Any
 from typing import Optional
 
 import boto3
+from boto3.dynamodb.conditions import Key
 from boto3.dynamodb.types import TypeSerializer
 
 from src.core.app_logging import logger
@@ -43,6 +44,14 @@ class DynamoDBClient:
     def delete_item(self, hash_key: str, range_key: str) -> None:
         key = self._serialize_key(hash_key, range_key)
         self.client.delete_item(TableName=self.table_name, Key=key)
+
+    def delete_by_hash_key(self, hash_key: str) -> None:
+        resp = self.client.query(TableName=self.table_name, KeyConditionExpression=Key("pk").eq(hash_key))
+
+        for item in resp["Items"]:
+            range_key = item[RANGE_KEY]["S"]
+            key = self._serialize_key(hash_key, range_key)
+            self.client.delete_item(TableName=self.table_name, Key=key)
 
     def put_item(self, hash_key: str, range_key: str, attributes: dict[str, Any]) -> None:
         item = self._serialize_key(hash_key, range_key)
