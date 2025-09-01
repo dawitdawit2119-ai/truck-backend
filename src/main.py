@@ -128,7 +128,19 @@ app.include_router(telebirr.callback_router)
 
 @app.get("/openapi.json", tags=["ducks"], include_in_schema=False)
 def openapi(username: str = Depends(basic_auth(CONFIG.SWAGGER_USERNAME, CONFIG.SWAGGER_PASSWORD))) -> dict[str, Any]:
-    return get_openapi(title="FastAPI", version="0.1.0", routes=app.routes)
+    openapi_schema = get_openapi(
+        title="FastAPI",
+        version="0.1.0",
+        routes=app.routes,
+    )
+    openapi_schema.setdefault("components", {}).setdefault("securitySchemes", {})
+    openapi_schema["components"]["securitySchemes"]["bearerAuth"] = {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+    }
+    openapi_schema["security"] = [{"bearerAuth": []}]
+    return openapi_schema
 
 
 @app.get("/healthcheck")

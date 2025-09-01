@@ -13,7 +13,6 @@ from src.middlewares.auth_user import auth_shipper
 from src.model.shipper import Shipper
 from src.routers.responses import CustomORJSONResponse
 from src.schemas.telebirr import TelebirrOrderCreate
-from src.schemas.telebirr import TelebirrOrderResp
 
 router = APIRouter(prefix="/telebirr", tags=["telebirr"])
 
@@ -22,11 +21,11 @@ router = APIRouter(prefix="/telebirr", tags=["telebirr"])
 def create_order(
     order_create: TelebirrOrderCreate,
     auth_user: Shipper = Depends(auth_shipper),
-) -> CustomORJSONResponse:
+) -> str:
     client = TelebirrClient()
     raw_request = client.create_order(title=order_create.title, amount=order_create.amount)
 
-    return CustomORJSONResponse(TelebirrOrderResp(raw_request=raw_request))
+    return raw_request
 
 
 callback_router = APIRouter(prefix="/external/telebirr", tags=["telebirr"])

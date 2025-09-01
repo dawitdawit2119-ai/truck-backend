@@ -4,7 +4,6 @@ from typing import Optional
 from typing import Union
 
 import jwt
-from fastapi import Cookie
 from fastapi import Depends
 from fastapi import Header
 from fastapi import status
@@ -38,19 +37,18 @@ def get_user_by_type(
 
 def auth_user(
     sess: Session = Depends(get_session),
-    access_token: Optional[str] = Cookie(alias="webToken", default=None),
+    # secondary_token: Optional[str] = Cookie(alias="secondaryToken", default=None),
     authorization: Optional[str] = Header(None),
 ) -> Union[Shipper, Driver, Transporter, BusinessDeveloper]:
-    if not access_token:
-        if authorization:
-            parts = authorization.split(" ")
-            if len(parts) == 2 and parts[0].lower() == "bearer":
-                access_token = parts[1]
-            else:
-                raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid token")
+    if not authorization:
+        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Missing access token")
 
-        else:
-            raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Missing AccessToken")
+    parts = authorization.split(" ")
+    if len(parts) == 2 and parts[0].lower() == "bearer":
+        access_token = parts[1]
+    else:
+        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid token")
+
     try:
         payload = jwt.decode(access_token, CONFIG.TOKEN_SECRET, algorithms=["HS256"])
         id = payload.get("sub")
