@@ -1,6 +1,10 @@
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
 import random
+import secrets
 from datetime import datetime
 from datetime import timedelta
 from typing import Optional
@@ -9,10 +13,6 @@ from uuid import uuid4
 
 import bcrypt
 import jwt
-import secrets
-import hashlib
-import hmac
-import base64
 from fastapi import APIRouter
 from fastapi import Cookie
 from fastapi import Depends
@@ -21,16 +21,16 @@ from fastapi import status
 from pydantic import EmailStr
 from sqlalchemy.orm import Session
 
+from src.clients import dynamodb
 from src.constants import UserType
 from src.constants import VerificationCodeType
+from src.core.app_logging import logger
 from src.core.config import CONFIG
 from src.core.db import get_session
 from src.core.dt import now_utc
 from src.core.email_utils import send_email
 from src.core.exceptions import CustomHTTPException
-from src.middlewares.auth_user import auth_user
 from src.middlewares.auth_user import get_user_by_type
-from src.clients import dynamodb
 from src.model.business_developer import BusinessDeveloper
 from src.model.driver import Driver
 from src.model.shipper import Shipper
@@ -43,9 +43,9 @@ from src.schemas.auth import LoginCodeReq
 from src.schemas.auth import LoginReq
 from src.schemas.auth import LoginRespMobile
 from src.schemas.auth import LoginRespWeb
+from src.schemas.auth import LogoutReq
 from src.schemas.auth import RefreshReq
 from src.schemas.auth import VerificationCodeReq
-from src.core.app_logging import logger
 
 router = APIRouter(
     prefix="/auth",
@@ -312,23 +312,26 @@ def login_with_code(
 @router.post("/refresh")
 def refresh_tokens(
     req: Request,
-    refresh_req: Optional[RefreshReq] = None,
+    refresh_req: RefreshReq,
     secondary_token: Optional[str] = Cookie(alias="secondaryToken", default=None),
     device_id: Optional[str] = Cookie(alias="deviceId", default=None),
 ) -> CustomORJSONResponse:
     signed_token = secondary_token or (refresh_req.secondary_token if refresh_req else None)
     if not signed_token:
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Missing secondary token")
-
     try:
         token = verify_signed_token(signed_token)
     except Exception:
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid token")
-
+    device_id = device_id or refresh_req.device_id
     partition_key = f"{refresh_req.user_type.value}#{refresh_req.id}"
+    if not device_id:
+        raise CustomHTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, msg="No device associated, please login again"
+        )
     try:
         item = dynamodb.client().get_item(partition_key, device_id)
-    except:
+    except Exception:
         logger.exception(
             "no item found",
             extra=dict(device_id=device_id, user_type=refresh_req.user_type.value, user_id=refresh_req.id),
@@ -337,16 +340,16 @@ def refresh_tokens(
             status_code=status.HTTP_404_NOT_FOUND, msg="No valid secondary tokne found, please login again"
         )
 
-    stored_hash = item.get("token_hash", {}).get("S")
+    stored_hash = item.get("token_hash", {}).get("S")  # type: ignore [union-attr]
     if stored_hash != hash_token(token):
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid token")
 
-    expires_at = int(item.get("expires_at", {}).get("N", "0"))
+    expires_at = int(item.get("expires_at", {}).get("N", "0"))  # type: ignore [union-attr]
     if expires_at < int(now_utc().timestamp()):
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Token expired")
 
-    stored_ip = item.get("ip_address", {}).get("S")
-    stored_ua = item.get("user_agent", {}).get("S")
+    stored_ip = item.get("ip_address", {}).get("S")  # type: ignore [union-attr]
+    stored_ua = item.get("user_agent", {}).get("S")  # type: ignore [union-attr]
     if stored_ip and req.client and stored_ip != req.client.host:
         logger.info("ip changed", extra=dict(stored_ip=stored_ip, access_ip=req.client.host))
     if stored_ua and stored_ua != req.headers.get("User-Agent", ""):
@@ -354,7 +357,7 @@ def refresh_tokens(
             "user agent different", extra=dict(stored_ua=stored_ua, access_ua=req.headers.get("User-Agent", ""))
         )
 
-    email = item.get("email", {}).get("S")
+    email = item.get("email", {}).get("S")  # type: ignore [union-attr]
     if not email:
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid token")
 
@@ -437,16 +440,16 @@ def change_password(change_pass_req: ChangePassReq, sess: Session = Depends(get_
 
 @router.post("/logout")
 def logout(
-    refresh_req: Optional[RefreshReq] = None,
+    logout_req: LogoutReq,
     device_id: Optional[str] = Cookie(alias="deviceId", default=None),
-    secondary_token: Optional[str] = Cookie(alias="secondaryToken", default=None),
+    # secondary_token: Optional[str] = Cookie(alias="secondaryToken", default=None),
 ) -> CustomORJSONResponse:
-    partition_key = f"{refresh_req.user_type.value}#{refresh_req.id}"
+    partition_key = f"{logout_req.user_type.value}#{logout_req.id}"
+    device_id = device_id or logout_req.device_id
     try:
-        dynamodb.client().delete_item(partition_key, device_id)
+        dynamodb.client().delete_item(partition_key, device_id)  # type: ignore [arg-type]
     except Exception:
         pass
-
     response = CustomORJSONResponse(code=status.HTTP_200_OK, msg="Logout success")
     response.set_cookie(
         key="secondaryToken",
