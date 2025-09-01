@@ -80,3 +80,11 @@ class RefreshReq(CommonBaseModel):
     secondary_token: Optional[str] = None
     id: Union[UUID, int]
     user_type: UserType
+    device_id: Optional[str] = None
+
+
+class LogoutReq(CommonBaseModel):
+    secondary_token: Optional[str] = None
+    id: Union[UUID, int]
+    user_type: UserType
+    device_id: Optional[str] = None
