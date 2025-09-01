@@ -353,8 +353,8 @@ def refresh_tokens(
     if stored_ip and req.client and stored_ip != req.client.host:
         logger.info("ip changed", extra=dict(stored_ip=stored_ip, access_ip=req.client.host))
     if stored_ua and stored_ua != req.headers.get("User-Agent", ""):
-        logger.info(
-            "user agent different", extra=dict(stored_ua=stored_ua, access_ua=req.headers.get("User-Agent", ""))
+        logger.warning(
+            "user agent changed", extra=dict(stored_ua=stored_ua, access_ua=req.headers.get("User-Agent", ""))
         )
 
     email = item.get("email", {}).get("S")  # type: ignore [union-attr]
