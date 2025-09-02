@@ -6,13 +6,16 @@ from typing import Union
 import jwt
 from fastapi import Cookie
 from fastapi import Depends
+from fastapi import Request
 from fastapi import status
 from sqlalchemy.orm import Session
 
+from src.clients import dynamodb
 from src.constants import UserType
-from src.core.config import CONFIG
+from src.core.config import CONFIG, Env
 from src.core.db import get_session
 from src.core.exceptions import CustomHTTPException
+from src.core.security import hash_token
 from src.model.business_developer import BusinessDeveloper
 from src.model.driver import Driver
 from src.model.shipper import Shipper
@@ -36,26 +39,22 @@ def get_user_by_type(
 
 
 def auth_user(
+    req: Request,
     sess: Session = Depends(get_session),
-    # secondary_token: Optional[str] = Cookie(alias="secondaryToken", default=None),
     web_token: Optional[str] = Cookie(alias="webToken", default=None),
-    # authorization: Optional[str] = Header(None),
+    device_id: Optional[str] = Cookie(alias="deviceId", default=None),
 ) -> Union[Shipper, Driver, Transporter, BusinessDeveloper]:
     # if not authorization:
     #     raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Missing access token")
     if not web_token:
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Missing access token")
-    # parts = authorization.split(" ")
-    # if len(parts) == 2 and parts[0].lower() == "bearer":
-    #     access_token = parts[1]
-    # else:
-    #     raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid token")
 
     try:
         payload = jwt.decode(web_token, CONFIG.TOKEN_SECRET, algorithms=["HS256"])
         id = payload.get("sub")
         user_type = UserType(payload.get("user_type")) if payload.get("user_type") else payload.get("user_type")
         email = payload.get("email")
+        jti = payload.get("jti")
         if id is None:
             raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid token")
         auth_user = get_user_by_type(user_type, email, sess)
@@ -65,6 +64,30 @@ def auth_user(
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Token expired")
     except jwt.InvalidTokenError:
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid token")
+
+    if not jti and (device_id or CONFIG.ENV is not Env.LOCAL_TEST):
+        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid token")
+
+    if device_id:
+        partition_key = f"{user_type.value}#{auth_user.id}"  # type: ignore [union-attr]
+        try:
+            item = dynamodb.client().get_item(partition_key, device_id)
+        except Exception:
+            item = None
+        if not item:
+            if CONFIG.ENV is not Env.LOCAL_TEST:
+                raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid session")
+            return auth_user
+        stored_hash = item.get("access_jti_hash", {}).get("S")  # type: ignore [union-attr]
+        if jti and stored_hash != hash_token(jti):
+            raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Token revoked")
+        stored_ip = item.get("ip_address", {}).get("S")  # type: ignore [union-attr]
+        stored_ua = item.get("user_agent", {}).get("S")  # type: ignore [union-attr]
+        current_ip = req.client.host if req.client else ""
+        current_ua = req.headers.get("User-Agent", "")
+        if (stored_ip and stored_ip != current_ip) or (stored_ua and stored_ua != current_ua):
+            dynamodb.client().delete_item(partition_key, device_id)
+            raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Suspicious activity detected")
 
     return auth_user
 

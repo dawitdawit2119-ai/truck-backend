@@ -37,6 +37,7 @@ from src.model.shipper import Shipper
 from src.model.transporter import Transporter
 from src.model.verification_code import VerificationCode
 from src.routers.responses import CustomORJSONResponse
+from src.core.security import hash_token
 from src.schemas.auth import ChangePassReq
 from src.schemas.auth import ForgetPassReq
 from src.schemas.auth import LoginCodeReq
@@ -125,10 +126,6 @@ def generate_refresh_token() -> str:
     return secrets.token_urlsafe(64)
 
 
-def hash_token(token: str) -> str:
-    return hashlib.sha256(token.encode("utf-8")).hexdigest()
-
-
 def sign_token(token: str) -> str:
     signature = (
         base64.b64encode(
@@ -172,11 +169,13 @@ def response_with_login(
 ) -> CustomORJSONResponse:
     user_agent = req.headers.get("User-Agent", "")
 
+    access_jti = str(uuid4())
     access_token = create_access_token(
         data={
             "sub": str(user.id),
             "user_type": user_type.value,
             "email": user.company_email if isinstance(user, Transporter) else user.email,
+            "jti": access_jti,
         },
         expires_delta=timedelta(minutes=15),
     )
@@ -196,6 +195,7 @@ def response_with_login(
         {
             "refresh_token_id": refresh_token_id,
             "token_hash": token_hash,
+            "access_jti_hash": hash_token(access_jti),
             "expires_at": int(expire.timestamp()),
             "created_at": int(now_utc().timestamp()),
             "ip_address": req.client.host if req.client else "",
@@ -363,12 +363,38 @@ def refresh_tokens(
 
     stored_ip = item.get("ip_address", {}).get("S")  # type: ignore [union-attr]
     stored_ua = item.get("user_agent", {}).get("S")  # type: ignore [union-attr]
-    if stored_ip and req.client and stored_ip != req.client.host:
-        logger.info("ip changed", extra=dict(stored_ip=stored_ip, access_ip=req.client.host))
-    if stored_ua and stored_ua != req.headers.get("User-Agent", ""):
+    current_ip = req.client.host if req.client else ""
+    current_ua = req.headers.get("User-Agent", "")
+    if (stored_ip and stored_ip != current_ip) or (stored_ua and stored_ua != current_ua):
         logger.warning(
-            "user agent changed", extra=dict(stored_ua=stored_ua, access_ua=req.headers.get("User-Agent", ""))
+            "suspicious refresh attempt",
+            extra=dict(stored_ip=stored_ip, access_ip=current_ip, stored_ua=stored_ua, access_ua=current_ua),
         )
+        dynamodb.client().delete_item(partition_key, device_id)
+        response = CustomORJSONResponse(code=status.HTTP_401_UNAUTHORIZED, msg="Suspicious activity detected")
+        response.set_cookie(
+            key="webToken",
+            value="",
+            expires=0,
+            max_age=0,
+            httponly=True,
+            secure=not CONFIG.INSECURE_COOKIE_INSECURE,
+            samesite="strict",
+            domain=CONFIG.COOKIE_DOMAIN,
+            path="/",
+        )
+        response.set_cookie(
+            key="secondaryToken",
+            value="",
+            expires=0,
+            max_age=0,
+            httponly=True,
+            secure=not CONFIG.INSECURE_COOKIE_INSECURE,
+            samesite="strict",
+            domain=CONFIG.COOKIE_DOMAIN,
+            path="/",
+        )
+        return response
 
     email = item.get("email", {}).get("S")  # type: ignore [union-attr]
     if not email:
@@ -377,6 +403,7 @@ def refresh_tokens(
     new_token = generate_refresh_token()
     new_token_hash = hash_token(new_token)
     new_token_id = str(uuid4())
+    access_jti = str(uuid4())
     expire = now_utc() + timedelta(hours=25)
 
     dynamodb.client().update_item(
@@ -385,10 +412,11 @@ def refresh_tokens(
         {
             "refresh_token_id": new_token_id,
             "token_hash": new_token_hash,
+            "access_jti_hash": hash_token(access_jti),
             "expires_at": int(expire.timestamp()),
             "created_at": int(now_utc().timestamp()),
-            "ip_address": req.client.host if req.client else "",
-            "user_agent": req.headers.get("User-Agent", ""),
+            "ip_address": current_ip,
+            "user_agent": current_ua,
             "email": email,
         },
     )
@@ -398,6 +426,7 @@ def refresh_tokens(
             "sub": str(refresh_req.id),
             "user_type": refresh_req.user_type.value,
             "email": email,
+            "jti": access_jti,
         },
         expires_delta=timedelta(minutes=15),
     )
