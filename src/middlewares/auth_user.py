@@ -84,9 +84,9 @@ def auth_user(
     stored_ua = item.get("user_agent", {}).get("S")  # type: ignore [union-attr]
     current_ip = req.client.host if req.client else ""
     current_ua = req.headers.get("User-Agent", "")
-    if (stored_ip and stored_ip != current_ip) or (stored_ua and stored_ua != current_ua):
+    if (stored_ip and stored_ip != current_ip) and (stored_ua and stored_ua != current_ua):
         dynamodb.client().delete_item(partition_key, device_id)
-        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Suspicious activity detected")
+        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Please login again")
 
     return auth_user
 
