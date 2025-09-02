@@ -250,7 +250,7 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
           "wafv2:DisassociateWebACL",
           "wafv2:ListTagsForResource"
         ]
-        Resource = "*"
+        Resource = aws_wafv2_web_acl.api.arn
       },
 
       {
