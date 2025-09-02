@@ -4,9 +4,9 @@ from fastapi.testclient import TestClient
 
 from src.clients import dynamodb
 from src.constants import UserType
+from src.core.security import hash_token
 from src.main import app
 from src.routers.auth import sign_token
-from src.core.security import hash_token
 
 
 class _FakeDynamo:

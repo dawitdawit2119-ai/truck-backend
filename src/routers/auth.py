@@ -30,6 +30,7 @@ from src.core.db import get_session
 from src.core.dt import now_utc
 from src.core.email_utils import send_email
 from src.core.exceptions import CustomHTTPException
+from src.core.security import hash_token
 from src.middlewares.auth_user import get_user_by_type
 from src.model.business_developer import BusinessDeveloper
 from src.model.driver import Driver
@@ -37,7 +38,6 @@ from src.model.shipper import Shipper
 from src.model.transporter import Transporter
 from src.model.verification_code import VerificationCode
 from src.routers.responses import CustomORJSONResponse
-from src.core.security import hash_token
 from src.schemas.auth import ChangePassReq
 from src.schemas.auth import ForgetPassReq
 from src.schemas.auth import LoginCodeReq
@@ -352,17 +352,17 @@ def refresh_tokens(
             status_code=status.HTTP_404_NOT_FOUND, msg="No valid secondary token found, please login again"
         )
 
-    stored_hash = item.get("token_hash", {}).get("S")  # type: ignore [union-attr]
+    stored_hash = item.get("token_hash", {}).get("S")
 
     if stored_hash != hash_token(token):
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid token")
 
-    expires_at = int(item.get("expires_at", {}).get("N", "0"))  # type: ignore [union-attr]
+    expires_at = int(item.get("expires_at", {}).get("N", "0"))
     if expires_at < int(now_utc().timestamp()):
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Token expired")
 
-    stored_ip = item.get("ip_address", {}).get("S")  # type: ignore [union-attr]
-    stored_ua = item.get("user_agent", {}).get("S")  # type: ignore [union-attr]
+    stored_ip = item.get("ip_address", {}).get("S")
+    stored_ua = item.get("user_agent", {}).get("S")
     current_ip = req.client.host if req.client else ""
     current_ua = req.headers.get("User-Agent", "")
     if (stored_ip and stored_ip != current_ip) and (stored_ua and stored_ua != current_ua):
@@ -396,7 +396,7 @@ def refresh_tokens(
         )
         return response
 
-    email = item.get("email", {}).get("S")  # type: ignore [union-attr]
+    email = item.get("email", {}).get("S")
     if not email:
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid token")
 

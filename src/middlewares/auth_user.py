@@ -12,7 +12,9 @@ from sqlalchemy.orm import Session
 
 from src.clients import dynamodb
 from src.constants import UserType
-from src.core.config import CONFIG, Env
+from src.core.app_logging import logger
+from src.core.config import CONFIG
+from src.core.config import Env
 from src.core.db import get_session
 from src.core.exceptions import CustomHTTPException
 from src.core.security import hash_token
@@ -68,7 +70,7 @@ def auth_user(
     if not jti and (device_id or CONFIG.ENV is not Env.LOCAL_TEST):
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid token")
 
-    partition_key = f"{user_type.value}#{auth_user.id}"  # type: ignore [union-attr]
+    partition_key = f"{user_type.value}#{auth_user.id}"
     try:
         item = dynamodb.client().get_item(partition_key, device_id)
     except Exception:
@@ -77,14 +79,25 @@ def auth_user(
         if CONFIG.ENV is not Env.LOCAL_TEST:
             raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid session")
         return auth_user
-    stored_hash = item.get("access_jti_hash", {}).get("S")  # type: ignore [union-attr]
+    stored_hash = item.get("access_jti_hash", {}).get("S")
     if jti and stored_hash != hash_token(jti):
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Token revoked")
-    stored_ip = item.get("ip_address", {}).get("S")  # type: ignore [union-attr]
-    stored_ua = item.get("user_agent", {}).get("S")  # type: ignore [union-attr]
+    stored_ip = item.get("ip_address", {}).get("S")
+    stored_ua = item.get("user_agent", {}).get("S")
     current_ip = req.client.host if req.client else ""
     current_ua = req.headers.get("User-Agent", "")
     if (stored_ip and stored_ip != current_ip) and (stored_ua and stored_ua != current_ua):
+        logger.warning(
+            "suspicious activity",
+            extra=dict(
+                stored_ip=stored_ip,
+                access_ip=current_ip,
+                stored_ua=stored_ua,
+                access_ua=current_ua,
+                auth_id=auth_user.id,
+                user_type=user_type.value,
+            ),
+        )
         dynamodb.client().delete_item(partition_key, device_id)
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Please login again")
 
