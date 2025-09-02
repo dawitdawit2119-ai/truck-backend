@@ -341,15 +341,15 @@ def refresh_tokens(
         raise CustomHTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, msg="No device associated, please login again"
         )
-    try:
-        item = dynamodb.client().get_item(partition_key, device_id)
-    except Exception:
-        logger.exception(
+
+    item = dynamodb.client().get_item(partition_key, device_id)
+    if not item:
+        logger.error(
             "no item found",
             extra=dict(device_id=device_id, user_type=refresh_req.user_type.value, user_id=refresh_req.id),
         )
         raise CustomHTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, msg="No valid secondary tokne found, please login again"
+            status_code=status.HTTP_404_NOT_FOUND, msg="No valid secondary token found, please login again"
         )
 
     stored_hash = item.get("token_hash", {}).get("S")  # type: ignore [union-attr]
@@ -365,13 +365,13 @@ def refresh_tokens(
     stored_ua = item.get("user_agent", {}).get("S")  # type: ignore [union-attr]
     current_ip = req.client.host if req.client else ""
     current_ua = req.headers.get("User-Agent", "")
-    if (stored_ip and stored_ip != current_ip) or (stored_ua and stored_ua != current_ua):
+    if (stored_ip and stored_ip != current_ip) and (stored_ua and stored_ua != current_ua):
         logger.warning(
             "suspicious refresh attempt",
             extra=dict(stored_ip=stored_ip, access_ip=current_ip, stored_ua=stored_ua, access_ua=current_ua),
         )
         dynamodb.client().delete_item(partition_key, device_id)
-        response = CustomORJSONResponse(code=status.HTTP_401_UNAUTHORIZED, msg="Suspicious activity detected")
+        response = CustomORJSONResponse(code=status.HTTP_401_UNAUTHORIZED, msg="Please login again")
         response.set_cookie(
             key="webToken",
             value="",

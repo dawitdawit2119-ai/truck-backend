@@ -42,7 +42,7 @@ def auth_user(
     req: Request,
     sess: Session = Depends(get_session),
     web_token: Optional[str] = Cookie(alias="webToken", default=None),
-    device_id: Optional[str] = Cookie(alias="deviceId", default=None),
+    device_id: str = Cookie(alias="deviceId"),
 ) -> Union[Shipper, Driver, Transporter, BusinessDeveloper]:
     # if not authorization:
     #     raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Missing access token")
@@ -68,26 +68,25 @@ def auth_user(
     if not jti and (device_id or CONFIG.ENV is not Env.LOCAL_TEST):
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid token")
 
-    if device_id:
-        partition_key = f"{user_type.value}#{auth_user.id}"  # type: ignore [union-attr]
-        try:
-            item = dynamodb.client().get_item(partition_key, device_id)
-        except Exception:
-            item = None
-        if not item:
-            if CONFIG.ENV is not Env.LOCAL_TEST:
-                raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid session")
-            return auth_user
-        stored_hash = item.get("access_jti_hash", {}).get("S")  # type: ignore [union-attr]
-        if jti and stored_hash != hash_token(jti):
-            raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Token revoked")
-        stored_ip = item.get("ip_address", {}).get("S")  # type: ignore [union-attr]
-        stored_ua = item.get("user_agent", {}).get("S")  # type: ignore [union-attr]
-        current_ip = req.client.host if req.client else ""
-        current_ua = req.headers.get("User-Agent", "")
-        if (stored_ip and stored_ip != current_ip) or (stored_ua and stored_ua != current_ua):
-            dynamodb.client().delete_item(partition_key, device_id)
-            raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Suspicious activity detected")
+    partition_key = f"{user_type.value}#{auth_user.id}"  # type: ignore [union-attr]
+    try:
+        item = dynamodb.client().get_item(partition_key, device_id)
+    except Exception:
+        item = None
+    if not item:
+        if CONFIG.ENV is not Env.LOCAL_TEST:
+            raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid session")
+        return auth_user
+    stored_hash = item.get("access_jti_hash", {}).get("S")  # type: ignore [union-attr]
+    if jti and stored_hash != hash_token(jti):
+        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Token revoked")
+    stored_ip = item.get("ip_address", {}).get("S")  # type: ignore [union-attr]
+    stored_ua = item.get("user_agent", {}).get("S")  # type: ignore [union-attr]
+    current_ip = req.client.host if req.client else ""
+    current_ua = req.headers.get("User-Agent", "")
+    if (stored_ip and stored_ip != current_ip) or (stored_ua and stored_ua != current_ua):
+        dynamodb.client().delete_item(partition_key, device_id)
+        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Suspicious activity detected")
 
     return auth_user
 
