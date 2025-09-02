@@ -43,7 +43,6 @@ def auth_user(
 ) -> Union[Shipper, Driver, Transporter, BusinessDeveloper]:
     # if not authorization:
     #     raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Missing access token")
-    print("check web token", web_token)
     if not web_token:
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Missing access token")
     # parts = authorization.split(" ")

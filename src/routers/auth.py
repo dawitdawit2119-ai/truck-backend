@@ -336,7 +336,7 @@ def refresh_tokens(
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid token")
 
     partition_key = f"{refresh_req.user_type.value}#{refresh_req.id}"
-    print("partition key", partition_key)
+
     if not device_id:
         raise CustomHTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, msg="No device associated, please login again"
@@ -353,9 +353,7 @@ def refresh_tokens(
         )
 
     stored_hash = item.get("token_hash", {}).get("S")  # type: ignore [union-attr]
-    print("token hash compare")
-    print(stored_hash)
-    print(hash_token(token))
+
     if stored_hash != hash_token(token):
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid token")
 

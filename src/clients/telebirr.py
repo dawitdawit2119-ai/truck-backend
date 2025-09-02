@@ -128,8 +128,6 @@ class TelebirrClient(CommonHTTPClient):
             amount=amount,
         )
 
-        print("fabric token response", create_order_result)
-
         prepay_id = create_order_result["biz_content"]["prepay_id"]
         raw_request = self.create_raw_request(prepay_id)
 
