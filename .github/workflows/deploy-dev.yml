@@ -33,7 +33,7 @@ jobs:
           mask-password: true
       - name: Build and Push
         run: |
-          LAST_IMAGE_ID=$(aws ecr describe-images --repository-name backend-dev --query "max_by(imageDetails[?imageManifestMediaType!='application/vnd.docker.distribution.manifest.list.v2+json'], &imagePushedAt).imageDigest" --output text)
+          LAST_IMAGE_ID=$(aws ecr describe-images --repository-name backend-dev --query 'sort_by(imageDetails,& imagePushedAt)[-1].imageDigest' --output text)
           echo "Last image: $LAST_IMAGE_ID"
           docker pull "${{ steps.login-ecr.outputs.registry }}/backend-dev@${LAST_IMAGE_ID}" || true
           if [ -n "${LAST_IMAGE_ID}" ]; then
