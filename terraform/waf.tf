@@ -27,7 +27,7 @@ resource "aws_wafv2_web_acl" "api" {
         limit              = 25
         scope_down_statement {
           byte_match_statement {
-            search_string       = "/api/v1/auth"
+            search_string         = "/api/v1/auth"
             positional_constraint = "STARTS_WITH"
             field_to_match {
               uri_path {}
