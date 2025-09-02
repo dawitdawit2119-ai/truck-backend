@@ -41,7 +41,6 @@ from src.schemas.auth import ChangePassReq
 from src.schemas.auth import ForgetPassReq
 from src.schemas.auth import LoginCodeReq
 from src.schemas.auth import LoginReq
-from src.schemas.auth import LoginRespMobile
 from src.schemas.auth import LoginRespWeb
 from src.schemas.auth import LogoutReq
 from src.schemas.auth import RefreshReq
@@ -188,7 +187,7 @@ def response_with_login(
 
     raw_refresh = generate_refresh_token()
     refresh_token_id = str(uuid4())
-    expire = now_utc() + timedelta(hours=36)
+    expire = now_utc() + timedelta(hours=25)
     token_hash = hash_token(raw_refresh)
 
     dynamodb.client().put_item(
@@ -205,21 +204,21 @@ def response_with_login(
         },
     )
 
-    if "mobile" in user_agent.lower():
-        return CustomORJSONResponse(
-            model=LoginRespMobile(
-                id=user.id,
-                user_type=user_type,
-                access_token=access_token,
-                secondary_token=sign_token(raw_refresh),
-                device_id=device_id,
-            ),
-            code=status.HTTP_200_OK,
-            msg="Login Successful",
-        )
+    # if "mobile" in user_agent.lower():
+    #     return CustomORJSONResponse(
+    #         model=LoginRespMobile(
+    #             id=user.id,
+    #             user_type=user_type,
+    #             access_token=access_token,
+    #             secondary_token=sign_token(raw_refresh),
+    #             device_id=device_id,
+    #         ),
+    #         code=status.HTTP_200_OK,
+    #         msg="Login Successful",
+    #     )
 
     response = CustomORJSONResponse(
-        model=LoginRespWeb(id=user.id, user_type=user_type, access_token=access_token),
+        model=LoginRespWeb(id=user.id, user_type=user_type),
         code=status.HTTP_200_OK,
         msg="Login Successful",
     )
@@ -236,11 +235,23 @@ def response_with_login(
     )
 
     response.set_cookie(
+        key="webToken",
+        value=access_token,
+        httponly=True,
+        max_age=15 * 60,
+        expires=15 * 60,
+        secure=not CONFIG.INSECURE_COOKIE_INSECURE,
+        samesite="strict",
+        domain=CONFIG.COOKIE_DOMAIN,
+        path="/",
+    )
+
+    response.set_cookie(
         key="secondaryToken",
         value=sign_token(raw_refresh),
         httponly=True,
-        max_age=7 * 24 * 60 * 60,
-        expires=7 * 24 * 60 * 60,
+        max_age=25 * 60 * 60,
+        expires=25 * 60 * 60,
         secure=not CONFIG.INSECURE_COOKIE_INSECURE,
         samesite="strict",
         domain=CONFIG.COOKIE_DOMAIN,
@@ -316,15 +327,16 @@ def refresh_tokens(
     secondary_token: Optional[str] = Cookie(alias="secondaryToken", default=None),
     device_id: Optional[str] = Cookie(alias="deviceId", default=None),
 ) -> CustomORJSONResponse:
-    signed_token = secondary_token or (refresh_req.secondary_token if refresh_req else None)
-    if not signed_token:
+    # signed_token = secondary_token
+    if not secondary_token:
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Missing secondary token")
     try:
-        token = verify_signed_token(signed_token)
+        token = verify_signed_token(secondary_token)
     except Exception:
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid token")
-    device_id = device_id or refresh_req.device_id
+
     partition_key = f"{refresh_req.user_type.value}#{refresh_req.id}"
+    print("partition key", partition_key)
     if not device_id:
         raise CustomHTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, msg="No device associated, please login again"
@@ -341,6 +353,9 @@ def refresh_tokens(
         )
 
     stored_hash = item.get("token_hash", {}).get("S")  # type: ignore [union-attr]
+    print("token hash compare")
+    print(stored_hash)
+    print(hash_token(token))
     if stored_hash != hash_token(token):
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid token")
 
@@ -364,7 +379,7 @@ def refresh_tokens(
     new_token = generate_refresh_token()
     new_token_hash = hash_token(new_token)
     new_token_id = str(uuid4())
-    expire = now_utc() + timedelta(hours=36)
+    expire = now_utc() + timedelta(hours=25)
 
     dynamodb.client().update_item(
         partition_key,
@@ -389,37 +404,49 @@ def refresh_tokens(
         expires_delta=timedelta(minutes=15),
     )
     signed_token = sign_token(new_token)
-    if secondary_token:
-        response = CustomORJSONResponse(
-            model=LoginRespWeb(id=refresh_req.id, user_type=refresh_req.user_type, access_token=access_token),
-            code=status.HTTP_200_OK,
-            msg="Token refreshed",
-        )
-
-        response.set_cookie(
-            key="secondaryToken",
-            value=signed_token,
-            httponly=True,
-            max_age=7 * 24 * 60 * 60,
-            expires=7 * 24 * 60 * 60,
-            secure=not CONFIG.INSECURE_COOKIE_INSECURE,
-            samesite="strict",
-            domain=CONFIG.COOKIE_DOMAIN,
-            path="/",
-        )
-        return response
-
-    return CustomORJSONResponse(
-        model=LoginRespMobile(
-            id=refresh_req.id,
-            user_type=refresh_req.user_type,
-            access_token=access_token,
-            secondary_token=signed_token,
-            device_id=device_id,
-        ),
+    # if secondary_token:
+    response = CustomORJSONResponse(
+        model=LoginRespWeb(id=refresh_req.id, user_type=refresh_req.user_type),
         code=status.HTTP_200_OK,
         msg="Token refreshed",
     )
+
+    response.set_cookie(
+        key="webToken",
+        value=access_token,
+        httponly=True,
+        max_age=15 * 60,
+        expires=15 * 60,
+        secure=not CONFIG.INSECURE_COOKIE_INSECURE,
+        samesite="strict",
+        domain=CONFIG.COOKIE_DOMAIN,
+        path="/",
+    )
+
+    response.set_cookie(
+        key="secondaryToken",
+        value=signed_token,
+        httponly=True,
+        max_age=25 * 60 * 60,
+        expires=25 * 60 * 60,
+        secure=not CONFIG.INSECURE_COOKIE_INSECURE,
+        samesite="strict",
+        domain=CONFIG.COOKIE_DOMAIN,
+        path="/",
+    )
+    return response
+
+    # return CustomORJSONResponse(
+    #     model=LoginRespMobile(
+    #         id=refresh_req.id,
+    #         user_type=refresh_req.user_type,
+    #         access_token=access_token,
+    #         secondary_token=signed_token,
+    #         device_id=device_id,
+    #     ),
+    #     code=status.HTTP_200_OK,
+    #     msg="Token refreshed",
+    # )
 
 
 @router.put("/changePassword")
@@ -445,12 +472,12 @@ def logout(
     # secondary_token: Optional[str] = Cookie(alias="secondaryToken", default=None),
 ) -> CustomORJSONResponse:
     partition_key = f"{logout_req.user_type.value}#{logout_req.id}"
-    device_id = device_id or logout_req.device_id
     try:
         dynamodb.client().delete_item(partition_key, device_id)  # type: ignore [arg-type]
     except Exception:
         pass
     response = CustomORJSONResponse(code=status.HTTP_200_OK, msg="Logout success")
+
     response.set_cookie(
         key="secondaryToken",
         value="",
@@ -462,6 +489,19 @@ def logout(
         domain=CONFIG.COOKIE_DOMAIN,
         path="/",
     )
+
+    response.set_cookie(
+        key="webToken",
+        value="",
+        expires=0,
+        max_age=0,
+        httponly=True,
+        secure=not CONFIG.INSECURE_COOKIE_INSECURE,
+        samesite="strict",
+        domain=CONFIG.COOKIE_DOMAIN,
+        path="/",
+    )
+
     return response
 
 

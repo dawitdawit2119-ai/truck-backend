@@ -4,8 +4,8 @@ from typing import Optional
 from typing import Union
 
 import jwt
+from fastapi import Cookie
 from fastapi import Depends
-from fastapi import Header
 from fastapi import status
 from sqlalchemy.orm import Session
 
@@ -38,19 +38,22 @@ def get_user_by_type(
 def auth_user(
     sess: Session = Depends(get_session),
     # secondary_token: Optional[str] = Cookie(alias="secondaryToken", default=None),
-    authorization: Optional[str] = Header(None),
+    web_token: Optional[str] = Cookie(alias="webToken", default=None),
+    # authorization: Optional[str] = Header(None),
 ) -> Union[Shipper, Driver, Transporter, BusinessDeveloper]:
-    if not authorization:
+    # if not authorization:
+    #     raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Missing access token")
+    print("check web token", web_token)
+    if not web_token:
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Missing access token")
-
-    parts = authorization.split(" ")
-    if len(parts) == 2 and parts[0].lower() == "bearer":
-        access_token = parts[1]
-    else:
-        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid token")
+    # parts = authorization.split(" ")
+    # if len(parts) == 2 and parts[0].lower() == "bearer":
+    #     access_token = parts[1]
+    # else:
+    #     raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid token")
 
     try:
-        payload = jwt.decode(access_token, CONFIG.TOKEN_SECRET, algorithms=["HS256"])
+        payload = jwt.decode(web_token, CONFIG.TOKEN_SECRET, algorithms=["HS256"])
         id = payload.get("sub")
         user_type = UserType(payload.get("user_type")) if payload.get("user_type") else payload.get("user_type")
         email = payload.get("email")
