@@ -188,7 +188,7 @@ def response_with_login(
 
     raw_refresh = generate_refresh_token()
     refresh_token_id = str(uuid4())
-    expire = now_utc() + timedelta(days=7)
+    expire = now_utc() + timedelta(hours=36)
     token_hash = hash_token(raw_refresh)
 
     dynamodb.client().put_item(
@@ -364,7 +364,7 @@ def refresh_tokens(
     new_token = generate_refresh_token()
     new_token_hash = hash_token(new_token)
     new_token_id = str(uuid4())
-    expire = now_utc() + timedelta(days=7)
+    expire = now_utc() + timedelta(hours=36)
 
     dynamodb.client().update_item(
         partition_key,
