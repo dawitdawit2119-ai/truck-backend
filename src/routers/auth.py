@@ -57,8 +57,8 @@ def hash_password(pswd: str) -> str:
     return bcrypt.hashpw((pswd + CONFIG.PEPPER).encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
 
 
-def send_verification_code_email(email_to: str, code: int) -> None:
-    message = f"This is your code to login that is expiring in 15 minutes: {code}"
+def send_verification_code_email(email_to: str, code: int, code_type: VerificationCodeType) -> None:
+    message = f"This is your code for {code_type.name} that is expiring in 15 minutes: {code}"
     send_email(email_to, "Thank you for requesting login code. ", message)
 
 
@@ -100,7 +100,7 @@ def send_verification_code_to_user(
     sess.flush()
 
     try:
-        send_verification_code_email(verification_code_req.email, random_code)
+        send_verification_code_email(verification_code_req.email, random_code, verification_code_req.code_type)
     except Exception:
         raise CustomHTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, msg="Email service down")
 
