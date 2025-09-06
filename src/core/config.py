@@ -56,6 +56,7 @@ class Config(BaseModel):
     TELEBIRR_SHORT_CODE: str
     TELEBIRR_WEB_URL: str
     REFRESH_TOKEN_TABLE: str
+    AUTH_BLOCKLIST_TABLE: str
 
 
 _sm_client = boto3.client("secretsmanager")

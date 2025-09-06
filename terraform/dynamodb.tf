@@ -25,6 +25,29 @@ resource "aws_dynamodb_table" "refresh_tokens" {
   }
 }
 
+# Account blocks and rate window tracking (per-account)
+resource "aws_dynamodb_table" "account_blocks" {
+  name         = "account-blocks-${var.env}"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "account"
+
+  attribute {
+    name = "account"
+    type = "S"
+  }
+
+  # Auto-expire block entries after the block period ends; items remain for window tracking if not blocked
+  ttl {
+    attribute_name = "blocked_until"
+    enabled        = true
+  }
+
+  tags = {
+    Environment = var.env
+    Project     = "api-backend"
+  }
+}
+
 resource "aws_iam_role_policy" "lambda_dynamodb_access" {
   name = "LambdaDynamoDBAccess-${var.env}"
   role = aws_iam_role.lambda_exec.id
@@ -43,6 +66,18 @@ resource "aws_iam_role_policy" "lambda_dynamodb_access" {
           "dynamodb:Query"
         ]
         Resource = aws_dynamodb_table.refresh_tokens.arn
+      },
+      {
+        Sid    = "AllowAccountBlocksTable"
+        Effect = "Allow"
+        Action = [
+          "dynamodb:PutItem",
+          "dynamodb:GetItem",
+          "dynamodb:UpdateItem",
+          "dynamodb:DeleteItem",
+          "dynamodb:Query"
+        ]
+        Resource = aws_dynamodb_table.account_blocks.arn
       }
     ]
   })

@@ -280,7 +280,9 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         ]
         Resource = [
           aws_dynamodb_table.refresh_tokens.arn,
-          "${aws_dynamodb_table.refresh_tokens.arn}/*"
+          "${aws_dynamodb_table.refresh_tokens.arn}/*",
+          aws_dynamodb_table.account_blocks.arn,
+          "${aws_dynamodb_table.account_blocks.arn}/*"
         ]
       },
 
