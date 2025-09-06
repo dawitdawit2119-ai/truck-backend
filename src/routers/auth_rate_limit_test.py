@@ -43,6 +43,10 @@ def fake_dynamodb(monkeypatch: pytest.MonkeyPatch) -> Iterator[_FakeDynamo]:
     fake = _FakeDynamo()
     monkeypatch.setattr(ddb_mod, "_client", None, raising=False)
     monkeypatch.setattr(ddb_mod, "client", lambda: fake)
+    # Ensure a non-empty table name is configured for tests
+    from src.core import config as cfg
+
+    monkeypatch.setattr(cfg.CONFIG, "AUTH_BLOCKLIST_TABLE", "account-blocks-test", raising=False)
     yield fake
 
 

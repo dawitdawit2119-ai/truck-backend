@@ -404,6 +404,9 @@ def refresh_tokens(
     if not email:
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid token")
 
+    # Enforce per-account auth rate limits for refresh as well
+    enforce_and_count_auth_rate(email, refresh_req.user_type)
+
     new_token = generate_refresh_token()
     new_token_hash = hash_token(new_token)
     new_token_id = str(uuid4())

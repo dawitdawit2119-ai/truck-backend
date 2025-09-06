@@ -31,6 +31,8 @@ def block_account(email: str, user_type: UserType, minutes: Optional[int] = None
     ttl_minutes = minutes if minutes is not None else BLOCK_DURATION_MINUTES
     blocked_until = int(now_utc().timestamp()) + ttl_minutes * 60
     table = _table_name()
+    if not table:
+        return
     # Upsert item; schema: account (PK), rate_window_start, rate_count, blocked_until, updated_at
     dynamodb.client().put_item_raw(
         table,
@@ -45,6 +47,8 @@ def block_account(email: str, user_type: UserType, minutes: Optional[int] = None
 def is_blocked(email: str, user_type: UserType) -> bool:
     """Checks if the account is currently blocked."""
     table = _table_name()
+    if not table:
+        return False
     item = dynamodb.client().get_item_raw(table, dict(account=_account_key(user_type, email)))
     if not item:
         return False
@@ -66,6 +70,8 @@ def enforce_and_count_auth_rate(email: str, user_type: UserType) -> None:
         )
 
     table = _table_name()
+    if not table:
+        return
     key = dict(account=_account_key(user_type, email))
     item = dynamodb.client().get_item_raw(table, key) or {}
 
