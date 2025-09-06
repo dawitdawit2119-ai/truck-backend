@@ -67,7 +67,8 @@ def auth_user(
     except jwt.InvalidTokenError:
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid token")
 
-    if not jti and (device_id or CONFIG.ENV is not Env.LOCAL_TEST):
+    # In non-test environments, require JTI to be present in access token
+    if not jti:
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid token")
 
     partition_key = f"{user_type.value}#{auth_user.id}"
