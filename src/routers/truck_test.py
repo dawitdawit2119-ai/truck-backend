@@ -13,6 +13,7 @@ from src.model.shipment import Shipment
 from src.model.transporter import Transporter
 from src.model.truck import Truck
 from src.routers.auth import create_access_token
+from uuid import uuid4
 
 
 def _auth_headers(transporter: Transporter) -> dict[str, str]:
@@ -21,6 +22,7 @@ def _auth_headers(transporter: Transporter) -> dict[str, str]:
             "sub": str(transporter.id),
             "email": transporter.company_email,
             "user_type": "transporter",
+            "jti": str(uuid4()),
         },
         expires_delta=timedelta(days=1),
     )

@@ -18,8 +18,22 @@ from src.model.transporter import Transporter
 from src.model.verification_code import VerificationCode
 from src.routers.auth import create_access_token
 from src.schemas.transporter import TransporterCreate
+from uuid import uuid4
 
 test_client = TestClient(app)
+
+
+def _auth_headers(transporter: Transporter) -> dict[str, str]:
+    access_token = create_access_token(
+        data={
+            "sub": str(transporter.id),
+            "email": transporter.company_email,
+            "user_type": "transporter",
+            "jti": str(uuid4()),
+        },
+        expires_delta=timedelta(days=1),
+    )
+    return dict(webToken=access_token)
 
 
 @pytest.fixture
@@ -40,15 +54,7 @@ def verification_codes(test_db_session: Session) -> tuple[VerificationCode, ...]
 
 
 def test_get_by_id(test_db_session: Session, base_transporters: tuple[Transporter, ...]) -> None:
-    access_token = create_access_token(
-        data={
-            "sub": str(base_transporters[0].id),
-            "email": base_transporters[0].company_email,
-            "user_type": "transporter",
-        },
-        expires_delta=timedelta(days=1),
-    )
-    response = get_test_client(dict(webToken=access_token)).get(
+    response = get_test_client(_auth_headers(base_transporters[0])).get(
         f"/api/v1/transporters/{base_transporters[0].id}",
     )
     assert response.status_code == 200, response.text
@@ -244,15 +250,7 @@ def test_get_transporter_shipments(
     base_transporters: tuple[Transporter, ...],
     base_shipments: tuple[Shipment, ...],
 ) -> None:
-    access_token = create_access_token(
-        data={
-            "sub": str(base_transporters[0].id),
-            "email": base_transporters[0].company_email,
-            "user_type": "transporter",
-        },
-        expires_delta=timedelta(days=1),
-    )
-    response = get_test_client(dict(webToken=access_token)).get(
+    response = get_test_client(_auth_headers(base_transporters[0])).get(
         f"/api/v1/transporters/{base_transporters[0].id}/shipments"
     )
     assert response.status_code == 200, response.text
@@ -265,15 +263,7 @@ def test_get_transporter_shipments_by_assignemnt_status(
     base_transporters: tuple[Transporter, ...],
     base_shipments: tuple[Shipment, ...],
 ) -> None:
-    access_token = create_access_token(
-        data={
-            "sub": str(base_transporters[0].id),
-            "email": base_transporters[0].company_email,
-            "user_type": "transporter",
-        },
-        expires_delta=timedelta(days=1),
-    )
-    response = get_test_client(dict(webToken=access_token)).get(
+    response = get_test_client(_auth_headers(base_transporters[0])).get(
         f"/api/v1/transporters/{base_transporters[0].id}/shipments?assignmentStatus=pending"
     )
     assert response.status_code == 200, response.text
@@ -286,15 +276,7 @@ def test_get_transporter_shipments_by_shipping_status(
     base_transporters: tuple[Transporter, ...],
     base_shipments: tuple[Shipment, ...],
 ) -> None:
-    access_token = create_access_token(
-        data={
-            "sub": str(base_transporters[0].id),
-            "email": base_transporters[0].company_email,
-            "user_type": "transporter",
-        },
-        expires_delta=timedelta(days=1),
-    )
-    response = get_test_client(dict(webToken=access_token)).get(
+    response = get_test_client(_auth_headers(base_transporters[0])).get(
         f"/api/v1/transporters/{base_transporters[0].id}/shipments?shippingStatus=3"
     )
     assert response.status_code == 200, response.text
@@ -307,15 +289,8 @@ def test_get_transporter_shipment_by_id(
     base_transporters: tuple[Transporter, ...],
     base_shipments: tuple[Shipment, ...],
 ) -> None:
-    access_token = create_access_token(
-        data={
-            "sub": str(base_transporters[0].id),
-            "email": base_transporters[0].company_email,
-            "user_type": "transporter",
-        },
-        expires_delta=timedelta(days=1),
-    )
-    response = get_test_client(dict(webToken=access_token)).get(
+
+    response = get_test_client(_auth_headers(base_transporters[0])).get(
         f"/api/v1/transporters/{base_transporters[0].id}/shipments/{base_shipments[0].id}"
     )
     assert response.status_code == 200, response.text

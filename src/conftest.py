@@ -20,6 +20,7 @@ from src.clients import sqs
 from src.clients.google_maps import GoogleMapsClient
 from src.clients.s3 import S3Client
 from src.clients.sqs import SQSClient
+from src.clients import dynamodb as dynamodb_mod
 from src.constants import AssignmentStatus
 from src.constants import DriverStatus
 from src.constants import LoadPriority
@@ -53,7 +54,69 @@ from src.schemas.shipment import ShipmentDetails
 
 
 def get_test_client(cookies: dict[str, str] = {}) -> TestClient:
-    return TestClient(app, cookies=cookies)
+    # Ensure a default deviceId is always present for authenticated routes
+    merged = dict(cookies or {})
+    merged.setdefault("deviceId", str(uuid4()))
+    return TestClient(app, cookies=merged)
+
+
+class _FakeDynamoGlobal:
+    def __init__(self) -> None:
+        # store for hash+range key items (refresh/session records)
+        self._hr_store: dict[tuple[str, str], dict[str, dict[str, str]]] = {}
+        # store for raw-table items keyed by (table, account)
+        self._raw_store: dict[tuple[str, str], dict[str, dict[str, str]]] = {}
+
+    @staticmethod
+    def _ser(value: object) -> dict[str, str]:
+        if isinstance(value, (int, float)):
+            return {"N": str(int(value))}
+        return {"S": str(value)}
+
+    # Methods used by auth/session code (hash+range)
+    def get_item(self, hash_key: str, range_key: str):
+        return self._hr_store.get((hash_key, range_key))
+
+    def delete_item(self, hash_key: str, range_key: str) -> None:
+        self._hr_store.pop((hash_key, range_key), None)
+
+    def put_item(self, hash_key: str, range_key: str, attributes: dict[str, object]) -> None:
+        item = {k: self._ser(v) for k, v in attributes.items()}
+        self._hr_store[(hash_key, range_key)] = item
+
+    def update_item(self, hash_key: str, range_key: str, attributes: dict[str, object]) -> None:
+        existing = self._hr_store.get((hash_key, range_key), {})
+        for k, v in attributes.items():
+            existing[k] = self._ser(v)
+        self._hr_store[(hash_key, range_key)] = existing
+
+    # Raw helpers used by rate limit service
+    def get_item_raw(self, table: str, key: dict[str, object]):
+        account = str(key.get("account"))
+        return self._raw_store.get((table, account))
+
+    def put_item_raw(self, table: str, item: dict[str, object]) -> None:
+        account = str(item.get("account"))
+        self._raw_store[(table, account)] = {k: self._ser(v) for k, v in item.items()}
+
+    def update_item_raw(self, table: str, key: dict[str, object], attributes: dict[str, object]) -> None:
+        account = str(key.get("account"))
+        existing = self._raw_store.get((table, account), {"account": self._ser(account)})
+        for k, v in attributes.items():
+            existing[k] = self._ser(v)
+        self._raw_store[(table, account)] = existing
+
+
+@pytest.fixture(autouse=True)
+def fake_global_dynamodb(monkeypatch: pytest.MonkeyPatch) -> Iterator[_FakeDynamoGlobal]:
+    fake = _FakeDynamoGlobal()
+    monkeypatch.setattr(dynamodb_mod, "_client", None, raising=False)
+    monkeypatch.setattr(dynamodb_mod, "client", lambda: fake)
+    # Ensure rate limiter has a table name in tests
+    from src.core import config as cfg
+
+    monkeypatch.setattr(cfg.CONFIG, "AUTH_BLOCKLIST_TABLE", "account-blocks-test", raising=False)
+    yield fake
 
 
 @pytest.fixture

@@ -9,15 +9,12 @@ from src.constants import UserType
 from src.model.device import Device
 from src.model.shipper import Shipper
 from src.routers.auth import create_access_token
+from uuid import uuid4
 
 
 def _shipper_headers(shipper: Shipper) -> dict[str, str]:
     token = create_access_token(
-        data={
-            "sub": str(shipper.id),
-            "user_type": UserType.Shipper.value,
-            "email": shipper.email,
-        },
+        data={"sub": str(shipper.id), "user_type": UserType.Shipper.value, "email": shipper.email, "jti": str(uuid4())},
         expires_delta=timedelta(days=1),
     )
     return dict(webToken=token)
@@ -90,4 +87,4 @@ def test_add_device_unauthenticated(base_shippers: tuple[Shipper, ...]) -> None:
         },
     )
     assert resp.status_code == 401, resp.text
-    assert resp.json()["msg"] == "Missing AccessToken"
+    assert resp.json()["msg"] == "Missing access token"
