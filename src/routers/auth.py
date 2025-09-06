@@ -32,6 +32,7 @@ from src.core.email_utils import send_email
 from src.core.exceptions import CustomHTTPException
 from src.core.security import hash_token
 from src.middlewares.auth_user import get_user_by_type
+from src.services.rate_limit import enforce_and_count_auth_rate
 from src.model.business_developer import BusinessDeveloper
 from src.model.driver import Driver
 from src.model.shipper import Shipper
@@ -66,6 +67,7 @@ def send_verification_code_email(email_to: str, code: int, code_type: Verificati
 def send_verification_code_to_user(
     verification_code_req: VerificationCodeReq, sess: Session = Depends(get_session)
 ) -> CustomORJSONResponse:
+    enforce_and_count_auth_rate(verification_code_req.email, verification_code_req.user_type)
     user = get_user_by_type(verification_code_req.user_type, verification_code_req.email, sess)
 
     match verification_code_req.code_type:
@@ -263,6 +265,7 @@ def response_with_login(
 
 @router.post("/login")
 def login(login_req: LoginReq, req: Request, sess: Session = Depends(get_session)) -> CustomORJSONResponse:
+    enforce_and_count_auth_rate(login_req.email, login_req.user_type)
     user = get_user_by_type(login_req.user_type, login_req.email, sess)
     if not user:
         raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Account not found")
@@ -311,6 +314,7 @@ def validate_code(
 def login_with_code(
     login_req: LoginCodeReq, req: Request, sess: Session = Depends(get_session)
 ) -> CustomORJSONResponse:
+    enforce_and_count_auth_rate(login_req.email, login_req.user_type)
     user = validate_code(
         login_req.email, login_req.user_type, login_req.code, sess, code_type=VerificationCodeType.Login
     )
@@ -478,6 +482,7 @@ def refresh_tokens(
 
 @router.put("/changePassword")
 def change_password(change_pass_req: ChangePassReq, sess: Session = Depends(get_session)) -> CustomORJSONResponse:
+    enforce_and_count_auth_rate(change_pass_req.email, change_pass_req.user_type)
     user = get_user_by_type(change_pass_req.user_type, change_pass_req.email, sess)
 
     if not user:
@@ -534,6 +539,7 @@ def logout(
 
 @router.post("/forgetPassword")
 def forget_password(forget_password_req: ForgetPassReq, sess: Session = Depends(get_session)) -> CustomORJSONResponse:
+    enforce_and_count_auth_rate(forget_password_req.email, forget_password_req.user_type)
     shipper = validate_code(
         forget_password_req.email,
         forget_password_req.user_type,

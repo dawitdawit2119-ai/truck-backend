@@ -273,6 +273,7 @@ resource "aws_lambda_function" "rest_backend" {
       JOB_QUEUE_URL = aws_sqs_queue.job_queue.id
       SCHEDULER_ROLE_ARN = aws_iam_role.scheduler_role.arn
       REFRESH_TOKEN_TABLE = aws_dynamodb_table.refresh_tokens.name
+      AUTH_BLOCKLIST_TABLE = aws_dynamodb_table.account_blocks.name
       # (other env vars required by your container)
     }
   }
