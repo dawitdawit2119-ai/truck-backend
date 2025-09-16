@@ -38,13 +38,13 @@ variable "telebirr_cidrs" {
 variable "enable_vpc_nat" {
   description = "Enable VPC private subnets + NAT Gateway for Lambda static egress IP"
   type        = bool
-  default     = false
+  default     = true
 }
 
 variable "private_subnet_cidrs" {
   description = "CIDR blocks for private subnets used by Lambda (must be within the VPC CIDR and not overlap existing subnets)"
   type        = list(string)
-  default     = []
+  default     = ["172.31.128.0/20","172.31.144.0/20"]
 }
 
 variable "route53_assume_role_arn" {
