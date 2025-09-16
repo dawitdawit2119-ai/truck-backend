@@ -29,6 +29,24 @@ variable "lambda_image_uri" {
   type        = string
 }
 
+variable "telebirr_cidrs" {
+  description = "List of Telebirr source IP CIDRs to allow for callbacks"
+  type        = list(string)
+  default     = ["196.188.120.3/32"]
+}
+
+variable "enable_vpc_nat" {
+  description = "Enable VPC private subnets + NAT Gateway for Lambda static egress IP"
+  type        = bool
+  default     = false
+}
+
+variable "private_subnet_cidrs" {
+  description = "CIDR blocks for private subnets used by Lambda (must be within the VPC CIDR and not overlap existing subnets)"
+  type        = list(string)
+  default     = []
+}
+
 variable "route53_assume_role_arn" {
   description = "ARN of the IAM role in the main account with Route53 permissions"
   type        = string

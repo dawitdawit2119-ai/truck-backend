@@ -198,6 +198,12 @@ resource "aws_iam_role_policy" "lambda_ecr_pull" {
   })
 }
 
+# Allow Lambda ENI management when attached to a VPC
+resource "aws_iam_role_policy_attachment" "lambda_vpc_access" {
+  role       = aws_iam_role.lambda_exec.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole"
+}
+
 resource "aws_sqs_queue" "job_queue" {
   name                        = "job-queue-${var.env}"
   fifo_queue                  = false
@@ -267,6 +273,14 @@ resource "aws_lambda_function" "rest_backend" {
   timeout       = 30
   memory_size   = 512
 
+  dynamic "vpc_config" {
+    for_each = var.enable_vpc_nat ? [1] : []
+    content {
+      subnet_ids         = values(aws_subnet.private)[*].id
+      security_group_ids = [aws_security_group.lambda_vpc_sg[0].id]
+    }
+  }
+
   environment {
     variables = {
       ENV           = var.env
@@ -316,6 +330,14 @@ resource "aws_lambda_function" "job_handler" {
     command = ["src.job_handler.handler"]  # For SQS worker
   }
   
+  dynamic "vpc_config" {
+    for_each = var.enable_vpc_nat ? [1] : []
+    content {
+      subnet_ids         = values(aws_subnet.private)[*].id
+      security_group_ids = [aws_security_group.lambda_vpc_sg[0].id]
+    }
+  }
+
   environment {
     variables = {
       ENV           = var.env

@@ -55,6 +55,8 @@ class Config(BaseModel):
     TELEBIRR_API_URL: str
     TELEBIRR_SHORT_CODE: str
     TELEBIRR_WEB_URL: str
+    TELEBIRR_NOTIFY_URL: str
+    TELEBIRR_PUBLIC_KEY: str
     REFRESH_TOKEN_TABLE: str
     AUTH_BLOCKLIST_TABLE: str
 
