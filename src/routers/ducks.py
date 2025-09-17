@@ -1,10 +1,10 @@
 from __future__ import annotations
 
+import httpx
 from fastapi import APIRouter
 from fastapi import Depends
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import HTMLResponse
-import httpx
 
 from src.core.config import CONFIG
 from src.middlewares.basic_auth import basic_auth

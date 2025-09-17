@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 from base64 import b64decode
-from typing import Any, Dict
+from typing import Any
+from typing import Dict
 
 from Crypto.Hash import SHA256
 from Crypto.PublicKey import RSA
@@ -47,4 +48,3 @@ def verify_signature_for_request(request: Dict[str, Any], public_key_text: str) 
         return True
     except Exception:
         return False
-

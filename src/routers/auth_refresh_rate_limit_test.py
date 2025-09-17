@@ -81,6 +81,7 @@ def test_refresh_rate_blocks_on_25th_request(monkeypatch: pytest.MonkeyPatch) ->
     raw_refresh = "r1"
     # Prevent rotation: always return the same refresh token so we don't need to parse Set-Cookie
     from src.routers import auth as auth_mod
+
     monkeypatch.setattr(auth_mod, "generate_refresh_token", lambda: raw_refresh)
     fake: _FakeDynamoBoth = dynamodb.client()  # type: ignore[assignment]
     fake.put_item(
