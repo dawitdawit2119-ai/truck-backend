@@ -83,8 +83,8 @@ class TelebirrClient(CommonHTTPClient):
         self.merchant_app_id = CONFIG.TELEBIRR_MERCHANT_APP_ID
         self.merchant_code = CONFIG.TELEBIRR_SHORT_CODE
         self.base_url = CONFIG.TELEBIRR_API_URL
-        # self.notify_path = f"https://{CONFIG.COOKIE_DOMAIN}/external/telebirr/callback"
-        self.notify_path = "http://100.26.110.39:8000/external/telebirr/callback"
+        self.notify_path = CONFIG.TELEBIRR_NOTIFY_URL
+        # self.notify_path = "http://100.26.110.39:8000/external/telebirr/callback"
 
         self.web_url = CONFIG.TELEBIRR_WEB_URL
 

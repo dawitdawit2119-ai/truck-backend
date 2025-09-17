@@ -48,9 +48,76 @@ resource "aws_wafv2_web_acl" "api" {
     }
   }
 
+  # Allow Telebirr callback only from approved IPs
+  rule {
+    name     = "TelebirrCallbackAllow"
+    priority = 1
+
+    action {
+      allow {}
+    }
+
+    statement {
+      and_statement {
+        statement {
+          byte_match_statement {
+            search_string         = "/external/telebirr/callback"
+            positional_constraint = "EXACTLY"
+            field_to_match { 
+              uri_path {} 
+            }
+            text_transformation { 
+              priority = 0
+              type = "NONE" 
+            }
+          }
+        }
+        statement {
+          ip_set_reference_statement { arn = aws_wafv2_ip_set.telebirr.arn }
+        }
+      }
+    }
+
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "TelebirrCallbackAllow"
+      sampled_requests_enabled   = true
+    }
+  }
+
+  # Block all other sources hitting the Telebirr callback path
+  rule {
+    name     = "TelebirrCallbackBlockOthers"
+    priority = 2
+
+    action {
+      block {}
+    }
+
+    statement {
+      byte_match_statement {
+        search_string         = "/external/telebirr/callback"
+        positional_constraint = "EXACTLY"
+        field_to_match { 
+          uri_path {} 
+        }
+        text_transformation { 
+          priority = 0
+          type = "NONE" 
+      }
+      }
+    }
+
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "TelebirrCallbackBlockOthers"
+      sampled_requests_enabled   = true
+    }
+  }
+
   rule {
     name     = "AWS-AWSManagedRulesCommonRuleSet"
-    priority = 1
+    priority = 3
 
     override_action {
       none {}
@@ -72,7 +139,7 @@ resource "aws_wafv2_web_acl" "api" {
 
   rule {
     name     = "AWS-AWSManagedRulesSQLiRuleSet"
-    priority = 2
+    priority = 4
 
     override_action {
       none {}
@@ -96,4 +163,13 @@ resource "aws_wafv2_web_acl" "api" {
 resource "aws_wafv2_web_acl_association" "api_lb" {
   resource_arn = aws_lb.api_lb.arn
   web_acl_arn  = aws_wafv2_web_acl.api.arn
+}
+
+# IP set for Telebirr callback allowlisting
+resource "aws_wafv2_ip_set" "telebirr" {
+  name               = "telebirr-ips-${var.env}"
+  description        = "Telebirr callback source IPs"
+  scope              = "REGIONAL"
+  ip_address_version = "IPV4"
+  addresses          = var.telebirr_cidrs
 }

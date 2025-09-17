@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -18,7 +19,6 @@ from src.model.transporter import Transporter
 from src.model.verification_code import VerificationCode
 from src.routers.auth import create_access_token
 from src.schemas.transporter import TransporterCreate
-from uuid import uuid4
 
 test_client = TestClient(app)
 

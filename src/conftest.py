@@ -14,13 +14,13 @@ from sqlalchemy import text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
+from src.clients import dynamodb as dynamodb_mod
 from src.clients import google_maps
 from src.clients import s3
 from src.clients import sqs
 from src.clients.google_maps import GoogleMapsClient
 from src.clients.s3 import S3Client
 from src.clients.sqs import SQSClient
-from src.clients import dynamodb as dynamodb_mod
 from src.constants import AssignmentStatus
 from src.constants import DriverStatus
 from src.constants import LoadPriority

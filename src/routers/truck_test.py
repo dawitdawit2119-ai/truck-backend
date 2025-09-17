@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Iterator
 from unittest.mock import MagicMock
+from uuid import uuid4
 
 from sqlalchemy.orm import Session
 
@@ -13,7 +14,6 @@ from src.model.shipment import Shipment
 from src.model.transporter import Transporter
 from src.model.truck import Truck
 from src.routers.auth import create_access_token
-from uuid import uuid4
 
 
 def _auth_headers(transporter: Transporter) -> dict[str, str]:

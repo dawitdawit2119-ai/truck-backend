@@ -32,7 +32,6 @@ from src.core.email_utils import send_email
 from src.core.exceptions import CustomHTTPException
 from src.core.security import hash_token
 from src.middlewares.auth_user import get_user_by_type
-from src.services.rate_limit import enforce_and_count_auth_rate
 from src.model.business_developer import BusinessDeveloper
 from src.model.driver import Driver
 from src.model.shipper import Shipper
@@ -47,6 +46,7 @@ from src.schemas.auth import LoginRespWeb
 from src.schemas.auth import LogoutReq
 from src.schemas.auth import RefreshReq
 from src.schemas.auth import VerificationCodeReq
+from src.services.rate_limit import enforce_and_count_auth_rate
 
 router = APIRouter(
     prefix="/auth",

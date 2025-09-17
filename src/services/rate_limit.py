@@ -10,7 +10,6 @@ from src.core.config import CONFIG
 from src.core.dt import now_utc
 from src.core.exceptions import CustomHTTPException
 
-
 # Configuration
 RATE_LIMIT_MAX = 25  # max requests per window
 WINDOW_SECONDS = 5 * 60  # 5 minutes

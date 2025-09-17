@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from uuid import uuid4
 
 from sqlalchemy.orm import Session
 
@@ -9,7 +10,6 @@ from src.constants import UserType
 from src.model.device import Device
 from src.model.shipper import Shipper
 from src.routers.auth import create_access_token
-from uuid import uuid4
 
 
 def _shipper_headers(shipper: Shipper) -> dict[str, str]:

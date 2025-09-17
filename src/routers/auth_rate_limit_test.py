@@ -5,8 +5,8 @@ from typing import Iterator
 import pytest
 from fastapi.testclient import TestClient
 
-from src.main import app
 from src.constants import UserType
+from src.main import app
 
 
 class _FakeDynamo:
@@ -61,7 +61,10 @@ def _send_code(email: str = "test@example.com", user_type: UserType = UserType.S
     return resp.status_code
 
 
-def test_send_verification_code_blocks_on_25th_request(base_shippers, mock_send_email) -> None:  # type: ignore[no-untyped-def]
+def test_send_verification_code_blocks_on_25th_request(
+    base_shippers,
+    mock_send_email,
+) -> None:  # type: ignore[no-untyped-def]
     # Make 24 successful requests
     for _ in range(24):
         assert _send_code() in (200, 404, 409)
