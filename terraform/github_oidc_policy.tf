@@ -54,21 +54,29 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Resource = data.aws_route53_zone.wetruck.arn
       },
       {
-        Sid    = "ELBManagement"
-        Effect = "Allow"
+        Sid    = "ELBManagementLB",
+        Effect = "Allow",
+        Action = [
+          "elasticloadbalancing:CreateLoadBalancer",
+          "elasticloadbalancing:ModifyLoadBalancerAttributes",
+          "elasticloadbalancing:DeleteLoadBalancer",
+          "elasticloadbalancing:SetSubnets"
+        ],
+        Resource = aws_lb.api_lb.arn
+      },
+      {
+        Sid    = "ELBManagementRulesAndListeners",
+        Effect = "Allow",
         Action = [
           "elasticloadbalancing:CreateListener",
           "elasticloadbalancing:ModifyListener",
           "elasticloadbalancing:DeleteListener",
-          "elasticloadbalancing:CreateLoadBalancer",
-          "elasticloadbalancing:ModifyLoadBalancerAttributes",
-          "elasticloadbalancing:DeleteLoadBalancer",
-          "elasticloadbalancing:SetRulePriorities",
           "elasticloadbalancing:CreateRule",
           "elasticloadbalancing:DeleteRule",
-          "elasticloadbalancing:SetSubnets"
-        ]
-        Resource = aws_lb.api_lb.arn
+          "elasticloadbalancing:SetRulePriorities",
+          "elasticloadbalancing:ModifyRule"
+        ],
+        Resource = "*"
       },
       {
         Sid    = "ELBDescribe"
