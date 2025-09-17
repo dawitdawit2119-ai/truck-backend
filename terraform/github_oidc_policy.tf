@@ -297,11 +297,22 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Sid    = "AllowEC2AndWAFDescribe",
         Effect = "Allow",
         Action = [
+          # EC2 networking & inventory describes
           "ec2:DescribeAvailabilityZones",
+          "ec2:DescribeRouteTables",
+          "ec2:DescribeInternetGateways",
+          "ec2:DescribeNatGateways",
+          "ec2:DescribeNetworkInterfaces",
           "ec2:DescribeAddresses",
-          "wafv2:GetIPSet",
           "ec2:DescribeAddressesAttribute",
-          "wafv2:ListTagsForResource",
+          "ec2:DescribeVpcEndpoints",
+          "ec2:DescribeVpcEndpointServices",
+
+          # WAFv2 read/list helpers
+          "wafv2:GetIPSet",
+          "wafv2:ListIPSets",
+          "wafv2:ListWebACLs",
+          "wafv2:ListTagsForResource"
         ],
         Resource = "*"
       }
