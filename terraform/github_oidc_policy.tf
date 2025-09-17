@@ -299,7 +299,9 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Action = [
           "ec2:DescribeAvailabilityZones",
           "ec2:DescribeAddresses",
-          "wafv2:GetIPSet"
+          "wafv2:GetIPSet",
+          "ec2:DescribeAddressesAttribute",
+          "wafv2:ListTagsForResource",
         ],
         Resource = "*"
       }
