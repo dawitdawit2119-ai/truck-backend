@@ -2,15 +2,21 @@ from __future__ import annotations
 
 from typing import Callable
 
-from fastapi import Request, Response
+from fastapi import Request
+from fastapi import Response
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from src.core.config import CONFIG, Env
+from src.core.config import CONFIG
+from src.core.config import Env
 
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
-    async def dispatch(self, request: Request, call_next: Callable[[Request], object]) -> Response:  # type: ignore[override]
-        response: Response = await call_next(request)  # type: ignore[assignment]
+    async def dispatch(
+        self,
+        request: Request,
+        call_next: Callable[[Request], object],
+    ) -> Response:
+        response: Response = await call_next(request)
 
         # Always set basic hardening headers
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
@@ -19,7 +25,7 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers.setdefault(
             "Permissions-Policy",
             # Restrictive by default; loosen per feature if needed
-            "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+            "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",  # noqa: E501
         )
         # X-XSS-Protection is obsolete but sometimes required by scanners
         response.headers.setdefault("X-XSS-Protection", "0")
