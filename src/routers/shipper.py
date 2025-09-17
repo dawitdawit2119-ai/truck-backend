@@ -25,6 +25,7 @@ from src.schemas.shipper import Shipper as ShipperSchema
 from src.schemas.shipper import ShipperCreate
 from src.schemas.shipper import ShipperUpdate
 from src.schemas.shipper import VerificationFileUrl
+from src.services.file_validation import ensure_allowed
 
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "application/pdf", "image/heic", "image/heif"}
 router = APIRouter(
@@ -33,11 +34,11 @@ router = APIRouter(
 )
 
 
-def validate_file_type(file: UploadFile) -> None:
-    if file.content_type not in ALLOWED_CONTENT_TYPES:
-        raise CustomHTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, msg=f"Unsupported file type: {file.content_type}"
-        )
+def validate_file_type(file: UploadFile) -> str:
+    try:
+        return ensure_allowed(file, ALLOWED_CONTENT_TYPES)
+    except ValueError as e:
+        raise CustomHTTPException(status_code=status.HTTP_400_BAD_REQUEST, msg=str(e))
 
 
 @router.get("/{id}")
@@ -171,9 +172,9 @@ def upload_verification_files(
     now = now_utc()
     try:
         for field_key, file in files.items():
-            validate_file_type(file)
+            ext = validate_file_type(file)
             key_prefix = f"{auth_user.get_table_name()}/{auth_user.id}/{now.isoformat()}/{field_key}"
-            client.upload_file(file, key_prefix)
+            client.upload_file(file, key_prefix, ext)
 
         auth_user.verification_docs_key = now.isoformat()
         auth_user.uploaded_verification_docs = True

@@ -23,9 +23,9 @@ class S3Client:
         self.client = boto_session.client("s3", region_name=CONFIG.AWS_REGION)
         logger.info(f"Creating S3 Client in {CONFIG.ENV.value} environment")
 
-    def upload_file(self, file: UploadFile, key_prefix: str) -> None:
-        file_ext = file.filename.split(".")[-1]  # type: ignore[union-attr]
-        file_key = f"{key_prefix}.{file_ext}"
+    def upload_file(self, file: UploadFile, key_prefix: str, ext: str) -> None:
+        # Do not trust original filename; use server-side validated extension
+        file_key = f"{key_prefix}.{ext}"
         self.client.upload_fileobj(file.file, CONFIG.S3_BUCKET, file_key, ExtraArgs={"ACL": "private"})
 
     def find_object_keys(self, key_prefix: str) -> Any:

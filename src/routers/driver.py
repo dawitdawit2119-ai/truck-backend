@@ -42,6 +42,7 @@ from src.schemas.driver import DriverUpdate
 from src.schemas.shipment import DriverShipment
 from src.schemas.shipment import FacilityDetails
 from src.schemas.shipment import TransporterShipment
+from src.services.file_validation import ensure_allowed
 
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "image/heic", "image/heif"}
 
@@ -328,13 +329,13 @@ def upload_driver_license(
     client = s3.client()
     now = now_utc()
     for key, file in files.items():
-        if file.content_type not in ALLOWED_CONTENT_TYPES:
-            raise CustomHTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST, msg=f"Unsupported file type: {file.content_type}"
-            )
+        try:
+            ext = ensure_allowed(file, ALLOWED_CONTENT_TYPES)
+        except ValueError as e:
+            raise CustomHTTPException(status_code=status.HTTP_400_BAD_REQUEST, msg=str(e))
 
         key_prefix = f"{auth_user.get_table_name()}/{auth_user.id}/driver_license/{now.isoformat()}/{key}"
-        client.upload_file(file, key_prefix)
+        client.upload_file(file, key_prefix, ext)
 
     auth_user.is_verified = True
     sess.flush()
@@ -469,10 +470,10 @@ def mark_delivery_complete(
     if auth_user.id != driver_id:
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
 
-    if signed_doc.content_type not in ALLOWED_CONTENT_TYPES:
-        raise CustomHTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, msg=f"Unsupported file type: {signed_doc.content_type}"
-        )
+    try:
+        ext = ensure_allowed(signed_doc, ALLOWED_CONTENT_TYPES)
+    except ValueError as e:
+        raise CustomHTTPException(status_code=status.HTTP_400_BAD_REQUEST, msg=str(e))
 
     shipment = (
         sess.query(Shipment).filter(Shipment.id == shipment_id, Shipment.assigned_driver_id == driver_id).one_or_none()
@@ -481,10 +482,10 @@ def mark_delivery_complete(
     if not shipment:
         raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Shipment not found")
 
-    file_name = "".join(signed_doc.filename.split(".")[:-1]) if signed_doc.filename else "delivery"
-    key = f"{shipment.id}/delivery/{file_name}"
+    # Rename: avoid user-provided filename
+    key = f"{shipment.id}/delivery/delivery"
     client = s3.client()
-    client.upload_file(signed_doc, key)
+    client.upload_file(signed_doc, key, ext)
 
     if shipment.returning_container:
         shipment.is_returning = True

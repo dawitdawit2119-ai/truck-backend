@@ -66,6 +66,7 @@ from src.schemas.shipment import ShipmentFacilityUpdate
 from src.schemas.shipment import ShipmentRating
 from src.schemas.shipment import TransporterShipment
 from src.services.dispatch_shipment import DELAY_MINUTES
+from src.services.file_validation import ensure_allowed
 
 ALLOWED_CONTENT_TYPES = {"application/pdf"}
 RATE_CHECK_LIMIT = 1  # SET 1 MINUTE FOR RATE CHECK FREQUENCY
@@ -76,11 +77,11 @@ router = APIRouter(
 )
 
 
-def validate_file_type(file: UploadFile) -> None:
-    if file.content_type not in ALLOWED_CONTENT_TYPES:
-        raise CustomHTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, msg=f"Unsupported file type: {file.content_type}"
-        )
+def validate_file_type(file: UploadFile) -> str:
+    try:
+        return ensure_allowed(file, ALLOWED_CONTENT_TYPES)
+    except ValueError as e:
+        raise CustomHTTPException(status_code=status.HTTP_400_BAD_REQUEST, msg=str(e))
 
 
 UNIT_RATE = 350000 if CONFIG.ENV is Env.PROD else 1000
@@ -527,13 +528,13 @@ def upload_bol_docs(
 
     if shipment.shipper_id != auth_user.id:
         raise CustomHTTPException(status_code=status.HTTP_403_FORBIDDEN, msg="Not authorized to upload BOL")
-    validate_file_type(bol_doc)
+    ext = validate_file_type(bol_doc)
 
-    file_name = "".join(bol_doc.filename.split(".")[:-1]) if bol_doc.filename else "bol"
-    key = f"{shipment.id}/bol/{file_name}"
+    # Rename: avoid using user-provided filename; use a fixed logical name
+    key = f"{shipment.id}/bol/bol"
     try:
         client = s3.client()
-        client.upload_file(bol_doc, key)
+        client.upload_file(bol_doc, key, ext)
     except NoCredentialsError:
         logger.exception("No AWS credentials found")
         raise CustomHTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, msg="AWS credentials not found")

@@ -28,6 +28,7 @@ from src.schemas.common import SortParams
 from src.schemas.shipment import TransporterShipment
 from src.schemas.truck import Truck as TruckSchema
 from src.schemas.truck import TruckCreate
+from src.services.file_validation import ensure_allowed
 
 router = APIRouter(prefix="/trucks", tags=["trucks"])
 
@@ -180,14 +181,14 @@ def upload_libre(
     client = s3.client()
     now = now_utc()
 
-    if libre.content_type != "application/pdf":
-        raise CustomHTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, msg=f"Unsupported file type: {libre.content_type}"
-        )
+    try:
+        ext = ensure_allowed(libre, {"application/pdf"})
+    except ValueError as e:
+        raise CustomHTTPException(status_code=status.HTTP_400_BAD_REQUEST, msg=str(e))
 
     truck.libre_key = f"{now.isoformat()}/libre"
     key_prefix = f"{auth_user.get_table_name()}/{auth_user.id}/{truck.get_model_name()}/libre/{truck.libre_key}"
-    client.upload_file(libre, key_prefix)
+    client.upload_file(libre, key_prefix, ext)
     truck.status = TruckStatus.ACTIVE
 
     sess.flush()

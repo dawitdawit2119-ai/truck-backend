@@ -33,16 +33,17 @@ from src.schemas.common import SortParams
 from src.schemas.shipment import TransporterShipment
 from src.schemas.transporter import Transporter as TransporterSchema
 from src.schemas.transporter import TransporterCreate
+from src.services.file_validation import ensure_allowed
 
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "application/pdf", "image/heic", "image/heif"}
 router = APIRouter(prefix="/transporters", tags=["transporters"])
 
 
-def validate_file_type(file: UploadFile) -> None:
-    if file.content_type not in ALLOWED_CONTENT_TYPES:
-        raise CustomHTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, msg=f"Unsupported file type: {file.content_type}"
-        )
+def validate_file_type(file: UploadFile) -> str:
+    try:
+        return ensure_allowed(file, ALLOWED_CONTENT_TYPES)
+    except ValueError as e:
+        raise CustomHTTPException(status_code=status.HTTP_400_BAD_REQUEST, msg=str(e))
 
 
 @router.get("/{id}", response_model=TransporterSchema)
@@ -121,9 +122,9 @@ def upload_verification_files(
     client = s3.client()
     now = now_utc()
     for field_key, file in files.items():
-        validate_file_type(file)
+        ext = validate_file_type(file)
         key_prefix = f"{auth_user.get_table_name()}/{auth_user.id}/business_docs/{now.isoformat()}/{field_key}"
-        client.upload_file(file, key_prefix)
+        client.upload_file(file, key_prefix, ext)
 
     auth_user.verification_docs_key = now.isoformat()
     auth_user.uploaded_verification_docs = True
@@ -145,13 +146,13 @@ def upload_insurance_docs(
     client = s3.client()
     now = now_utc()
 
-    if insurance_doc.content_type != "application/pdf":
-        raise CustomHTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, msg=f"Unsupported file type: {insurance_doc.content_type}"
-        )
+    try:
+        ext = ensure_allowed(insurance_doc, {"application/pdf"})
+    except ValueError as e:
+        raise CustomHTTPException(status_code=status.HTTP_400_BAD_REQUEST, msg=str(e))
 
     key_prefix = f"{auth_user.get_table_name()}/{auth_user.id}/insurance_docs/{now.isoformat()}/policy"
-    client.upload_file(insurance_doc, key_prefix)
+    client.upload_file(insurance_doc, key_prefix, ext)
     auth_user.status_id = TransporterStatus.Active
 
     dq = sess.query(DispatcherQueue).filter_by(transporter_id=auth_user.id).one_or_none()
