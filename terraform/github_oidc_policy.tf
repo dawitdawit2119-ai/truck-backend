@@ -291,6 +291,17 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Effect   = "Allow"
         Action   = ["wafv2:CreateWebACL", "wafv2:GetWebACLForResource"]
         Resource = "*"
+      },
+
+      {
+        Sid    = "AllowEC2AndWAFDescribe",
+        Effect = "Allow",
+        Action = [
+          "ec2:DescribeAvailabilityZones",
+          "ec2:DescribeAddresses",
+          "wafv2:GetIPSet"
+        ],
+        Resource = "*"
       }
     ]
   })
