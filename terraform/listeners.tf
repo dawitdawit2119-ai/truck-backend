@@ -22,24 +22,9 @@ resource "aws_lb_listener" "https" {
   ssl_policy      = "ELBSecurityPolicy-TLS13-1-2-Res-2021-06"
   certificate_arn = aws_acm_certificate_validation.wetruck_ai.certificate_arn
 
+  # Forward by default so application responses include app-set security headers.
   default_action {
-    type = "fixed-response"
-    fixed_response {
-      content_type = "text/plain"
-      message_body = "Not Found"
-      status_code  = "404"
-    }
-  }
-}
-
-resource "aws_lb_listener_rule" "catch_all" {
-  listener_arn = aws_lb_listener.https.arn
-  priority     = 100
-
-  action {
     type             = "forward"
     target_group_arn = aws_lb_target_group.lambda_tg.arn
   }
-
-  condition {}
 }

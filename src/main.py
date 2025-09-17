@@ -22,6 +22,7 @@ from src.middlewares import ExceptionHandlerMiddleware
 from src.middlewares.basic_auth import basic_auth
 from src.middlewares.request_logging import AWSCorrelationIdLoggingMiddleware
 from src.middlewares.request_logging import RequestLoggingMiddleware
+from src.middlewares.security_headers import SecurityHeadersMiddleware
 from src.routers import address_book_entry
 from src.routers import auth
 from src.routers import bd
@@ -101,6 +102,7 @@ else:
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.add_middleware(AWSCorrelationIdLoggingMiddleware)
 app.add_middleware(RequestLoggingMiddleware)
+app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(ExceptionHandlerMiddleware)
 app.add_exception_handler(CustomHTTPException, custom_http_exception_handler)
 if CONFIG.ENV != Env.PROD:
