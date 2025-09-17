@@ -83,24 +83,54 @@ class TelebirrClient(CommonHTTPClient):
         self.merchant_app_id = CONFIG.TELEBIRR_MERCHANT_APP_ID
         self.merchant_code = CONFIG.TELEBIRR_SHORT_CODE
         self.base_url = CONFIG.TELEBIRR_API_URL
-        self.notify_path = CONFIG.TELEBIRR_NOTIFY_URL
+        # Parameterized notify URL with sensible default to cookie domain
+        self.notify_path = (
+            CONFIG.TELEBIRR_NOTIFY_URL
+            if CONFIG.TELEBIRR_NOTIFY_URL
+            else f"https://{CONFIG.COOKIE_DOMAIN}/external/telebirr/callback"
+        )
         # self.notify_path = "http://100.26.110.39:8000/external/telebirr/callback"
 
         self.web_url = CONFIG.TELEBIRR_WEB_URL
 
-    def apply_fabric_token(self) -> Any:
+    def apply_fabric_token(self) -> str:
         headers = {"Content-Type": "application/json", "X-APP-Key": self.fabric_app_id}
         payload = {"appSecret": self.app_secret}
         data = json.dumps(payload)
         try:
-            fabric_token_res = self._client.post(
+            resp = self._client.post(
                 url=self.base_url + "/payment/v1/token",
                 headers=headers,
                 data=data,  # type: ignore[arg-type]
+                timeout=10.0,
             )
         except Exception:
-            logger.exception("Error getting fabric token from telebirr")
-        return fabric_token_res.json()["token"]
+            logger.exception("Telebirr fabric token HTTP request failed")
+            raise
+
+        if resp.status_code != 200:
+            try:
+                body = resp.text
+            except Exception:
+                body = "<unreadable>"
+            logger.error(
+                "Telebirr fabric token non-200 response",
+                extra={"status_code": resp.status_code, "body": body},
+            )
+            raise RuntimeError(f"Telebirr token request failed with status {resp.status_code}")
+
+        try:
+            payload_json = resp.json()
+        except Exception:
+            logger.exception("Telebirr fabric token response is not valid JSON")
+            raise RuntimeError("Telebirr token response parsing error")
+
+        token = payload_json.get("token") if isinstance(payload_json, dict) else None
+        if not token:
+            logger.error("Telebirr fabric token missing in response", extra={"response": payload_json})
+            raise RuntimeError("Telebirr token missing in response")
+
+        return str(token)
 
     ################################################################################################
     # def auth_token(self, app_token: str):
