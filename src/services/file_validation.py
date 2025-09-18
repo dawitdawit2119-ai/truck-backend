@@ -52,6 +52,6 @@ def ensure_allowed(file: UploadFile, allowed_mimes: set[str]) -> str:
     Raises ValueError if not allowed.
     """
     mime, ext = detect_mime_ext(file)
-    if mime not in allowed_mimes:
+    if mime not in allowed_mimes or ext == "bin":
         raise ValueError(f"Unsupported file type: {mime}")
     return ext

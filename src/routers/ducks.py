@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import httpx
+# import httpx
 from fastapi import APIRouter
 from fastapi import Depends
 from fastapi.openapi.docs import get_swagger_ui_html

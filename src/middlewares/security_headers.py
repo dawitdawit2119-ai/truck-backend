@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from typing import Callable, Awaitable
+from typing import Awaitable
+from typing import Callable
 
 from fastapi import Request
 from fastapi import Response
