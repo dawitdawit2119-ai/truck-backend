@@ -70,6 +70,16 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Resource = "*"
       },
 
+      {
+        Sid    = "AllowEC2DescribeSecurityGroups"
+        Effect = "Allow"
+        Action = [
+          "ec2:DescribeSecurityGroups",
+          "ec2:DescribeSecurityGroupRules"
+        ]
+        Resource = "*"
+      },
+
       # Allow reading tags on your ECR repo
       {
         Sid      = "AllowECRListTags"
@@ -125,7 +135,7 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Action   = ["iam:ListRolePolicies"]
         Resource = aws_iam_role.github_actions_oidc.arn
       },
-      
+
       # Lambda: allow reading function definitions
       {
         Sid    = "AllowLambdaGetFunction"
@@ -136,7 +146,7 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
           aws_lambda_function.job_handler.arn
         ]
       },
-      
+
       # Allow describing ALB attributes
       {
         Sid      = "AllowELBDescribeLoadBalancerAttributes"
@@ -184,7 +194,7 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Action   = ["lambda:*"]
         Resource = [aws_lambda_function.rest_backend.arn, aws_lambda_function.job_handler.arn, aws_lambda_event_source_mapping.job_queue_to_lambda.arn]
       },
-      
+
       {
         Sid      = "AllowIAMPutRolePolicy"
         Effect   = "Allow"
@@ -192,9 +202,9 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Resource = aws_iam_role.github_actions_oidc.arn
       },
       {
-        Sid     = "BucketManagement"
-        Effect  = "Allow"
-        Action  = [
+        Sid    = "BucketManagement"
+        Effect = "Allow"
+        Action = [
           "s3:*"
         ]
         Resource = aws_s3_bucket.docs_bucket.arn

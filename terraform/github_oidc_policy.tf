@@ -126,6 +126,16 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Resource = "*"
       },
 
+      {
+        Sid    = "AllowEC2DescribeSecurityGroups"
+        Effect = "Allow"
+        Action = [
+          "ec2:DescribeSecurityGroups",
+          "ec2:DescribeSecurityGroupRules"
+        ]
+        Resource = "*"
+      },
+
       # Allow reading tags on your ECR repo
       {
         Sid      = "AllowECRListTags"
