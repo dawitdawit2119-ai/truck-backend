@@ -7,7 +7,7 @@ aws_region = "us-east-1"
 env = "dev"
 
 # GitHub repository details for OIDC trust policy
-github_owner      = "jz2575"
+github_owner      = "wetruck-ai"
 github_repository = "truck-backend"
 github_branch     = "development"
 
