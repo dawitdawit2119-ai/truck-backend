@@ -10,7 +10,7 @@ env = "dev"
 github_owner      = "wetruck-ai"
 github_repository = "truck-backend"
 github_branch     = "development"
-telebirr_ec2_security_group_id = "sg-042601913e10ee428"
+telebirr_ec2_security_group_id = "sg-0b8ddf1ce349d026a"
 
 route53_assume_role_arn = "arn:aws:iam::047719638913:role/Assume_ManagedRoute53"
 route53_external_id     = "route53-cross-123"
