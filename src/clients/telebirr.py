@@ -102,7 +102,6 @@ class TelebirrClient(CommonHTTPClient):
                 url=self.base_url + "/payment/v1/token",
                 headers=headers,
                 data=data,  # type: ignore[arg-type]
-                timeout=10.0,
             )
         except Exception:
             logger.exception("Telebirr fabric token HTTP request failed")
