@@ -3,7 +3,8 @@
 ##############################
 
 locals {
-  enable_vpc_nat = var.enable_vpc_nat
+  enable_lambda_vpc = var.enable_lambda_vpc
+  enable_vpc_nat    = var.enable_lambda_vpc && var.enable_vpc_nat
 }
 
 data "aws_availability_zones" "available" {
@@ -28,7 +29,7 @@ resource "aws_nat_gateway" "nat" {
 
 # Create private subnets for Lambda
 resource "aws_subnet" "private" {
-  for_each = local.enable_vpc_nat ? { for idx, cidr in var.private_subnet_cidrs : idx => cidr } : {}
+  for_each = local.enable_lambda_vpc ? { for idx, cidr in var.private_subnet_cidrs : idx => cidr } : {}
 
   vpc_id            = data.aws_vpc.default.id
   cidr_block        = each.value
@@ -40,25 +41,28 @@ resource "aws_subnet" "private" {
 }
 
 resource "aws_route_table" "private" {
-  count  = local.enable_vpc_nat ? 1 : 0
+  count  = local.enable_lambda_vpc ? 1 : 0
   vpc_id = data.aws_vpc.default.id
 
-  route {
-    cidr_block     = "0.0.0.0/0"
-    nat_gateway_id = aws_nat_gateway.nat[0].id
+  dynamic "route" {
+    for_each = local.enable_vpc_nat ? [1] : []
+    content {
+      cidr_block     = "0.0.0.0/0"
+      nat_gateway_id = aws_nat_gateway.nat[0].id
+    }
   }
 
   tags = { Name = "private-rt-${var.env}" }
 }
 
 resource "aws_route_table_association" "private_assoc" {
-  for_each       = local.enable_vpc_nat ? aws_subnet.private : {}
+  for_each       = local.enable_lambda_vpc ? aws_subnet.private : {}
   subnet_id      = each.value.id
   route_table_id = aws_route_table.private[0].id
 }
 
 resource "aws_security_group" "lambda_vpc_sg" {
-  count       = local.enable_vpc_nat ? 1 : 0
+  count       = local.enable_lambda_vpc ? 1 : 0
   name        = "lambda-vpc-sg-${var.env}"
   description = "Security group for Lambda in VPC"
   vpc_id      = data.aws_vpc.default.id
@@ -72,7 +76,7 @@ resource "aws_security_group" "lambda_vpc_sg" {
 }
 
 resource "aws_security_group_rule" "telebirr_ec2_allow_lambda" {
-  count = local.enable_vpc_nat && var.telebirr_ec2_security_group_id != "" ? 1 : 0
+  count = local.enable_lambda_vpc && var.telebirr_ec2_security_group_id != "" ? 1 : 0
 
   type                     = "ingress"
   security_group_id        = var.telebirr_ec2_security_group_id

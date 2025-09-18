@@ -94,12 +94,12 @@ resource "aws_iam_role" "github_actions_oidc" {
       },
 
       {
-      "Effect": "Allow",
-      "Principal": {
-        "AWS": "arn:aws:iam::${data.aws_caller_identity.current.account_id}:user/jianghao"
-      },
-      "Action": "sts:AssumeRole"
-    }
+        "Effect" : "Allow",
+        "Principal" : {
+          "AWS" : "arn:aws:iam::${data.aws_caller_identity.current.account_id}:user/jianghao"
+        },
+        "Action" : "sts:AssumeRole"
+      }
     ]
   })
 }
@@ -215,7 +215,7 @@ resource "aws_sqs_queue" "job_queue" {
     deadLetterTargetArn = aws_sqs_queue.ddl.arn
     maxReceiveCount     = 1
   })
-  
+
   tags = {
     Environment = var.env
     Project     = "api-backend"
@@ -274,7 +274,7 @@ resource "aws_lambda_function" "rest_backend" {
   memory_size   = 512
 
   dynamic "vpc_config" {
-    for_each = var.enable_vpc_nat ? [1] : []
+    for_each = var.enable_lambda_vpc ? [1] : []
     content {
       subnet_ids         = values(aws_subnet.private)[*].id
       security_group_ids = [aws_security_group.lambda_vpc_sg[0].id]
@@ -283,10 +283,10 @@ resource "aws_lambda_function" "rest_backend" {
 
   environment {
     variables = {
-      ENV           = var.env
-      JOB_QUEUE_URL = aws_sqs_queue.job_queue.id
-      SCHEDULER_ROLE_ARN = aws_iam_role.scheduler_role.arn
-      REFRESH_TOKEN_TABLE = aws_dynamodb_table.refresh_tokens.name
+      ENV                  = var.env
+      JOB_QUEUE_URL        = aws_sqs_queue.job_queue.id
+      SCHEDULER_ROLE_ARN   = aws_iam_role.scheduler_role.arn
+      REFRESH_TOKEN_TABLE  = aws_dynamodb_table.refresh_tokens.name
       AUTH_BLOCKLIST_TABLE = aws_dynamodb_table.account_blocks.name
       # (other env vars required by your container)
     }
@@ -327,11 +327,11 @@ resource "aws_lambda_function" "job_handler" {
   memory_size   = 512
 
   image_config {
-    command = ["src.job_handler.handler"]  # For SQS worker
+    command = ["src.job_handler.handler"] # For SQS worker
   }
-  
+
   dynamic "vpc_config" {
-    for_each = var.enable_vpc_nat ? [1] : []
+    for_each = var.enable_lambda_vpc ? [1] : []
     content {
       subnet_ids         = values(aws_subnet.private)[*].id
       security_group_ids = [aws_security_group.lambda_vpc_sg[0].id]
@@ -340,8 +340,8 @@ resource "aws_lambda_function" "job_handler" {
 
   environment {
     variables = {
-      ENV           = var.env
-      JOB_QUEUE_URL = aws_sqs_queue.job_queue.id
+      ENV                = var.env
+      JOB_QUEUE_URL      = aws_sqs_queue.job_queue.id
       SCHEDULER_ROLE_ARN = aws_iam_role.scheduler_role.arn
       # (other env vars required by your container)
     }

@@ -47,10 +47,16 @@ variable "telebirr_ec2_port" {
   default     = 443
 }
 
+variable "enable_lambda_vpc" {
+  description = "Attach Lambda functions to private subnets inside the VPC"
+  type        = bool
+  default     = true
+}
+
 variable "enable_vpc_nat" {
   description = "Enable VPC private subnets + NAT Gateway for Lambda static egress IP"
   type        = bool
-  default     = false
+  default     = true
 }
 
 variable "private_subnet_cidrs" {
