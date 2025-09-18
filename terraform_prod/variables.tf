@@ -38,3 +38,15 @@ variable "route53_external_id" {
   description = "External ID of the assumed role in main account with Route53 permissions"
   type        = string
 }
+
+variable "telebirr_ec2_security_group_id" {
+  description = "Security group ID for the Telebirr integration EC2 instance"
+  type        = string
+  default     = ""
+}
+
+variable "telebirr_ec2_port" {
+  description = "Port exposed by the Telebirr integration EC2 instance"
+  type        = number
+  default     = 443
+}

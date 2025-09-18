@@ -2,12 +2,13 @@ from __future__ import annotations
 
 from typing import Any
 
+import httpx
 from fastapi import APIRouter
 from fastapi import Depends
+from fastapi import HTTPException
 from fastapi import Request
 from fastapi import status
 
-from src.clients.telebirr import TelebirrClient
 from src.core.app_logging import logger
 from src.core.config import CONFIG
 from src.core.config import Env
@@ -19,16 +20,50 @@ from src.services.telebirr_sign import verify_signature_for_request
 
 router = APIRouter(prefix="/telebirr", tags=["telebirr"])
 
+TELEBIRR_INTEGRATION_URL = "https://dev-telebirr.wetruck.ai/payment"
+
 
 @router.post("/createOrder")
 def create_order(
     order_create: TelebirrOrderCreate,
     auth_user: Shipper = Depends(auth_shipper),
 ) -> str:
-    client = TelebirrClient()
-    raw_request = client.create_order(title=order_create.title, amount=order_create.amount)
+    payload = {"title": order_create.title, "amount": order_create.amount}
+    try:
+        response = httpx.post(
+            TELEBIRR_INTEGRATION_URL,
+            json=payload,
+            timeout=httpx.Timeout(15.0),
+        )
+        response.raise_for_status()
+    except httpx.HTTPError:
+        logger.exception("Telebirr integration api request failed", extra={"payload": payload})
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Telebirr integration request failed",
+        )
 
-    return raw_request
+    try:
+        payload_json = response.json()
+    except ValueError:
+        logger.exception("Telebirr integration returned non-JSON body")
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Telebirr integration response malformed",
+        )
+
+    payment_url = payload_json.get("paymentUrl") if isinstance(payload_json, dict) else None
+    if not payment_url:
+        logger.error(
+            "Telebirr integration response missing paymentUrl",
+            extra={"response": payload_json},
+        )
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Telebirr integration response missing paymentUrl",
+        )
+
+    return str(payment_url)
 
 
 callback_router = APIRouter(prefix="/external/telebirr", tags=["telebirr"])

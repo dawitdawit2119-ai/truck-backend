@@ -35,16 +35,28 @@ variable "telebirr_cidrs" {
   default     = ["196.188.120.3/32"]
 }
 
+variable "telebirr_ec2_security_group_id" {
+  description = "Security group ID for the Telebirr integration EC2 instance"
+  type        = string
+  default     = ""
+}
+
+variable "telebirr_ec2_port" {
+  description = "Port exposed by the Telebirr integration EC2 instance"
+  type        = number
+  default     = 443
+}
+
 variable "enable_vpc_nat" {
   description = "Enable VPC private subnets + NAT Gateway for Lambda static egress IP"
   type        = bool
-  default     = true
+  default     = false
 }
 
 variable "private_subnet_cidrs" {
   description = "CIDR blocks for private subnets used by Lambda (must be within the VPC CIDR and not overlap existing subnets)"
   type        = list(string)
-  default     = ["172.31.128.0/20","172.31.144.0/20"]
+  default     = ["172.31.128.0/20", "172.31.144.0/20"]
 }
 
 variable "route53_assume_role_arn" {
