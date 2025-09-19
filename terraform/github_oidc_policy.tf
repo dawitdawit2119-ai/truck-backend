@@ -55,7 +55,9 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
           "route53:AssociateVPCWithHostedZone",
           "route53:DisassociateVPCFromHostedZone",
           "route53:ChangeResourceRecordSets",
-          "route53:ListResourceRecordSets"
+          "route53:ListResourceRecordSets",
+          "route53:ListTagsForResource",
+          "route53:ChangeTagsForResource"
         ]
         Resource = "*"
       },
