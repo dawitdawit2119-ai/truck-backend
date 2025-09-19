@@ -62,6 +62,23 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Resource = var.route53_assume_role_arn
       },
 
+      {
+        Sid    = "Route53Changes"
+        Effect = "Allow"
+        Action = [
+          "route53:ListHostedZones",
+          "route53:ListHostedZonesByName",
+          "route53:GetHostedZone",
+          "route53:CreateHostedZone",
+          "route53:DeleteHostedZone",
+          "route53:AssociateVPCWithHostedZone",
+          "route53:DisassociateVPCFromHostedZone",
+          "route53:ChangeResourceRecordSets",
+          "route53:ListResourceRecordSets"
+        ]
+        Resource = "*"
+      },
+
       # Allow Terraform to describe VPCs
       {
         Sid      = "AllowEC2DescribeVPCs"

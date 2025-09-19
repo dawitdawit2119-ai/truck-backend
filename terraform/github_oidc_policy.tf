@@ -47,11 +47,17 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Sid    = "Route53Changes"
         Effect = "Allow"
         Action = [
+          "route53:ListHostedZones",
           "route53:ListHostedZonesByName",
+          "route53:GetHostedZone",
+          "route53:CreateHostedZone",
+          "route53:DeleteHostedZone",
+          "route53:AssociateVPCWithHostedZone",
+          "route53:DisassociateVPCFromHostedZone",
           "route53:ChangeResourceRecordSets",
           "route53:ListResourceRecordSets"
         ]
-        Resource = data.aws_route53_zone.wetruck.arn
+        Resource = "*"
       },
       {
         Sid    = "ELBManagementLB",
