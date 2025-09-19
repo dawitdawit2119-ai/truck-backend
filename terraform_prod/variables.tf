@@ -50,3 +50,21 @@ variable "telebirr_ec2_port" {
   type        = number
   default     = 443
 }
+
+variable "telebirr_private_ip" {
+  description = "Private IP for the Telebirr integration EC2 host"
+  type        = string
+  default     = ""
+}
+
+variable "telebirr_private_hostname" {
+  description = "Hostname to point at the Telebirr integration private IP"
+  type        = string
+  default     = "dev-telebirr.wetruck.ai"
+}
+
+variable "enable_cloudfront" {
+  description = "Provision CloudFront distribution in front of the ALB"
+  type        = bool
+  default     = false
+}
