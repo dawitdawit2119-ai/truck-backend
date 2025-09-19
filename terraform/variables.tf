@@ -77,6 +77,12 @@ variable "enable_vpc_nat" {
   default     = true
 }
 
+variable "enable_cloudfront" {
+  description = "Provision CloudFront distribution in front of the ALB"
+  type        = bool
+  default     = false
+}
+
 variable "private_subnet_cidrs" {
   description = "CIDR blocks for private subnets used by Lambda (must be within the VPC CIDR and not overlap existing subnets)"
   type        = list(string)

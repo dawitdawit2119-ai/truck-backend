@@ -99,6 +99,33 @@ resource "aws_iam_role_policy" "github_actions_infra_policy" {
         Resource = "*"
       },
 
+      {
+        Sid    = "AllowCloudFrontManagement"
+        Effect = "Allow"
+        Action = [
+          "cloudfront:CreateDistribution",
+          "cloudfront:UpdateDistribution",
+          "cloudfront:GetDistribution",
+          "cloudfront:GetDistributionConfig",
+          "cloudfront:DeleteDistribution",
+          "cloudfront:TagResource",
+          "cloudfront:UntagResource",
+          "cloudfront:ListTagsForResource",
+          "cloudfront:ListDistributions",
+          "cloudfront:CreateFunction",
+          "cloudfront:UpdateFunction",
+          "cloudfront:GetFunction",
+          "cloudfront:GetFunctionConfig",
+          "cloudfront:PublishFunction",
+          "cloudfront:DeleteFunction",
+          "cloudfront:DescribeFunction",
+          "cloudfront:ListFunctions",
+          "cloudfront:TestFunction",
+          "cloudfront:CreateInvalidation"
+        ]
+        Resource = "*"
+      },
+
       # Allow reading tags on your ECR repo
       {
         Sid      = "AllowECRListTags"
