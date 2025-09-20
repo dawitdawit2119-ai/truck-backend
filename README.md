@@ -109,3 +109,8 @@ docker compose down --rmi all --volumes --remove-orphans
 ENV=local_dev docker compose build --no-cache
 ENV=local_dev docker compose up -d
 ```
+
+## Quick serve
+```bash
+python -m http.server 8000
+```

@@ -487,3 +487,8 @@ output "sqs_queue_url" {
   description = "URL of the SQS job queue"
   value       = aws_sqs_queue.job_queue.id
 }
+
+output "cloudfront_enabled" {
+  description = "Indicates whether the CloudFront distribution is provisioned"
+  value       = var.enable_cloudfront
+}
