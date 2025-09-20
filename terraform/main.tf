@@ -136,6 +136,15 @@ resource "aws_iam_role_policy" "github_actions_policy" {
         Resource = "arn:aws:ecr:${var.aws_region}:${data.aws_caller_identity.current.account_id}:repository/${aws_ecr_repository.backend.name}"
       },
       {
+        Sid    = "AllowCloudFrontLookups"
+        Effect = "Allow"
+        Action = [
+          "cloudfront:ListCachePolicies",
+          "cloudfront:ListOriginRequestPolicies"
+        ]
+        Resource = "*"
+      },
+      {
         Sid    = "AllowListStateBucket"
         Effect = "Allow"
         Action = [
