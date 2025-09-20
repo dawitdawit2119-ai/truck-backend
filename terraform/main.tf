@@ -140,7 +140,9 @@ resource "aws_iam_role_policy" "github_actions_policy" {
         Effect = "Allow"
         Action = [
           "cloudfront:ListCachePolicies",
-          "cloudfront:ListOriginRequestPolicies"
+          "cloudfront:ListOriginRequestPolicies",
+          "cloudfront:GetOriginRequestPolicy",
+          "cloudfront:GetCachePolicy"
         ]
         Resource = "*"
       },
