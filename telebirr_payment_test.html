@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Open Payment</title>
+</head>
+<body>
+  <button id="btn">Open Payment</button>
+
+  <script>
+    // Paste your raw values here (unencoded):
+    const urlToParse = "https://developerportal.ethiotelebirr.et:38443/payment/web/paygate?appid=1450678780160005&merch_code=817540&nonce_str=gGX3sPFkoouMeD1MNeMyxyJPCwyZm7Sz&prepay_id=018b53b7e4353c03706f60b7b8f10730a98009&timestamp=1758384104&sign_type=SHA256WithRSA&sign=uFs7YxJdkf4GASNNXzS6XXrc12J2drKVvBVoSA83QiW1TUhP2chOs3v6QmgonROlPEwrxGVk3IFwWIIK7sooY41NfCY88DUeoS4oRHAcPxnteW00Jv/Hw30INSuNXE91mKY/GsqXK3K4JuoWfZdmKJ98dADGZi3e9oUQNaX4zeBIW6EVQ2DC2tzc4LKXP0lXBdvP0VRu4xpbaUfa3sFYfQC3pThjZ3tXyPxnR555CWwpJuL84OHKfzP+rTFv8XRd6RDGhmi7lgZQZVYJ6ZLRbTlOQ7gHmadYmQKd8vrEVDbuDKjkQoPhUOjt9+cpF7z2z2y74dZksiF6Kcs8piZFPw==&version=1.0&trade_type=WebCheckout&use_notice_key=false&language=en"
+;
+
+    /**
+     * Parses a URL and extracts its query string parameters into an object.
+     * This custom parser correctly handles values that contain special characters
+     * like '+' which standard parsers might misinterpret as spaces.
+     * @param {string} urlString The URL to parse.
+     * @returns {object} An object of the query parameters.
+     */
+    function parseUrlParams(urlString) {
+      const params = {};
+      const queryString = urlString.split('?')[1];
+      if (!queryString) {
+        return params;
+      }
+
+      for (const pair of queryString.split('&')) {
+        const eqIndex = pair.indexOf('=');
+        if (eqIndex === -1) {
+          params[decodeURIComponent(pair)] = '';
+          continue;
+        }
+        const key = decodeURIComponent(pair.substring(0, eqIndex));
+        const value = decodeURIComponent(pair.substring(eqIndex + 1));
+        params[key] = value;
+      }
+      return params;
+    }
+
+    const params = parseUrlParams(urlToParse);
+
+    function buildUrl(base, params) {
+      const usp = new URLSearchParams();
+      for (const [k, v] of Object.entries(params)) {
+        usp.append(k, v); // URLSearchParams handles encoding safely
+      }
+      console.log('usp', usp)
+      return `${base}?${usp.toString()}`;
+    }
+
+    function openPay() {
+      const safeUrl = buildUrl(base, params);
+      console.log("Opening:", safeUrl);
+
+      // Open the URL in a new tab. This should be called from a user-initiated
+      // event (like a click) to avoid being blocked by popup blockers.
+      window.open(safeUrl, '_blank');
+    }
+
+    document.getElementById('btn').addEventListener('click', openPay);
+  </script>
+</body>
+</html>
