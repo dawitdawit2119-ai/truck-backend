@@ -9,7 +9,7 @@
 
   <script>
     // Paste your raw values here (unencoded):
-    const urlToParse = "https://developerportal.ethiotelebirr.et:38443/payment/web/paygate?appid=1450678780160005&merch_code=817540&nonce_str=gGX3sPFkoouMeD1MNeMyxyJPCwyZm7Sz&prepay_id=018b53b7e4353c03706f60b7b8f10730a98009&timestamp=1758384104&sign_type=SHA256WithRSA&sign=uFs7YxJdkf4GASNNXzS6XXrc12J2drKVvBVoSA83QiW1TUhP2chOs3v6QmgonROlPEwrxGVk3IFwWIIK7sooY41NfCY88DUeoS4oRHAcPxnteW00Jv/Hw30INSuNXE91mKY/GsqXK3K4JuoWfZdmKJ98dADGZi3e9oUQNaX4zeBIW6EVQ2DC2tzc4LKXP0lXBdvP0VRu4xpbaUfa3sFYfQC3pThjZ3tXyPxnR555CWwpJuL84OHKfzP+rTFv8XRd6RDGhmi7lgZQZVYJ6ZLRbTlOQ7gHmadYmQKd8vrEVDbuDKjkQoPhUOjt9+cpF7z2z2y74dZksiF6Kcs8piZFPw==&version=1.0&trade_type=WebCheckout&use_notice_key=false&language=en"
+    const urlToParse = "https://developerportal.ethiotelebirr.et:38443/payment/web/paygate?appid=1450678780160005&merch_code=817540&nonce_str=UIqGhlZSILaWXvY6ItKqdWruEckldkRR&prepay_id=018de5d6ebb7c761f3b4bce0dd0cf10e5cf005&timestamp=1758568500&sign_type=SHA256WithRSA&sign=QSUpn88nMY6KAZZu+MRE7zxUiUrqpd6NS0l9EgEQy850qiqbKqvLjbs8A3qJ8myfOm3Eg7xJWl+crJc56GegzF5J1PfTxcWpVEpFb9sJUp2d3ihpjGKgUd6DfMC0Gf4+J59EWW4BZlMYRhLfjbp6RFRYWYQz1I1dc3f8dXDaFtd1vgjcEAFsdLd5QB4IvxjJFOWmR7U9etIq8fdNDD3PlO0YR87yR+ohouYpmatSNqovMNYhb3ZsYsptFKWNHgVX1kPEr7l84snHM4ac2T+G5278b4K17sMxOxNKFyUIfawLptvcMzNtXZ+Okz/rIgEuXBBcCBzc2YTs+C4cteI4SA==&version=1.0&trade_type=Checkout&use_notice_key=false&language=en"
 ;
 
     /**
@@ -40,7 +40,7 @@
     }
 
     const params = parseUrlParams(urlToParse);
-
+    console.log('params', params)
     function buildUrl(base, params) {
       const usp = new URLSearchParams();
       for (const [k, v] of Object.entries(params)) {
@@ -51,12 +51,10 @@
     }
 
     function openPay() {
-      const safeUrl = buildUrl(base, params);
-      console.log("Opening:", safeUrl);
-
+      // const safeUrl = buildUrl(base, params);
       // Open the URL in a new tab. This should be called from a user-initiated
       // event (like a click) to avoid being blocked by popup blockers.
-      window.open(safeUrl, '_blank');
+      window.open(urlToParse, '_blank');
     }
 
     document.getElementById('btn').addEventListener('click', openPay);
