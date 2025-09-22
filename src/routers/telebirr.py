@@ -66,26 +66,26 @@ def create_order(
     return str(payment_url)
 
 
-callback_router = APIRouter(prefix="/external/telebirr", tags=["telebirr"])
+# callback_router = APIRouter(prefix="/external/telebirr", tags=["telebirr"])
 
 
-@callback_router.post("/callback")
-async def telebirr_callback(request: Request, payload: dict[str, Any]) -> CustomORJSONResponse:
-    # public_key = CONFIG.TELEBIRR_PUBLIC_KEY
-    # if not public_key:
-    #     # In non-local envs, require signature verification to be configured
-    #     if CONFIG.ENV not in [Env.LOCAL_DEV, Env.LOCAL_TEST]:
-    #         logger.warning("Telebirr public key not configured; rejecting callback")
-    #         return CustomORJSONResponse(code=status.HTTP_403_FORBIDDEN, msg="forbidden")
-    #     else:
-    #         logger.warning("Telebirr public key not set (dev/test); skipping verification")
-    #         return CustomORJSONResponse(code=status.HTTP_200_OK, msg="ok")
+# @callback_router.post("/callback")
+# async def telebirr_callback(request: Request, payload: dict[str, Any]) -> CustomORJSONResponse:
+#     # public_key = CONFIG.TELEBIRR_PUBLIC_KEY
+#     # if not public_key:
+#     #     # In non-local envs, require signature verification to be configured
+#     #     if CONFIG.ENV not in [Env.LOCAL_DEV, Env.LOCAL_TEST]:
+#     #         logger.warning("Telebirr public key not configured; rejecting callback")
+#     #         return CustomORJSONResponse(code=status.HTTP_403_FORBIDDEN, msg="forbidden")
+#     #     else:
+#     #         logger.warning("Telebirr public key not set (dev/test); skipping verification")
+#     #         return CustomORJSONResponse(code=status.HTTP_200_OK, msg="ok")
 
-    # ok = verify_signature_for_request(payload, public_key)
-    # if not ok:
-    #     logger.warning("Telebirr callback signature verification failed")
-    #     return CustomORJSONResponse(code=status.HTTP_403_FORBIDDEN, msg="forbidden")
+#     # ok = verify_signature_for_request(payload, public_key)
+#     # if not ok:
+#     #     logger.warning("Telebirr callback signature verification failed")
+#     #     return CustomORJSONResponse(code=status.HTTP_403_FORBIDDEN, msg="forbidden")
 
-    # logger.info("Telebirr callback verified successfully")
-    logger.info("telebirr callback received", extra={**payload})
-    return CustomORJSONResponse(code=status.HTTP_200_OK, msg="success")
+#     # logger.info("Telebirr callback verified successfully")
+#     logger.info("telebirr callback received", extra={**payload})
+#     return CustomORJSONResponse(code=status.HTTP_200_OK, msg="success")
