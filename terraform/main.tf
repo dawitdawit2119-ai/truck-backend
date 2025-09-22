@@ -104,68 +104,9 @@ resource "aws_iam_role" "github_actions_oidc" {
   })
 }
 
-resource "aws_iam_role_policy" "github_actions_policy" {
-  name = "GitHubActionsPolicy-${var.env}"
-  role = aws_iam_role.github_actions_oidc.id
-
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Sid    = "AllowGetAuthorizationToken"
-        Effect = "Allow"
-        Action = [
-          "ecr:GetAuthorizationToken"
-        ]
-        Resource = "*"
-      },
-      {
-        Sid    = "AllowECRImagePullandUploads"
-        Effect = "Allow"
-        Action = [
-          "ecr:BatchCheckLayerAvailability",
-          "ecr:InitiateLayerUpload",
-          "ecr:UploadLayerPart",
-          "ecr:CompleteLayerUpload",
-          "ecr:PutImage",
-          "ecr:DescribeImages",
-          "ecr:BatchGetImage",
-          "ecr:GetDownloadUrlForLayer",
-          "ecr:DescribeRepositories"
-        ]
-        Resource = "arn:aws:ecr:${var.aws_region}:${data.aws_caller_identity.current.account_id}:repository/${aws_ecr_repository.backend.name}"
-      },
-      {
-        Sid    = "AllowCloudFrontLookups"
-        Effect = "Allow"
-        Action = [
-          "cloudfront:ListCachePolicies",
-          "cloudfront:ListOriginRequestPolicies",
-          "cloudfront:GetOriginRequestPolicy",
-          "cloudfront:GetCachePolicy"
-        ]
-        Resource = "*"
-      },
-      {
-        Sid    = "AllowListStateBucket"
-        Effect = "Allow"
-        Action = [
-          "s3:ListBucket"
-        ]
-        Resource = "arn:aws:s3:::wetruck-dev-terraform" # your state bucket name
-      },
-      {
-        Sid    = "AllowReadWriteStateObjects"
-        Effect = "Allow"
-        Action = [
-          "s3:GetObject",
-          "s3:PutObject",
-          "s3:DeleteObject"
-        ]
-        Resource = "arn:aws:s3:::wetruck-dev-terraform/backend/*" # your state key prefix
-      }
-    ]
-  })
+resource "aws_iam_role_policy_attachment" "github_actions_admin" {
+  role       = aws_iam_role.github_actions_oidc.name
+  policy_arn = "arn:aws:iam::aws:policy/AdministratorAccess"
 }
 
 resource "aws_iam_role" "lambda_exec" {
