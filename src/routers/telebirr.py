@@ -20,7 +20,11 @@ def create_order(
     order_create: TelebirrOrderCreate,
     auth_user: Shipper = Depends(auth_shipper),
 ) -> str:
-    payload = {"title": order_create.title, "amount": order_create.amount, "shipment_id": order_create.shipment_id}
+    payload = {
+        "title": order_create.title,
+        "amount": order_create.amount,
+        "shipment_id": str(order_create.shipment_id),
+    }
     try:
         response = httpx.post(
             CONFIG.TELEBIRR_INTEGRATION_URL,
