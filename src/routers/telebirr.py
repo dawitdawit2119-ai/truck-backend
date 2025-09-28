@@ -1,26 +1,18 @@
 from __future__ import annotations
 
-from typing import Any
-
 import httpx
 from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import HTTPException
-from fastapi import Request
 from fastapi import status
 
 from src.core.app_logging import logger
 from src.core.config import CONFIG
-from src.core.config import Env
 from src.middlewares.auth_user import auth_shipper
 from src.model.shipper import Shipper
-from src.routers.responses import CustomORJSONResponse
 from src.schemas.telebirr import TelebirrOrderCreate
-from src.services.telebirr_sign import verify_signature_for_request
 
 router = APIRouter(prefix="/telebirr", tags=["telebirr"])
-
-TELEBIRR_INTEGRATION_URL = "https://dev-telebirr.wetruck.ai/payment"
 
 
 @router.post("/createOrder")
@@ -28,10 +20,10 @@ def create_order(
     order_create: TelebirrOrderCreate,
     auth_user: Shipper = Depends(auth_shipper),
 ) -> str:
-    payload = {"title": order_create.title, "amount": order_create.amount}
+    payload = {"title": order_create.title, "amount": order_create.amount, "shipment_id": order_create.shipment_id}
     try:
         response = httpx.post(
-            TELEBIRR_INTEGRATION_URL,
+            CONFIG.TELEBIRR_INTEGRATION_URL,
             json=payload,
             timeout=httpx.Timeout(15.0),
         )
