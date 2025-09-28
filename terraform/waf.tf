@@ -15,7 +15,7 @@ resource "aws_wafv2_web_acl" "api" {
 
   rule {
     name     = "AuthRateLimit"
-    priority = 0
+    priority = 1
 
     action {
       block {}
@@ -48,10 +48,55 @@ resource "aws_wafv2_web_acl" "api" {
     }
   }
 
+  rule {
+    name     = "AllowUploads"
+    priority = 2
+
+    action {
+      allow {}
+    }
+
+    statement {
+      and_statement {
+        statement {
+          regex_match_statement {
+            regex_string = "(/upload/|/libre)"
+            field_to_match {
+              uri_path {}
+            }
+            text_transformation {
+              priority = 0
+              type     = "NONE"
+            }
+          }
+        }
+        statement {
+          size_constraint_statement {
+            field_to_match {
+              body {}
+            }
+            comparison_operator = "LE"
+            size                = 2097152 # 2 MB
+            text_transformation {
+              priority = 0
+              type     = "NONE"
+            }
+          }
+        }
+      }
+    }
+
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "AllowUploads"
+      sampled_requests_enabled   = true
+    }
+  }
+
   # Allow Telebirr callback only from approved IPs
   rule {
     name     = "TelebirrCallbackAllow"
-    priority = 1
+    priority = 3
 
     action {
       allow {}
@@ -88,7 +133,7 @@ resource "aws_wafv2_web_acl" "api" {
   # Block all other sources hitting the Telebirr callback path
   rule {
     name     = "TelebirrCallbackBlockOthers"
-    priority = 2
+    priority = 4
 
     action {
       block {}
@@ -117,7 +162,7 @@ resource "aws_wafv2_web_acl" "api" {
 
   rule {
     name     = "AWS-AWSManagedRulesCommonRuleSet"
-    priority = 3
+    priority = 5
 
     override_action {
       none {}
@@ -139,7 +184,7 @@ resource "aws_wafv2_web_acl" "api" {
 
   rule {
     name     = "AWS-AWSManagedRulesSQLiRuleSet"
-    priority = 4
+    priority = 6
 
     override_action {
       none {}
