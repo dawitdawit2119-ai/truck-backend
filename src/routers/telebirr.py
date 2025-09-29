@@ -6,6 +6,7 @@ from fastapi import Depends
 from fastapi import HTTPException
 from fastapi import status
 from sqlalchemy.orm import Session
+from sqlalchemy.orm import joinedload
 
 from src.core.app_logging import logger
 from src.core.config import CONFIG
@@ -76,7 +77,7 @@ def telebirr_callback(callback_data: TelebirrCallbackData, sess: Session = Depen
 
     payment = (
         sess.query(TelebirrPayment)
-        .options(TelebirrPayment.shipment)
+        .options(joinedload(TelebirrPayment.shipment))
         .filter(TelebirrPayment.merch_order_id == callback_data.merch_order_id)
         .one_or_none()
     )
