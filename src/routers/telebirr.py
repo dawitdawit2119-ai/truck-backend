@@ -85,13 +85,17 @@ def telebirr_callback(callback_data: TelebirrCallbackData, sess: Session = Depen
         logger.warning("Telebirr payment not found", extra={"merch_order_id": callback_data.merch_order_id})
         return {"code": "200", "msg": "payment not found"}
 
-    payment.app_id = callback_data.appid
-    payment.merch_code = callback_data.merch_code
+    if (
+        payment.app_id != callback_data.appid
+        or payment.merch_code != callback_data.merch_code
+        or payment.total_amount != callback_data.total_amount
+        or payment.trans_currency != callback_data.trans_currency
+    ):  # check if payment.app_id = callback_data.appid
+        logger.warning("Telebirr payment not completed", extra={"merch_order_id": payment.merch_order_id})
+        return {"code": "200", "msg": "payment detail inconsistent"}
     payment.trade_status = callback_data.trade_status
     payment.payment_order_id = callback_data.payment_order_id
-    payment.total_amount = callback_data.total_amount
     payment.trans_id = callback_data.trans_id
-    payment.trans_currency = callback_data.trans_currency
     payment.trade_end_time = callback_data.trans_end_time
     payment.notify_time = callback_data.notify_time
 
