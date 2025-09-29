@@ -114,3 +114,6 @@ ENV=local_dev docker compose up -d
 ```bash
 python -m http.server 8000
 ```
+
+## Command Issue for deployment
+When adding ENV VAR, make sure they are added to both lambda functions
