@@ -2,11 +2,12 @@ from __future__ import annotations
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
 
-from src.core.dt import now_utc
-from src.model.telebirr_payment import TelebirrPayment
 from src.conftest import get_test_client
+from src.core.dt import now_utc
 from src.model.shipment import Shipment
+from src.model.telebirr_payment import TelebirrPayment
 
 
 @pytest.fixture
@@ -15,7 +16,7 @@ def api_client() -> TestClient:
 
 
 @pytest.fixture
-def telebirr_payments(test_db_session, base_shipments) -> tuple[TelebirrPayment]:
+def telebirr_payments(test_db_session: Session, base_shipments: tuple[Shipment,]) -> tuple[TelebirrPayment, ...]:
     shipment = base_shipments[0]
     payment = TelebirrPayment(
         shipment_id=shipment.id,
@@ -40,7 +41,7 @@ def telebirr_payments(test_db_session, base_shipments) -> tuple[TelebirrPayment]
 
 
 @pytest.fixture
-def telebirr_callback_payload():
+def telebirr_callback_payload():  # type: ignore [no-untyped-def]
     def _build(
         *,
         merch_order_id: str,
@@ -69,10 +70,14 @@ def telebirr_callback_payload():
     return _build
 
 
-def test_callback_returns_not_found(api_client: TestClient, telebirr_callback_payload, monkeypatch):
+def test_callback_returns_not_found(  # type: ignore [no-untyped-def]
+    api_client: TestClient,
+    telebirr_callback_payload,
+    monkeypatch,
+):
     captured = {}
 
-    def _noop_enqueue(*args, **kwargs):  # pragma: no cover - defensive
+    def _noop_enqueue(*args, **kwargs):  # type: ignore [no-untyped-def]
         captured["called"] = True
 
     monkeypatch.setattr("src.routers.telebirr.enqueue_job", _noop_enqueue)
@@ -87,16 +92,16 @@ def test_callback_returns_not_found(api_client: TestClient, telebirr_callback_pa
     assert "called" not in captured
 
 
-def test_callback_rejects_inconsistent_details(
+def test_callback_rejects_inconsistent_details(  # type: ignore [no-untyped-def]
     api_client: TestClient,
     telebirr_payments: tuple[TelebirrPayment, ...],
     telebirr_callback_payload,
     monkeypatch,
-):
+) -> None:
     payment = telebirr_payments[0]
     captured = {}
 
-    def _noop_enqueue(*args, **kwargs):  # pragma: no cover - defensive
+    def _noop_enqueue(*args, **kwargs) -> None:  # type: ignore [no-untyped-def]
         captured["called"] = True
 
     monkeypatch.setattr("src.routers.telebirr.enqueue_job", _noop_enqueue)
@@ -111,7 +116,7 @@ def test_callback_rejects_inconsistent_details(
     assert "called" not in captured
 
 
-def test_callback_success_updates_payment_and_enqueue_job(
+def test_callback_success_updates_payment_and_enqueue_job(  # type: ignore [no-untyped-def]
     api_client: TestClient,
     telebirr_payments: tuple[TelebirrPayment, ...],
     base_shipments: tuple[Shipment, ...],
@@ -122,7 +127,7 @@ def test_callback_success_updates_payment_and_enqueue_job(
     payment = telebirr_payments[0]
     enqueued = {}
 
-    def _capture_enqueue(job_type, payload, *, delay_seconds=0):
+    def _capture_enqueue(job_type, payload, *, delay_seconds=0):  # type: ignore [no-untyped-def]
         enqueued["job_type"] = job_type
         enqueued["payload"] = payload
         enqueued["delay_seconds"] = delay_seconds
