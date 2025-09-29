@@ -60,7 +60,7 @@ resource "aws_wafv2_web_acl" "api" {
       and_statement {
         statement {
           regex_match_statement {
-            regex_string = "(/upload/|/libre)"
+            regex_string = "(/upload/|/libre|/delivery)"
             field_to_match {
               uri_path {}
             }
