@@ -14,7 +14,7 @@ Example usage:
 
 ```bash
 terraform init
-terraform plan -var "lambda_image_uri=xxxx"
+terraform plan -var "lambda_image_uri=577638353021.dkr.ecr.us-east-1.amazonaws.com/backend-dev:xxxxxxx"
 ```
 Remote state is stored in S3. Adjust `backend.tf` with your bucket
 

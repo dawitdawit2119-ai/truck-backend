@@ -6,6 +6,16 @@ resource "aws_lb" "api_lb" {
   security_groups    = [aws_security_group.lb_sg.id]
 }
 
+locals {
+  common_lambda_environment_variables = {
+    ENV                  = var.env
+    JOB_QUEUE_URL        = aws_sqs_queue.job_queue.id
+    SCHEDULER_ROLE_ARN   = aws_iam_role.scheduler_role.arn
+    REFRESH_TOKEN_TABLE  = aws_dynamodb_table.refresh_tokens.name
+    AUTH_BLOCKLIST_TABLE = aws_dynamodb_table.account_blocks.name
+    # (other env vars required by your container)
+  }
+}
 
 resource "aws_security_group" "lb_sg" {
   # Allows inbound HTTP traffic from anywhere and all outbound traffic
@@ -234,14 +244,7 @@ resource "aws_lambda_function" "rest_backend" {
   }
 
   environment {
-    variables = {
-      ENV                  = var.env
-      JOB_QUEUE_URL        = aws_sqs_queue.job_queue.id
-      SCHEDULER_ROLE_ARN   = aws_iam_role.scheduler_role.arn
-      REFRESH_TOKEN_TABLE  = aws_dynamodb_table.refresh_tokens.name
-      AUTH_BLOCKLIST_TABLE = aws_dynamodb_table.account_blocks.name
-      # (other env vars required by your container)
-    }
+    variables = local.common_lambda_environment_variables
   }
 
   tags = {
@@ -291,14 +294,7 @@ resource "aws_lambda_function" "job_handler" {
   }
 
   environment {
-    variables = {
-      ENV                = var.env
-      JOB_QUEUE_URL      = aws_sqs_queue.job_queue.id
-      SCHEDULER_ROLE_ARN = aws_iam_role.scheduler_role.arn
-      REFRESH_TOKEN_TABLE  = aws_dynamodb_table.refresh_tokens.name
-      AUTH_BLOCKLIST_TABLE = aws_dynamodb_table.account_blocks.name
-      # (other env vars required by your container)
-    }
+    variables = local.common_lambda_environment_variables
   }
 
   tags = {
