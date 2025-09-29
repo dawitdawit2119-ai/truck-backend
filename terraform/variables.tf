@@ -32,7 +32,7 @@ variable "lambda_image_uri" {
 variable "telebirr_cidrs" {
   description = "List of Telebirr source IP CIDRs to allow for callbacks"
   type        = list(string)
-  default     = ["196.188.120.3/32"]
+  default     = ["196.188.120.3/32", "98.116.237.142/32"]
 }
 
 variable "telebirr_ec2_security_group_id" {

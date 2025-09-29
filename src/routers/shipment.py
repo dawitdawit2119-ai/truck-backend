@@ -448,6 +448,7 @@ def finalize_shipment(
     shipment.assignment_status = AssignmentStatus.Pending
 
     sess.flush()
+    # TODO remove this after payment integration
     enqueue_job(
         "dispatch_shipment",
         {"shipment_id": str(shipment.id)},

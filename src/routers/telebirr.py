@@ -5,11 +5,16 @@ from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import HTTPException
 from fastapi import status
+from sqlalchemy.orm import Session
 
 from src.core.app_logging import logger
 from src.core.config import CONFIG
+from src.core.db import get_session
+from src.jobs.queue import enqueue_job
 from src.middlewares.auth_user import auth_shipper
 from src.model.shipper import Shipper
+from src.model.telebirr_payment import TelebirrPayment
+from src.schemas.telebirr import TelebirrCallbackData
 from src.schemas.telebirr import TelebirrOrderCreate
 
 router = APIRouter(prefix="/telebirr", tags=["telebirr"])
@@ -62,26 +67,52 @@ def create_order(
     return str(payment_url)
 
 
-# callback_router = APIRouter(prefix="/external/telebirr", tags=["telebirr"])
+callback_router = APIRouter(prefix="/external/telebirr", tags=["telebirr"])
 
 
-# @callback_router.post("/callback")
-# async def telebirr_callback(request: Request, payload: dict[str, Any]) -> CustomORJSONResponse:
-#     # public_key = CONFIG.TELEBIRR_PUBLIC_KEY
-#     # if not public_key:
-#     #     # In non-local envs, require signature verification to be configured
-#     #     if CONFIG.ENV not in [Env.LOCAL_DEV, Env.LOCAL_TEST]:
-#     #         logger.warning("Telebirr public key not configured; rejecting callback")
-#     #         return CustomORJSONResponse(code=status.HTTP_403_FORBIDDEN, msg="forbidden")
-#     #     else:
-#     #         logger.warning("Telebirr public key not set (dev/test); skipping verification")
-#     #         return CustomORJSONResponse(code=status.HTTP_200_OK, msg="ok")
+@callback_router.post("/callback")
+def telebirr_callback(callback_data: TelebirrCallbackData, sess: Session = Depends(get_session)) -> dict[str, str]:
+    logger.info("telebirr callback received", extra={**callback_data.model_dump()})
 
-#     # ok = verify_signature_for_request(payload, public_key)
-#     # if not ok:
-#     #     logger.warning("Telebirr callback signature verification failed")
-#     #     return CustomORJSONResponse(code=status.HTTP_403_FORBIDDEN, msg="forbidden")
+    payment = (
+        sess.query(TelebirrPayment)
+        .options(TelebirrPayment.shipment)
+        .filter(TelebirrPayment.merch_order_id == callback_data.merch_order_id)
+        .one_or_none()
+    )
 
-#     # logger.info("Telebirr callback verified successfully")
-#     logger.info("telebirr callback received", extra={**payload})
-#     return CustomORJSONResponse(code=status.HTTP_200_OK, msg="success")
+    if not payment:
+        logger.warning("Telebirr payment not found", extra={"merch_order_id": callback_data.merch_order_id})
+        return {"code": "200", "msg": "payment not found"}
+
+    payment.app_id = callback_data.appid
+    payment.merch_code = callback_data.merch_code
+    payment.trade_status = callback_data.trade_status
+    payment.payment_order_id = callback_data.payment_order_id
+    payment.total_amount = callback_data.total_amount
+    payment.trans_id = callback_data.trans_id
+    payment.trans_currency = callback_data.trans_currency
+    payment.trade_end_time = callback_data.trans_end_time
+    payment.notify_time = callback_data.notify_time
+
+    if payment.trade_status.upper() != "COMPLETED":
+        logger.warning("Telebirr payment not completed", extra={"merch_order_id": payment.merch_order_id})
+        return {"code": "200", "msg": "trade status not completed"}
+
+    payment.shipment.is_paid = True
+    sess.flush()
+
+    job_payload = {"shipment_id": str(payment.shipment_id)}
+    try:
+        enqueue_job("dispatch_shipment", job_payload)
+        logger.info(
+            "dispatch_shipment job enqueued from telebirr callback",
+            extra={"merch_order_id": payment.merch_order_id, "shipment_id": str(payment.shipment_id)},
+        )
+    except Exception:
+        logger.exception(
+            "failed to enqueue dispatch_shipment job from telebirr callback",
+            extra={"merch_order_id": payment.merch_order_id, "shipment_id": str(payment.shipment_id)},
+        )
+
+    return {"code": "200", "msg": "success"}
