@@ -125,7 +125,7 @@ api_routers = [
 for router in api_routers:
     app.include_router(router, prefix="/api/v1")
 
-# app.include_router(telebirr.callback_router)
+app.include_router(telebirr.callback_router)
 
 
 @app.get("/openapi.json", tags=["ducks"], include_in_schema=False)

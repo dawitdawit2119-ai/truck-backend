@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import timedelta
+from typing import Any
 from typing import Iterator
 from unittest import mock
 from unittest.mock import MagicMock
@@ -74,7 +75,7 @@ class _FakeDynamoGlobal:
         return {"S": str(value)}
 
     # Methods used by auth/session code (hash+range)
-    def get_item(self, hash_key: str, range_key: str):
+    def get_item(self, hash_key: str, range_key: str) -> dict[str, Any] | None:
         return self._hr_store.get((hash_key, range_key))
 
     def delete_item(self, hash_key: str, range_key: str) -> None:
@@ -91,7 +92,7 @@ class _FakeDynamoGlobal:
         self._hr_store[(hash_key, range_key)] = existing
 
     # Raw helpers used by rate limit service
-    def get_item_raw(self, table: str, key: dict[str, object]):
+    def get_item_raw(self, table: str, key: dict[str, object]) -> dict[str, Any] | None:
         account = str(key.get("account"))
         return self._raw_store.get((table, account))
 

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 from fastapi.testclient import TestClient
 
 from src.clients import dynamodb
@@ -14,7 +16,7 @@ class _FakeDynamo:
         self.refresh_token = refresh_token
         self.deleted = False
 
-    def get_item(self, hash_key: str, range_key: str):  # noqa: D401 - simple fake
+    def get_item(self, hash_key: str, range_key: str) -> dict[str, Any]:  # noqa: D401 - simple fake
         return {
             "token_hash": {"S": hash_token(self.refresh_token)},
             "expires_at": {"N": "9999999999"},
@@ -30,7 +32,7 @@ class _FakeDynamo:
 client = TestClient(app)
 
 
-def test_refresh_detects_suspicious_activity(monkeypatch):
+def test_refresh_detects_suspicious_activity(monkeypatch):  # type: ignore [no-untyped-def]
     raw_refresh = "refresh-token"
     fake = _FakeDynamo(raw_refresh)
     monkeypatch.setattr(dynamodb, "client", lambda: fake)

@@ -60,6 +60,7 @@ class Shipment(Base):
     assigned_driver_id: Mapped[Optional[int]] = mapped_column(ForeignKey("drivers.id"))
     assigned_truck_id: Mapped[Optional[int]] = mapped_column(ForeignKey("trucks.id"))
     is_returning: Mapped[bool] = mapped_column(default=False)
+    is_paid: Mapped[bool] = mapped_column(default=False)
 
     rating: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     review: Mapped[Optional[str]] = mapped_column(nullable=True)
