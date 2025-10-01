@@ -7,6 +7,7 @@ import random
 import secrets
 from datetime import datetime
 from datetime import timedelta
+from typing import Literal
 from typing import Optional
 from typing import Union
 from uuid import uuid4
@@ -26,6 +27,7 @@ from src.constants import UserType
 from src.constants import VerificationCodeType
 from src.core.app_logging import logger
 from src.core.config import CONFIG
+from src.core.config import Env
 from src.core.db import get_session
 from src.core.dt import now_utc
 from src.core.email_utils import send_email
@@ -52,6 +54,8 @@ router = APIRouter(
     prefix="/auth",
     tags=["auth"],
 )
+
+SAMESITE: Literal["strict"] | None = None if CONFIG.ENV in (Env.DEV, Env.LOCAL_DEV) else "strict"
 
 
 def hash_password(pswd: str) -> str:
@@ -231,7 +235,7 @@ def response_with_login(
         httponly=True,
         max_age=365 * 24 * 60 * 60,
         secure=not CONFIG.INSECURE_COOKIE_INSECURE,
-        samesite="strict",
+        samesite=SAMESITE,
         domain=CONFIG.COOKIE_DOMAIN,
         path="/",
     )
@@ -243,7 +247,7 @@ def response_with_login(
         max_age=15 * 60,
         expires=15 * 60,
         secure=not CONFIG.INSECURE_COOKIE_INSECURE,
-        samesite="strict",
+        samesite=SAMESITE,
         domain=CONFIG.COOKIE_DOMAIN,
         path="/",
     )
@@ -255,7 +259,7 @@ def response_with_login(
         max_age=25 * 60 * 60,
         expires=25 * 60 * 60,
         secure=not CONFIG.INSECURE_COOKIE_INSECURE,
-        samesite="strict",
+        samesite=SAMESITE,
         domain=CONFIG.COOKIE_DOMAIN,
         path="/",
     )
@@ -383,7 +387,7 @@ def refresh_tokens(
             max_age=0,
             httponly=True,
             secure=not CONFIG.INSECURE_COOKIE_INSECURE,
-            samesite="strict",
+            samesite=SAMESITE,
             domain=CONFIG.COOKIE_DOMAIN,
             path="/",
         )
@@ -394,7 +398,7 @@ def refresh_tokens(
             max_age=0,
             httponly=True,
             secure=not CONFIG.INSECURE_COOKIE_INSECURE,
-            samesite="strict",
+            samesite=SAMESITE,
             domain=CONFIG.COOKIE_DOMAIN,
             path="/",
         )
@@ -452,7 +456,7 @@ def refresh_tokens(
         max_age=15 * 60,
         expires=15 * 60,
         secure=not CONFIG.INSECURE_COOKIE_INSECURE,
-        samesite="strict",
+        samesite=SAMESITE,
         domain=CONFIG.COOKIE_DOMAIN,
         path="/",
     )
@@ -464,7 +468,7 @@ def refresh_tokens(
         max_age=25 * 60 * 60,
         expires=25 * 60 * 60,
         secure=not CONFIG.INSECURE_COOKIE_INSECURE,
-        samesite="strict",
+        samesite=SAMESITE,
         domain=CONFIG.COOKIE_DOMAIN,
         path="/",
     )
@@ -520,7 +524,7 @@ def logout(
         max_age=0,
         httponly=True,
         secure=not CONFIG.INSECURE_COOKIE_INSECURE,
-        samesite="strict",
+        samesite=SAMESITE,
         domain=CONFIG.COOKIE_DOMAIN,
         path="/",
     )
@@ -532,7 +536,7 @@ def logout(
         max_age=0,
         httponly=True,
         secure=not CONFIG.INSECURE_COOKIE_INSECURE,
-        samesite="strict",
+        samesite=SAMESITE,
         domain=CONFIG.COOKIE_DOMAIN,
         path="/",
     )
