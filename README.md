@@ -3,12 +3,41 @@ Freight App Backend
 
 
 ## Installation/Dev Steup
+### 1. Install [Python 3.11](https://www.python.org/downloads/release/python-3119/)
+### 2. Install poetry
+```bash
+curl -sSL https://install.python-poetry.org | POETRY_VERSION=1.8.4 python3 -
+```
+### 3. Install packages at project root directory:
+```bash
+poetry install
+```
+### 4. Install psql, pg_dump, and set up .pg_service.conf, .pgpass
+### 4. Spin up local test db
+```bash
+docker compose -f docker-compose-testdb.yml up -d
+```
+### 5. Dump database schema
+```bash
+pg_dump service=wetruck-dev -s | psql service=local-test (with .pg_service.conf, .pgpass set up)
+```
+### 5. Start dev envivironment locally (require dotenv/local_dev.env)
+    ENV=local_dev poetry run uvicorn src.main:app --reload
 
+## Test DB and Linting
 ### Log into the local test db
     PGPASSWORD=test123abc psql -h localhost -U test -d test
 
-### Start dev envivironment locally
-    ENV=local_dev poetry run uvicorn src.main:app --reload
+### Linting
+```bash
+poetry run isort src && poetry run black src && poetry run flake8 src && poetry run mypy src
+```
+## Extra Notes
+
+### Refresh local test db
+    1. docker compose -f docker-compose-testdb.yml down -v 
+    2. docker compose -f docker-compose-testdb.yml up -d
+    3. pg_dump service=wetruck-dev -s | psql service=local-test (with .pg_service.conf, .pgpass set up)
 
 ### Pull repo to server
     1. start the ssh agent locally:
@@ -31,11 +60,6 @@ Freight App Backend
     4. Test deployment
         curl localhost:8000/healthcheck
     note: docker compose restart to update if still see old version
-
-### Refresh local test db
-    1. docker compose -f docker-compose-testdb.yml down -v 
-    2. docker compose -f docker-compose-testdb.yml up -d
-    3. pg_dump service=wetruck-dev -s | psql service=local-test (with .pg_service.conf, .pgpass set up)
 
 
 ### Build binary local to deploy in EC2 linux
@@ -74,11 +98,6 @@ sudo certbot certonly --standalone \
 ```
 ```bash
 docker start my-nginx
-```
-
-### Linting
-```bash
-poetry run isort src && poetry run black src && poetry run flake8 src && poetry run mypy src
 ```
 
 ## Terraform Deployments
