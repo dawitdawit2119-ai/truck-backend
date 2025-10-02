@@ -14,6 +14,82 @@ resource "aws_wafv2_web_acl" "api" {
   }
 
   rule {
+    name     = "AllowKnownPaths"
+    priority = 0
+
+    action {
+      block {}
+    }
+
+    statement {
+      not_statement {
+        statement {
+          or_statement {
+            statement {
+              byte_match_statement {
+                search_string         = "/api"
+                positional_constraint = "STARTS_WITH"
+                field_to_match {
+                  uri_path {}
+                }
+                text_transformation {
+                  priority = 0
+                  type     = "LOWERCASE"
+                }
+              }
+            }
+            statement {
+              byte_match_statement {
+                search_string         = "/healthcheck"
+                positional_constraint = "STARTS_WITH"
+                field_to_match {
+                  uri_path {}
+                }
+                text_transformation {
+                  priority = 0
+                  type     = "LOWERCASE"
+                }
+              }
+            }
+            statement {
+              byte_match_statement {
+                search_string         = "/ducks"
+                positional_constraint = "STARTS_WITH"
+                field_to_match {
+                  uri_path {}
+                }
+                text_transformation {
+                  priority = 0
+                  type     = "LOWERCASE"
+                }
+              }
+            }
+            statement {
+              byte_match_statement {
+                search_string         = "/external"
+                positional_constraint = "STARTS_WITH"
+                field_to_match {
+                  uri_path {}
+                }
+                text_transformation {
+                  priority = 0
+                  type     = "LOWERCASE"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "AllowKnownPaths"
+      sampled_requests_enabled   = true
+    }
+  }
+
+  rule {
     name     = "AuthRateLimit"
     priority = 1
 
@@ -108,12 +184,12 @@ resource "aws_wafv2_web_acl" "api" {
           byte_match_statement {
             search_string         = "/external/telebirr/callback"
             positional_constraint = "EXACTLY"
-            field_to_match { 
-              uri_path {} 
+            field_to_match {
+              uri_path {}
             }
-            text_transformation { 
+            text_transformation {
               priority = 0
-              type = "NONE" 
+              type     = "NONE"
             }
           }
         }
@@ -143,13 +219,13 @@ resource "aws_wafv2_web_acl" "api" {
       byte_match_statement {
         search_string         = "/external/telebirr/callback"
         positional_constraint = "EXACTLY"
-        field_to_match { 
-          uri_path {} 
+        field_to_match {
+          uri_path {}
         }
-        text_transformation { 
+        text_transformation {
           priority = 0
-          type = "NONE" 
-      }
+          type     = "NONE"
+        }
       }
     }
 
