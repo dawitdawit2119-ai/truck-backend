@@ -40,6 +40,19 @@ resource "aws_wafv2_web_acl" "api" {
             }
             statement {
               byte_match_statement {
+                search_string         = "/openapi.json"
+                positional_constraint = "STARTS_WITH"
+                field_to_match {
+                  uri_path {}
+                }
+                text_transformation {
+                  priority = 0
+                  type     = "LOWERCASE"
+                }
+              }
+            }
+            statement {
+              byte_match_statement {
                 search_string         = "/healthcheck"
                 positional_constraint = "STARTS_WITH"
                 field_to_match {
