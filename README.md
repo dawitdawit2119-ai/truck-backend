@@ -22,7 +22,7 @@ docker compose -f docker-compose-testdb.yml up -d
 pg_dump service=wetruck-dev -s | psql service=local-test (with .pg_service.conf, .pgpass set up)
 ```
 ### 5. Start dev envivironment locally (require dotenv/local_dev.env)
-    ENV=local_dev poetry run uvicorn src.main:app --reload
+    ENV=local_dev poetry run uvicorn src.main:app --reload --host dev.web.wetruck.ai --port 8000
 
 ## Test DB and Linting
 ### Log into the local test db
