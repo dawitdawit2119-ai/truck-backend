@@ -5,6 +5,10 @@ from uuid import UUID
 from src.schemas.common import CommonBaseModel
 
 
+class TelebirrOrderPayload(CommonBaseModel):
+    payment_url: str
+
+
 class TelebirrOrderCreate(CommonBaseModel):
     shipment_id: UUID
     title: str

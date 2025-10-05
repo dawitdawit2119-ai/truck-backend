@@ -15,8 +15,10 @@ from src.jobs.queue import enqueue_job
 from src.middlewares.auth_user import auth_shipper
 from src.model.shipper import Shipper
 from src.model.telebirr_payment import TelebirrPayment
+from src.routers.responses import CustomORJSONResponse
 from src.schemas.telebirr import TelebirrCallbackData
 from src.schemas.telebirr import TelebirrOrderCreate
+from src.schemas.telebirr import TelebirrOrderPayload
 
 router = APIRouter(prefix="/telebirr", tags=["telebirr"])
 
@@ -25,7 +27,7 @@ router = APIRouter(prefix="/telebirr", tags=["telebirr"])
 def create_order(
     order_create: TelebirrOrderCreate,
     auth_user: Shipper = Depends(auth_shipper),
-) -> str:
+) -> CustomORJSONResponse:
     payload = {
         "title": order_create.title,
         "amount": order_create.amount,
@@ -65,7 +67,7 @@ def create_order(
             detail="Telebirr integration response missing paymentUrl",
         )
 
-    return str(payment_url)
+    return CustomORJSONResponse(TelebirrOrderPayload(payment_url=payment_url))
 
 
 callback_router = APIRouter(prefix="/external/telebirr", tags=["telebirr"])
