@@ -204,3 +204,25 @@ class ShipmentRating(CommonBaseModel):
         if not 1 <= v <= 5:
             raise ValueError("Rating must be between 1 and 5")
         return v
+
+
+class ShipmentPublicFacility(CommonBaseModel):
+    country: str
+    region: str
+
+
+class ShipmentPublicActivity(CommonBaseModel):
+    type: str
+    description: Optional[str] = None
+    occurred_at: datetime
+
+
+class ShipmentPublicStatus(CommonBaseModel):
+    reference_number: str
+    # shipping_status: ShippingStatus
+    shipping_status_label: str
+    pickup_date: date
+    delivery_date: date
+    origin: ShipmentPublicFacility
+    destination: ShipmentPublicFacility
+    latest_activity: Optional[ShipmentPublicActivity] = None
