@@ -65,10 +65,8 @@ def get_public_shipment_status(
         raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Shipment not found")
 
     latest_activity = _latest_activity(shipment.activities)
-    print("check shipping status", shipment.shipping_status)
     response = ShipmentPublicStatus(
         reference_number=shipment.reference_number,
-        # shipping_status=shipment.shipping_status,
         shipping_status_label=ShippingStatus(shipment.shipping_status).name,
         pickup_date=shipment.pickup_date,
         delivery_date=shipment.delivery_date,
