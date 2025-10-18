@@ -51,7 +51,7 @@ app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan
 
 handler = Mangum(app)
 handler = logger.inject_lambda_context(handler, clear_state=True)
-if CONFIG.ENV in (Env.DEV, Env.LOCAL_DEV):
+if CONFIG.ENV == Env.DEV:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[
@@ -59,14 +59,14 @@ if CONFIG.ENV in (Env.DEV, Env.LOCAL_DEV):
             "https://dev-shipper.wetruck.ai",
             "https://dev-driver.wetruck.ai",
             "https://dev-bd.wetruck.ai",
-            "http://dev.web.wetruck.ai:8991",
-            "http://dev.web.wetruck.ai:8992",
-            "http://dev.web.wetruck.ai:8993",
-            "http://dev.web.wetruck.ai:8994",
-            "http://localhost:8991",
-            "http://localhost:8992",
-            "http://localhost:8993",
-            "http://localhost:8994",
+            # "http://dev.web.wetruck.ai:8991",
+            # "http://dev.web.wetruck.ai:8992",
+            # "http://dev.web.wetruck.ai:8993",
+            # "http://dev.web.wetruck.ai:8994",
+            # "http://localhost:8991",
+            # "http://localhost:8992",
+            # "http://localhost:8993",
+            # "http://localhost:8994",
         ],
         allow_credentials=True,
         allow_methods=["*"],
@@ -86,17 +86,32 @@ elif CONFIG.ENV == Env.PROD:
         allow_methods=["*"],
         allow_headers=["*"],
     )
-else:
+elif CONFIG.ENV == Env.LOCAL_DEV:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[
             "https://www.wetruck.ai",
-            "http://dev.web.wetruck.ai",
             "http://dev.web.wetruck.ai:8991",
-            "http://dev.web.wetruck.ai:3000",
+            "http://dev.web.wetruck.ai:8992",
+            "http://dev.web.wetruck.ai:8993",
+            "http://dev.web.wetruck.ai:8994",
+            # "http://localhost:8991",
+            # "http://localhost:8992",
+            # "http://localhost:8993",
+            # "http://localhost:8994",
+        ],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+else:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[
             "http://localhost:8991",
             "http://localhost:8992",
             "http://localhost:8993",
+            "http://localhost:8994",
         ],
         allow_credentials=True,
         allow_methods=["*"],
