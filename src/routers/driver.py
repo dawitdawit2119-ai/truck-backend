@@ -16,7 +16,6 @@ from sqlalchemy.orm import Session
 
 from src.clients import s3
 from src.constants import DriverStatus
-from src.constants import ShipmentActivityType
 from src.constants import ShippingStatus
 from src.core.config import CONFIG
 from src.core.config import Env
@@ -27,10 +26,8 @@ from src.core.exceptions import CustomHTTPException
 from src.middlewares.auth_user import auth_driver
 from src.middlewares.auth_user import auth_transporter
 from src.middlewares.auth_user import auth_user
-from src.model.address_book_entry import AddressBookEntry
 from src.model.driver import Driver
 from src.model.shipment import Shipment
-from src.model.shipment_activity import ShipmentActivity
 from src.model.transporter import Transporter
 from src.routers.auth import hash_password
 from src.routers.responses import CustomORJSONResponse
@@ -40,7 +37,6 @@ from src.schemas.driver import Driver as DriverSchema
 from src.schemas.driver import DriverCreate
 from src.schemas.driver import DriverUpdate
 from src.schemas.shipment import DriverShipment
-from src.schemas.shipment import FacilityDetails
 from src.schemas.shipment import TransporterShipment
 from src.services.file_validation import ensure_allowed
 
@@ -73,41 +69,6 @@ def verify_driver_register_token(token: str) -> int:
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid token")
 
     return int(data.get("driver_id"))
-
-
-def _add_address(sess: Session, facility: FacilityDetails, shipper_id: UUID) -> None:
-    existing = (
-        sess.query(AddressBookEntry)
-        .filter(
-            AddressBookEntry.shipper_id == shipper_id,
-            AddressBookEntry.address == facility.address,
-            AddressBookEntry.region == facility.region,
-            AddressBookEntry.country == facility.country,
-            AddressBookEntry.is_deleted.isnot(True),
-        )
-        .one_or_none()
-    )
-    if not existing:
-        entry = AddressBookEntry(
-            shipper_id=shipper_id,
-            name=facility.name or facility.address,
-            contact_name=facility.contact_name or "",
-            contact_phone_number=facility.contact_phone_number or "",
-            contact_email=facility.contact_email or "",
-            notes=facility.notes,
-            country=facility.country,
-            region=facility.region,
-            address=facility.address,
-            is_deleted=False,
-            created_by=1,
-            updated_by=1,
-        )
-        sess.add(entry)
-
-
-def _add_facilities_to_address_book(sess: Session, shipment: Shipment) -> None:
-    _add_address(sess, shipment.pickup_facility, shipment.shipper_id)
-    _add_address(sess, shipment.delivery_facility, shipment.shipper_id)
 
 
 @router.get("/registerDriver", response_model=DriverSchema)
@@ -430,32 +391,8 @@ def mark_in_transit_to_pickup(
     if auth_user.id != driver_id:
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
 
-    shipment = (
-        sess.query(Shipment).filter(Shipment.id == shipment_id, Shipment.assigned_driver_id == driver_id).one_or_none()
-    )
-
-    if not shipment:
-        raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Shipment not found")
-
-    shipment.shipping_status = ShippingStatus.InProgress
-    if auth_user.active_shipment_id:
-        raise CustomHTTPException(
-            status_code=status.HTTP_409_CONFLICT, msg="Not allow to start work on multiple shipments at the same time"
-        )
-
-    auth_user.active_shipment_id = shipment.id
-    shipment.activities.append(
-        ShipmentActivity(
-            shipment_id=shipment.id,
-            type=ShipmentActivityType.InTransitToPickup,
-            created_by=1,
-            updated_by=1,
-        )
-    )
-    sess.flush()
-
-    return CustomORJSONResponse(
-        TransporterShipment.model_validate(shipment), code=status.HTTP_200_OK, msg="Driver In Transit To Pickup"
+    raise CustomHTTPException(
+        status_code=status.HTTP_403_FORBIDDEN, msg="Drivers can no longer update shipment status"
     )
 
 
@@ -470,43 +407,8 @@ def mark_delivery_complete(
     if auth_user.id != driver_id:
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
 
-    try:
-        ext = ensure_allowed(signed_doc, ALLOWED_CONTENT_TYPES)
-    except ValueError as e:
-        raise CustomHTTPException(status_code=status.HTTP_400_BAD_REQUEST, msg=str(e))
-
-    shipment = (
-        sess.query(Shipment).filter(Shipment.id == shipment_id, Shipment.assigned_driver_id == driver_id).one_or_none()
-    )
-
-    if not shipment:
-        raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Shipment not found")
-
-    # Rename: avoid user-provided filename
-    key = f"{shipment.id}/delivery/delivery"
-    client = s3.client()
-    client.upload_file(signed_doc, key, ext)
-
-    if shipment.returning_container:
-        shipment.is_returning = True
-    else:
-        shipment.shipping_status = ShippingStatus.Past
-        shipment.is_returning = False
-        auth_user.active_shipment_id = None
-        _add_facilities_to_address_book(sess, shipment)
-
-    shipment.activities.append(
-        ShipmentActivity(
-            shipment_id=shipment.id,
-            type=ShipmentActivityType.DeliveryCompleted,
-            created_by=1,
-            updated_by=1,
-        )
-    )
-    sess.flush()
-
-    return CustomORJSONResponse(
-        TransporterShipment.model_validate(shipment), code=status.HTTP_200_OK, msg="Delivery completed"
+    raise CustomHTTPException(
+        status_code=status.HTTP_403_FORBIDDEN, msg="Drivers can no longer update shipment status"
     )
 
 
@@ -520,30 +422,6 @@ def container_return(
     if auth_user.id != driver_id:
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
 
-    shipment = (
-        sess.query(Shipment).filter(Shipment.id == shipment_id, Shipment.assigned_driver_id == driver_id).one_or_none()
-    )
-
-    if not shipment:
-        raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Shipment not found")
-
-    if not shipment.returning_container:
-        raise CustomHTTPException(status_code=status.HTTP_400_BAD_REQUEST, msg="Shipment not returning container")
-
-    shipment.shipping_status = ShippingStatus.Past
-    shipment.is_returning = False
-    auth_user.active_shipment_id = None
-    _add_facilities_to_address_book(sess, shipment)
-    shipment.activities.append(
-        ShipmentActivity(
-            shipment_id=shipment.id,
-            type=ShipmentActivityType.ContainerReturned,
-            created_by=1,
-            updated_by=1,
-        )
-    )
-    sess.flush()
-
-    return CustomORJSONResponse(
-        TransporterShipment.model_validate(shipment), code=status.HTTP_200_OK, msg="Container returned"
+    raise CustomHTTPException(
+        status_code=status.HTTP_403_FORBIDDEN, msg="Drivers can no longer update shipment status"
     )
