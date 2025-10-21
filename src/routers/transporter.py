@@ -40,7 +40,7 @@ from src.services.address_book import add_facilities_to_address_book
 from src.services.file_validation import ensure_allowed
 
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "application/pdf", "image/heic", "image/heif"}
-DRIVER_DOCUMENT_CONTENT_TYPES = {"image/jpeg", "image/png", "image/heic", "image/heif"}
+DRIVER_DOCUMENT_CONTENT_TYPES = {"image/jpeg", "image/png", "image/heic", "image/heif", "image/jpg"}
 router = APIRouter(prefix="/transporters", tags=["transporters"])
 
 
