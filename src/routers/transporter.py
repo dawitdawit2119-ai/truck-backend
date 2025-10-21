@@ -40,6 +40,7 @@ from src.services.address_book import add_facilities_to_address_book
 from src.services.file_validation import ensure_allowed
 
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "application/pdf", "image/heic", "image/heif"}
+DRIVER_DOCUMENT_CONTENT_TYPES = {"image/jpeg", "image/png", "image/heic", "image/heif"}
 router = APIRouter(prefix="/transporters", tags=["transporters"])
 
 
@@ -65,6 +66,13 @@ def _get_assigned_driver(sess: Session, shipment: Shipment) -> Driver | None:
     if shipment.assigned_driver_id is None:
         return None
     return sess.query(Driver).filter(Driver.id == shipment.assigned_driver_id).one_or_none()
+
+
+def _get_transporter_driver(sess: Session, transporter_id: int, driver_id: int) -> Driver:
+    driver = sess.query(Driver).filter(Driver.id == driver_id, Driver.transporter_id == transporter_id).one_or_none()
+    if not driver:
+        raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Driver not found")
+    return driver
 
 
 @router.get("/{id}", response_model=TransporterSchema)
@@ -183,6 +191,40 @@ def upload_insurance_docs(
     sess.flush()
 
     return CustomORJSONResponse(code=status.HTTP_200_OK, msg="Insurance doc uploaded successfully")
+
+
+@router.post("/{id}/drivers/{driver_id}/upload/license")
+def upload_driver_license_documents(
+    id: int,
+    driver_id: int,
+    license_front: UploadFile = File(...),
+    license_back: UploadFile = File(...),
+    sess: Session = Depends(get_session),
+    auth_user: Transporter = Depends(auth_transporter),
+) -> CustomORJSONResponse:
+    if auth_user.id != id:
+        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
+
+    driver = _get_transporter_driver(sess, id, driver_id)
+
+    files = {"license_front": license_front, "license_back": license_back}
+    client = s3.client()
+    now = now_utc()
+    for field_key, file in files.items():
+        try:
+            ext = ensure_allowed(file, DRIVER_DOCUMENT_CONTENT_TYPES)
+        except ValueError as e:
+            raise CustomHTTPException(status_code=status.HTTP_400_BAD_REQUEST, msg=str(e))
+
+        key_prefix = f"{driver.get_table_name()}/{driver.id}/driver_license/{now.isoformat()}/{field_key}"
+        client.upload_file(file, key_prefix, ext)
+
+    driver.is_verified = True
+    driver.updated_at = now
+    driver.updated_by = auth_user.id
+    sess.flush()
+
+    return CustomORJSONResponse(code=status.HTTP_200_OK, msg="Driver license uploaded")
 
 
 @router.get("/{id}/shipments", response_model=TransporterShipment)

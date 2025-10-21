@@ -206,16 +206,7 @@ def add_driver(
     )
 
     if existing_driver:
-        if existing_driver.status in (DriverStatus.ACTIVE, DriverStatus.INACTIVE):
-            raise CustomHTTPException(
-                status_code=status.HTTP_409_CONFLICT, msg="Driver with this email already signed up"
-            )
-
-        else:
-            send_driver_register_email(existing_driver.id, existing_driver.email)
-            existing_driver.status = DriverStatus.INVITED
-
-            return CustomORJSONResponse(DriverSchema.model_validate(existing_driver))
+        raise CustomHTTPException(status_code=status.HTTP_409_CONFLICT, msg="Driver with this email already signed up")
 
     new_driver = Driver(
         first_name=driver_create.first_name,
@@ -224,7 +215,7 @@ def add_driver(
         email=driver_create.email,
         driver_license_number=driver_create.driver_license_number,
         transporter_id=driver_create.transporter_id,
-        status=DriverStatus.REGISTERED,
+        status=DriverStatus.INACTIVE,
         created_by=1,
         updated_by=1,
     )
@@ -270,35 +261,6 @@ def activate_driver(
     sess.flush()
 
     return CustomORJSONResponse(DriverSchema.model_validate(driver), msg="Driver activated")
-
-
-@router.post("/{driver_id}/upload/license")
-def upload_driver_license(
-    driver_id: int,
-    license_front: UploadFile = File(...),
-    license_back: UploadFile = File(...),
-    sess: Session = Depends(get_session),
-    auth_user: Transporter = Depends(auth_transporter),
-) -> CustomORJSONResponse:
-    if auth_user.id != driver_id:
-        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
-
-    files = {"license_front": license_front, "license_back": license_back}
-    client = s3.client()
-    now = now_utc()
-    for key, file in files.items():
-        try:
-            ext = ensure_allowed(file, ALLOWED_CONTENT_TYPES)
-        except ValueError as e:
-            raise CustomHTTPException(status_code=status.HTTP_400_BAD_REQUEST, msg=str(e))
-
-        key_prefix = f"{auth_user.get_table_name()}/{auth_user.id}/driver_license/{now.isoformat()}/{key}"
-        client.upload_file(file, key_prefix, ext)
-
-    auth_user.is_verified = True
-    sess.flush()
-
-    return CustomORJSONResponse(code=status.HTTP_200_OK, msg="Driver license uploaded")
 
 
 @router.get("/{driver_id}/shipments", response_model=TransporterShipment)
