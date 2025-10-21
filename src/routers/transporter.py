@@ -234,45 +234,6 @@ def get_transporter_shipment_by_id(
     )
 
 
-@router.post("/{id}/shipments/{shipment_id}/inTransitToPickup", response_model=TransporterShipment)
-def mark_in_transit_to_pickup(
-    id: int,
-    shipment_id: UUID,
-    sess: Session = Depends(get_session),
-    auth_user: Transporter = Depends(auth_transporter),
-) -> CustomORJSONResponse:
-    if auth_user.id != id:
-        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
-
-    shipment = _get_transporter_shipment(sess, id, shipment_id)
-    driver = _get_assigned_driver(sess, shipment)
-
-    shipment.shipping_status = ShippingStatus.InProgress
-
-    if driver:
-        if driver.active_shipment_id and driver.active_shipment_id != shipment.id:
-            raise CustomHTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                msg="Assigned driver already active on another shipment",
-            )
-        driver.active_shipment_id = shipment.id
-
-    shipment.activities.append(
-        ShipmentActivity(
-            shipment_id=shipment.id,
-            type=ShipmentActivityType.InTransitToPickup,
-            created_by=1,
-            updated_by=1,
-        )
-    )
-
-    sess.flush()
-
-    return CustomORJSONResponse(
-        TransporterShipment.model_validate(shipment), code=status.HTTP_200_OK, msg="Driver In Transit To Pickup"
-    )
-
-
 @router.post("/{id}/shipments/{shipment_id}/delivery", response_model=TransporterShipment)
 def mark_delivery_complete(
     id: int,
