@@ -415,7 +415,7 @@ def base_drivers(
         email="test@example2.com",
         driver_license_number="testDriverLicenseNumber2",
         transporter_id=base_transporters[1].id,
-        status=DriverStatus.INVITED,
+        status=DriverStatus.INACTIVE,
         created_by=1,
         updated_by=1,
         created_at=now_utc(),
