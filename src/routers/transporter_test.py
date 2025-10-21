@@ -303,6 +303,67 @@ def test_get_transporter_shipment_by_id(
     assert body["data"]["id"] == str(base_shipments[0].id)
 
 
+def test_pickup_marks_in_progress(
+    test_db_session: Session,
+    base_transporters: tuple[Transporter, ...],
+    base_drivers: tuple[Driver, ...],
+    base_shipments: tuple[Shipment, ...],
+) -> None:
+    transporter = base_transporters[0]
+    shipment = base_shipments[0]
+    driver = base_drivers[0]
+    shipment.shipping_status = ShippingStatus.Upcoming
+    driver.active_shipment_id = None
+    test_db_session.flush()
+
+    response = get_test_client(_auth_headers(transporter)).post(
+        f"/api/v1/transporters/{transporter.id}/shipments/{shipment.id}/pickup"
+    )
+    assert response.status_code == 200, response.text
+    test_db_session.refresh(shipment)
+    test_db_session.refresh(driver)
+    assert shipment.shipping_status == ShippingStatus.InProgress
+    assert shipment.activities[-1].type == ShipmentActivityType.InTransitToPickup
+    assert driver.active_shipment_id == shipment.id
+
+
+def test_pickup_requires_upcoming(
+    test_db_session: Session,
+    base_transporters: tuple[Transporter, ...],
+    base_shipments: tuple[Shipment, ...],
+) -> None:
+    transporter = base_transporters[0]
+    shipment = base_shipments[4]
+    shipment.shipping_status = ShippingStatus.InProgress
+    test_db_session.flush()
+
+    response = get_test_client(_auth_headers(transporter)).post(
+        f"/api/v1/transporters/{transporter.id}/shipments/{shipment.id}/pickup"
+    )
+    assert response.status_code == 400, response.text
+    assert response.json()["msg"] == "Shipment must be upcoming to mark as in progress"
+
+
+def test_pickup_conflict_with_active_driver(
+    test_db_session: Session,
+    base_transporters: tuple[Transporter, ...],
+    base_drivers: tuple[Driver, ...],
+    base_shipments: tuple[Shipment, ...],
+) -> None:
+    transporter = base_transporters[0]
+    driver = base_drivers[0]
+    shipment = base_shipments[0]
+    shipment.shipping_status = ShippingStatus.Upcoming
+    driver.active_shipment_id = base_shipments[1].id
+    test_db_session.flush()
+
+    response = get_test_client(_auth_headers(transporter)).post(
+        f"/api/v1/transporters/{transporter.id}/shipments/{shipment.id}/pickup"
+    )
+    assert response.status_code == 409, response.text
+    assert response.json()["msg"] == "Assigned driver already active on another shipment"
+
+
 def test_upload_driver_license_documents(
     test_db_session: Session,
     base_transporters: tuple[Transporter, ...],
