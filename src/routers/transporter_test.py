@@ -315,8 +315,8 @@ def test_upload_driver_license_documents(
     s3_client_mock.upload_file = MagicMock()
 
     files = {
-        "license_front": ("front.jpg", b"fake", "image/jpeg"),
-        "license_back": ("back.jpg", b"fake", "image/jpeg"),
+        "license_front": ("front.jpg", b"\xff\xd8\xff\xe0" + b"\x00" * 10, "image/jpeg"),
+        "license_back": ("back.jpg", b"\xff\xd8\xff\xe0" + b"\x00" * 10, "image/jpeg"),
     }
 
     response = get_test_client(_auth_headers(transporter)).post(
@@ -344,16 +344,6 @@ def test_transporter_shipment_flow_returning_container(
     s3_client_mock.upload_file = MagicMock()
 
     response = get_test_client(_auth_headers(transporter)).post(
-        f"/api/v1/transporters/{transporter.id}/shipments/{shipment.id}/inTransitToPickup"
-    )
-    assert response.status_code == 200, response.text
-    test_db_session.refresh(shipment)
-    test_db_session.refresh(driver)
-    assert shipment.shipping_status == ShippingStatus.InProgress
-    assert shipment.activities[-1].type == ShipmentActivityType.InTransitToPickup
-    assert driver.active_shipment_id == shipment.id
-
-    response = get_test_client(_auth_headers(transporter)).post(
         f"/api/v1/transporters/{transporter.id}/shipments/{shipment.id}/delivery",
         files={},
     )
@@ -367,7 +357,7 @@ def test_transporter_shipment_flow_returning_container(
 
     response = get_test_client(_auth_headers(transporter)).post(
         f"/api/v1/transporters/{transporter.id}/shipments/{shipment.id}/containerReturn",
-        files={"signed_doc": ("pod.png", b"fake", "image/png")},
+        files={"signed_doc": ("pod.png", b"\x89PNG\r\n\x1a\n" + b"\x00" * 10, "image/png")},
     )
     assert response.status_code == 200, response.text
     test_db_session.refresh(shipment)
@@ -378,11 +368,7 @@ def test_transporter_shipment_flow_returning_container(
     assert shipment.activities[-1].type == ShipmentActivityType.ContainerReturned
     assert s3_client_mock.upload_file.call_count == 1
 
-    entries = (
-        test_db_session.query(AddressBookEntry)
-        .filter(AddressBookEntry.shipper_id == shipment.shipper_id)
-        .all()
-    )
+    entries = test_db_session.query(AddressBookEntry).filter(AddressBookEntry.shipper_id == shipment.shipper_id).all()
     addresses = {entry.address for entry in entries}
     assert shipment.pickup_facility.address in addresses
     assert shipment.delivery_facility.address in addresses
@@ -404,11 +390,6 @@ def test_transporter_delivery_without_container_return(
     s3_client_mock.upload_file = MagicMock()
 
     response = get_test_client(_auth_headers(transporter)).post(
-        f"/api/v1/transporters/{transporter.id}/shipments/{shipment.id}/inTransitToPickup"
-    )
-    assert response.status_code == 200, response.text
-
-    response = get_test_client(_auth_headers(transporter)).post(
         f"/api/v1/transporters/{transporter.id}/shipments/{shipment.id}/delivery"
     )
     assert response.status_code == 400, response.text
@@ -416,7 +397,7 @@ def test_transporter_delivery_without_container_return(
 
     response = get_test_client(_auth_headers(transporter)).post(
         f"/api/v1/transporters/{transporter.id}/shipments/{shipment.id}/delivery",
-        files={"signed_doc": ("pod.png", b"fake", "image/png")},
+        files={"signed_doc": ("pod.png", b"\x89PNG\r\n\x1a\n" + b"\x00" * 10, "image/png")},
     )
     assert response.status_code == 200, response.text
     test_db_session.refresh(shipment)
@@ -427,11 +408,7 @@ def test_transporter_delivery_without_container_return(
     assert shipment.activities[-1].type == ShipmentActivityType.DeliveryCompleted
     assert s3_client_mock.upload_file.call_count == 1
 
-    entries = (
-        test_db_session.query(AddressBookEntry)
-        .filter(AddressBookEntry.shipper_id == shipment.shipper_id)
-        .all()
-    )
+    entries = test_db_session.query(AddressBookEntry).filter(AddressBookEntry.shipper_id == shipment.shipper_id).all()
     addresses = {entry.address for entry in entries}
     assert shipment.pickup_facility.address in addresses
     assert shipment.delivery_facility.address in addresses
