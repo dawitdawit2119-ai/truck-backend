@@ -45,74 +45,74 @@ ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "image/heic", "image/heif"}
 router = APIRouter(prefix="/drivers", tags=["drivers"])
 
 
-def generate_driver_register_link(driver_id: int) -> str:
-    serializer = URLSafeTimedSerializer(CONFIG.TOKEN_SECRET)
-    token = serializer.dumps(dict(driver_id=driver_id), salt="driver-registration")
+# def generate_driver_register_link(driver_id: int) -> str:
+#     serializer = URLSafeTimedSerializer(CONFIG.TOKEN_SECRET)
+#     token = serializer.dumps(dict(driver_id=driver_id), salt="driver-registration")
 
-    return (
-        f"https://{CONFIG.ENV.value}-driver.wetruck.ai/pages/register?token={token}"
-        if CONFIG.ENV != Env.PROD
-        else f"https://driver.wetruck.ai/register?token={token}"
-    )
-
-
-def send_driver_register_email(driver_id: int, email: str) -> None:
-    link = generate_driver_register_link(driver_id)
-    send_email(email, "Driver Registration", f"Please click on the link to register: {link}")
+#     return (
+#         f"https://{CONFIG.ENV.value}-driver.wetruck.ai/pages/register?token={token}"
+#         if CONFIG.ENV != Env.PROD
+#         else f"https://driver.wetruck.ai/register?token={token}"
+#     )
 
 
-def verify_driver_register_token(token: str) -> int:
-    serializer = URLSafeTimedSerializer(CONFIG.TOKEN_SECRET)
-    try:
-        data = serializer.loads(token, salt="driver-registration")
-    except Exception:
-        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid token")
-
-    return int(data.get("driver_id"))
+# def send_driver_register_email(driver_id: int, email: str) -> None:
+#     link = generate_driver_register_link(driver_id)
+#     send_email(email, "Driver Registration", f"Please click on the link to register: {link}")
 
 
-@router.get("/registerDriver", response_model=DriverSchema)
-def get_driver_for_register(token: str, sess: Session = Depends(get_session)) -> CustomORJSONResponse:
-    driver_id = verify_driver_register_token(token)
-    driver = sess.query(Driver).filter_by(id=driver_id).first()
+# def verify_driver_register_token(token: str) -> int:
+#     serializer = URLSafeTimedSerializer(CONFIG.TOKEN_SECRET)
+#     try:
+#         data = serializer.loads(token, salt="driver-registration")
+#     except Exception:
+#         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid token")
 
-    if not driver:
-        raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Driver not found")
-
-    return CustomORJSONResponse(
-        DriverSchema.model_validate(driver),
-        code=status.HTTP_200_OK,
-        msg="Driver retrieved",
-    )
+#     return int(data.get("driver_id"))
 
 
-@router.post("/registerDriver", response_model=DriverSchema)
-def complete_driver_register(
-    driver_update: DriverUpdate,
-    token: str = Query(...),
-    sess: Session = Depends(get_session),
-) -> CustomORJSONResponse:
-    driver_id = verify_driver_register_token(token)
-    driver = sess.query(Driver).filter_by(id=driver_id).first()
-    if not driver:
-        raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Driver not found")
+# @router.get("/registerDriver", response_model=DriverSchema)
+# def get_driver_for_register(token: str, sess: Session = Depends(get_session)) -> CustomORJSONResponse:
+#     driver_id = verify_driver_register_token(token)
+#     driver = sess.query(Driver).filter_by(id=driver_id).first()
 
-    if driver.status == DriverStatus.ACTIVE:
-        raise CustomHTTPException(status_code=status.HTTP_400_BAD_REQUEST, msg="Driver already active")
+#     if not driver:
+#         raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Driver not found")
 
-    for field, value in driver_update.model_dump(exclude_unset=True, exclude={"account_password"}).items():
-        setattr(driver, field, value)
+#     return CustomORJSONResponse(
+#         DriverSchema.model_validate(driver),
+#         code=status.HTTP_200_OK,
+#         msg="Driver retrieved",
+#     )
 
-    driver.account_password = hash_password(driver_update.account_password)
-    driver.status = DriverStatus.ACTIVE
 
-    sess.flush()
+# @router.post("/registerDriver", response_model=DriverSchema)
+# def complete_driver_register(
+#     driver_update: DriverUpdate,
+#     token: str = Query(...),
+#     sess: Session = Depends(get_session),
+# ) -> CustomORJSONResponse:
+#     driver_id = verify_driver_register_token(token)
+#     driver = sess.query(Driver).filter_by(id=driver_id).first()
+#     if not driver:
+#         raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Driver not found")
 
-    return CustomORJSONResponse(
-        DriverSchema.model_validate(driver),
-        code=status.HTTP_200_OK,
-        msg="Driver signed up successfully",
-    )
+#     if driver.status == DriverStatus.ACTIVE:
+#         raise CustomHTTPException(status_code=status.HTTP_400_BAD_REQUEST, msg="Driver already active")
+
+#     for field, value in driver_update.model_dump(exclude_unset=True, exclude={"account_password"}).items():
+#         setattr(driver, field, value)
+
+#     driver.account_password = hash_password(driver_update.account_password)
+#     driver.status = DriverStatus.ACTIVE
+
+#     sess.flush()
+
+#     return CustomORJSONResponse(
+#         DriverSchema.model_validate(driver),
+#         code=status.HTTP_200_OK,
+#         msg="Driver signed up successfully",
+#     )
 
 
 @router.get("", response_model=DriverSchema)
@@ -231,9 +231,6 @@ def add_driver(
     sess.add(new_driver)
     sess.flush()
 
-    send_driver_register_email(new_driver.id, new_driver.email)
-    new_driver.status = DriverStatus.INVITED
-
     return CustomORJSONResponse(DriverSchema.model_validate(new_driver))
 
 
@@ -281,7 +278,7 @@ def upload_driver_license(
     license_front: UploadFile = File(...),
     license_back: UploadFile = File(...),
     sess: Session = Depends(get_session),
-    auth_user: Driver = Depends(auth_driver),
+    auth_user: Transporter = Depends(auth_transporter),
 ) -> CustomORJSONResponse:
     if auth_user.id != driver_id:
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
@@ -379,49 +376,3 @@ def get_driver_shipment_by_id(
         else DriverShipment.model_validate(shipment)
     )
     return CustomORJSONResponse(shipment_schema, code=status.HTTP_200_OK, msg="Shipment retrieved")
-
-
-@router.post("/{driver_id}/shipments/{shipment_id}/inTransitToPickup", response_model=TransporterShipment)
-def mark_in_transit_to_pickup(
-    driver_id: int,
-    shipment_id: UUID,
-    sess: Session = Depends(get_session),
-    auth_user: Driver = Depends(auth_driver),
-) -> CustomORJSONResponse:
-    if auth_user.id != driver_id:
-        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
-
-    raise CustomHTTPException(
-        status_code=status.HTTP_403_FORBIDDEN, msg="Drivers can no longer update shipment status"
-    )
-
-
-@router.post("/{driver_id}/shipments/{shipment_id}/delivery", response_model=TransporterShipment)
-def mark_delivery_complete(
-    driver_id: int,
-    shipment_id: UUID,
-    signed_doc: UploadFile = File(...),
-    sess: Session = Depends(get_session),
-    auth_user: Driver = Depends(auth_driver),
-) -> CustomORJSONResponse:
-    if auth_user.id != driver_id:
-        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
-
-    raise CustomHTTPException(
-        status_code=status.HTTP_403_FORBIDDEN, msg="Drivers can no longer update shipment status"
-    )
-
-
-@router.post("/{driver_id}/shipments/{shipment_id}/containerReturn", response_model=TransporterShipment)
-def container_return(
-    driver_id: int,
-    shipment_id: UUID,
-    sess: Session = Depends(get_session),
-    auth_user: Driver = Depends(auth_driver),
-) -> CustomORJSONResponse:
-    if auth_user.id != driver_id:
-        raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Not Authorized")
-
-    raise CustomHTTPException(
-        status_code=status.HTTP_403_FORBIDDEN, msg="Drivers can no longer update shipment status"
-    )
