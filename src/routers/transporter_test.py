@@ -2,18 +2,23 @@ from __future__ import annotations
 
 from datetime import timedelta
 from uuid import uuid4
+from unittest.mock import MagicMock
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from src.conftest import get_test_client
+from src.constants import ShipmentActivityType
+from src.constants import ShippingStatus
 from src.constants import TransporterStatus
 from src.constants import UserType
 from src.constants import VerificationCodeType
 from src.core.dt import now_utc
 from src.main import app
+from src.model.address_book_entry import AddressBookEntry
 from src.model.business_developer import BusinessDeveloper
+from src.model.driver import Driver
 from src.model.shipment import Shipment
 from src.model.transporter import Transporter
 from src.model.verification_code import VerificationCode
@@ -296,3 +301,137 @@ def test_get_transporter_shipment_by_id(
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["data"]["id"] == str(base_shipments[0].id)
+
+
+def test_upload_driver_license_documents(
+    test_db_session: Session,
+    base_transporters: tuple[Transporter, ...],
+    base_drivers: tuple[Driver, ...],
+    s3_client_mock: MagicMock,
+) -> None:
+    transporter = base_transporters[0]
+    driver = base_drivers[0]
+
+    s3_client_mock.upload_file = MagicMock()
+
+    files = {
+        "license_front": ("front.jpg", b"fake", "image/jpeg"),
+        "license_back": ("back.jpg", b"fake", "image/jpeg"),
+    }
+
+    response = get_test_client(_auth_headers(transporter)).post(
+        f"/api/v1/transporters/{transporter.id}/drivers/{driver.id}/upload/license",
+        files=files,
+    )
+
+    assert response.status_code == 200, response.text
+    test_db_session.refresh(driver)
+    assert driver.is_verified
+    assert s3_client_mock.upload_file.call_count == 2
+
+
+def test_transporter_shipment_flow_returning_container(
+    test_db_session: Session,
+    base_transporters: tuple[Transporter, ...],
+    base_drivers: tuple[Driver, ...],
+    base_shipments: tuple[Shipment, ...],
+    s3_client_mock: MagicMock,
+) -> None:
+    transporter = base_transporters[0]
+    driver = base_drivers[0]
+    shipment = base_shipments[4]
+
+    s3_client_mock.upload_file = MagicMock()
+
+    response = get_test_client(_auth_headers(transporter)).post(
+        f"/api/v1/transporters/{transporter.id}/shipments/{shipment.id}/inTransitToPickup"
+    )
+    assert response.status_code == 200, response.text
+    test_db_session.refresh(shipment)
+    test_db_session.refresh(driver)
+    assert shipment.shipping_status == ShippingStatus.InProgress
+    assert shipment.activities[-1].type == ShipmentActivityType.InTransitToPickup
+    assert driver.active_shipment_id == shipment.id
+
+    response = get_test_client(_auth_headers(transporter)).post(
+        f"/api/v1/transporters/{transporter.id}/shipments/{shipment.id}/delivery",
+        files={},
+    )
+    assert response.status_code == 200, response.text
+    test_db_session.refresh(shipment)
+    test_db_session.refresh(driver)
+    assert shipment.is_returning is True
+    assert shipment.shipping_status == ShippingStatus.InProgress
+    assert driver.active_shipment_id == shipment.id
+    assert s3_client_mock.upload_file.call_count == 0
+
+    response = get_test_client(_auth_headers(transporter)).post(
+        f"/api/v1/transporters/{transporter.id}/shipments/{shipment.id}/containerReturn",
+        files={"signed_doc": ("pod.png", b"fake", "image/png")},
+    )
+    assert response.status_code == 200, response.text
+    test_db_session.refresh(shipment)
+    test_db_session.refresh(driver)
+    assert shipment.is_returning is False
+    assert shipment.shipping_status == ShippingStatus.Past
+    assert driver.active_shipment_id is None
+    assert shipment.activities[-1].type == ShipmentActivityType.ContainerReturned
+    assert s3_client_mock.upload_file.call_count == 1
+
+    entries = (
+        test_db_session.query(AddressBookEntry)
+        .filter(AddressBookEntry.shipper_id == shipment.shipper_id)
+        .all()
+    )
+    addresses = {entry.address for entry in entries}
+    assert shipment.pickup_facility.address in addresses
+    assert shipment.delivery_facility.address in addresses
+
+
+def test_transporter_delivery_without_container_return(
+    test_db_session: Session,
+    base_transporters: tuple[Transporter, ...],
+    base_drivers: tuple[Driver, ...],
+    base_shipments: tuple[Shipment, ...],
+    s3_client_mock: MagicMock,
+) -> None:
+    transporter = base_transporters[0]
+    driver = base_drivers[0]
+    shipment = base_shipments[0]
+    shipment.returning_container = False
+    test_db_session.flush()
+
+    s3_client_mock.upload_file = MagicMock()
+
+    response = get_test_client(_auth_headers(transporter)).post(
+        f"/api/v1/transporters/{transporter.id}/shipments/{shipment.id}/inTransitToPickup"
+    )
+    assert response.status_code == 200, response.text
+
+    response = get_test_client(_auth_headers(transporter)).post(
+        f"/api/v1/transporters/{transporter.id}/shipments/{shipment.id}/delivery"
+    )
+    assert response.status_code == 400, response.text
+    assert response.json()["msg"] == "Signed document required to complete delivery"
+
+    response = get_test_client(_auth_headers(transporter)).post(
+        f"/api/v1/transporters/{transporter.id}/shipments/{shipment.id}/delivery",
+        files={"signed_doc": ("pod.png", b"fake", "image/png")},
+    )
+    assert response.status_code == 200, response.text
+    test_db_session.refresh(shipment)
+    test_db_session.refresh(driver)
+    assert shipment.is_returning is False
+    assert shipment.shipping_status == ShippingStatus.Past
+    assert driver.active_shipment_id is None
+    assert shipment.activities[-1].type == ShipmentActivityType.DeliveryCompleted
+    assert s3_client_mock.upload_file.call_count == 1
+
+    entries = (
+        test_db_session.query(AddressBookEntry)
+        .filter(AddressBookEntry.shipper_id == shipment.shipper_id)
+        .all()
+    )
+    addresses = {entry.address for entry in entries}
+    assert shipment.pickup_facility.address in addresses
+    assert shipment.delivery_facility.address in addresses
