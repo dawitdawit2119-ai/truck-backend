@@ -109,7 +109,6 @@ def test_get_driver_by_id_not_found(test_db_session: Session, base_transporters:
 def test_add_driver_success(
     test_db_session: Session,
     base_transporters: tuple[Transporter, ...],
-    mock_driver_send_email: Iterator[MagicMock],
 ) -> None:
     driver_create = DriverCreate(
         first_name="Jane",

@@ -185,11 +185,11 @@ def mock_send_email() -> Iterator[MagicMock]:
         yield mock_email
 
 
-@pytest.fixture
-def mock_driver_send_email() -> Iterator[MagicMock]:
-    """Fixture to mock the email sending function."""
-    with patch("src.routers.driver.send_driver_register_email") as mock_email:
-        yield mock_email
+# @pytest.fixture
+# def mock_driver_send_email() -> Iterator[MagicMock]:
+#     """Fixture to mock the email sending function."""
+#     with patch("src.routers.driver.send_driver_register_email") as mock_email:
+#         yield mock_email
 
 
 @pytest.fixture
