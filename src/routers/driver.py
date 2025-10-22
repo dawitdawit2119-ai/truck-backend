@@ -6,39 +6,27 @@ from uuid import UUID
 
 from fastapi import APIRouter
 from fastapi import Depends
-from fastapi import File
 from fastapi import Query
-from fastapi import UploadFile
 from fastapi import status
-from itsdangerous import URLSafeTimedSerializer
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from src.clients import s3
 from src.constants import DriverStatus
 from src.constants import ShippingStatus
-from src.core.config import CONFIG
-from src.core.config import Env
 from src.core.db import get_session
-from src.core.dt import now_utc
-from src.core.email_utils import send_email
 from src.core.exceptions import CustomHTTPException
-from src.middlewares.auth_user import auth_driver
 from src.middlewares.auth_user import auth_transporter
 from src.middlewares.auth_user import auth_user
 from src.model.driver import Driver
 from src.model.shipment import Shipment
 from src.model.transporter import Transporter
-from src.routers.auth import hash_password
 from src.routers.responses import CustomORJSONResponse
 from src.schemas.common import PageParams
 from src.schemas.common import SortParams
 from src.schemas.driver import Driver as DriverSchema
 from src.schemas.driver import DriverCreate
-from src.schemas.driver import DriverUpdate
 from src.schemas.shipment import DriverShipment
 from src.schemas.shipment import TransporterShipment
-from src.services.file_validation import ensure_allowed
 
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "image/heic", "image/heif"}
 

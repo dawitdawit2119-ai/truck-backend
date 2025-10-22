@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 from datetime import timedelta
-from uuid import uuid4
 from unittest.mock import MagicMock
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient

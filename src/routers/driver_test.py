@@ -1,26 +1,20 @@
 from __future__ import annotations
 
 from datetime import timedelta
-from typing import Iterator
-from unittest.mock import MagicMock
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
-from itsdangerous import URLSafeTimedSerializer
 from sqlalchemy.orm import Session
 
 from src.conftest import get_test_client
 from src.constants import DriverStatus
-from src.core.config import CONFIG
 from src.main import app
 from src.model.driver import Driver
 from src.model.shipment import Shipment
 from src.model.transporter import Transporter
 from src.model.truck import Truck
 from src.routers.auth import create_access_token
-from src.routers.auth import verify_password
 from src.schemas.driver import DriverCreate
-from src.schemas.driver import DriverUpdate
 
 test_client = TestClient(app)
 
