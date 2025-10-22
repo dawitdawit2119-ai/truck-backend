@@ -314,7 +314,7 @@ def test_pickup_marks_in_progress(
     driver = base_drivers[0]
     shipment.shipping_status = ShippingStatus.Upcoming
     driver.active_shipment_id = None
-    test_db_session.flush()
+    test_db_session.commit()
 
     response = get_test_client(_auth_headers(transporter)).post(
         f"/api/v1/transporters/{transporter.id}/shipments/{shipment.id}/pickup"
@@ -323,7 +323,7 @@ def test_pickup_marks_in_progress(
     test_db_session.refresh(shipment)
     test_db_session.refresh(driver)
     assert shipment.shipping_status == ShippingStatus.InProgress
-    assert shipment.activities[-1].type == ShipmentActivityType.InTransitToPickup
+    assert shipment.activities[-1].type == ShipmentActivityType.PickedUp
     assert driver.active_shipment_id == shipment.id
 
 
@@ -335,7 +335,7 @@ def test_pickup_requires_upcoming(
     transporter = base_transporters[0]
     shipment = base_shipments[4]
     shipment.shipping_status = ShippingStatus.InProgress
-    test_db_session.flush()
+    test_db_session.commit()
 
     response = get_test_client(_auth_headers(transporter)).post(
         f"/api/v1/transporters/{transporter.id}/shipments/{shipment.id}/pickup"
@@ -355,7 +355,7 @@ def test_pickup_conflict_with_active_driver(
     shipment = base_shipments[0]
     shipment.shipping_status = ShippingStatus.Upcoming
     driver.active_shipment_id = base_shipments[1].id
-    test_db_session.flush()
+    test_db_session.commit()
 
     response = get_test_client(_auth_headers(transporter)).post(
         f"/api/v1/transporters/{transporter.id}/shipments/{shipment.id}/pickup"
@@ -399,10 +399,17 @@ def test_transporter_shipment_flow_returning_container(
     s3_client_mock: MagicMock,
 ) -> None:
     transporter = base_transporters[0]
+    shipment = base_shipments[0]
     driver = base_drivers[0]
-    shipment = base_shipments[4]
-
+    shipment.shipping_status = ShippingStatus.Upcoming
+    driver.active_shipment_id = None
+    test_db_session.commit()
     s3_client_mock.upload_file = MagicMock()
+
+    response = get_test_client(_auth_headers(transporter)).post(
+        f"/api/v1/transporters/{transporter.id}/shipments/{shipment.id}/pickup",
+        files={},
+    )
 
     response = get_test_client(_auth_headers(transporter)).post(
         f"/api/v1/transporters/{transporter.id}/shipments/{shipment.id}/delivery",
@@ -446,7 +453,7 @@ def test_transporter_delivery_without_container_return(
     driver = base_drivers[0]
     shipment = base_shipments[0]
     shipment.returning_container = False
-    test_db_session.flush()
+    test_db_session.commit()
 
     s3_client_mock.upload_file = MagicMock()
 
