@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import date
 from datetime import datetime
 from typing import Dict
+from typing import Iterator
 from typing import Optional
 
 import pytest
@@ -15,7 +16,6 @@ from src.constants import ShippingStatus
 from src.core.db import get_session
 from src.main import app
 from src.services.rate_limit import PUBLIC_BLOCK_THRESHOLD
-from typing import Iterator
 
 
 @dataclass

@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from src.clients import s3
 from src.constants import AssignmentStatus
+from src.constants import DriverStatus
 from src.constants import ShipmentActivityType
 from src.constants import ShippingStatus
 from src.constants import TransporterStatus
@@ -218,8 +219,8 @@ def upload_driver_license_documents(
 
         key_prefix = f"{driver.get_table_name()}/{driver.id}/driver_license/{now.isoformat()}/{field_key}"
         client.upload_file(file, key_prefix, ext)
-
     driver.is_verified = True
+    driver.status = DriverStatus.ACTIVE
     driver.updated_at = now
     driver.updated_by = auth_user.id
     sess.flush()
