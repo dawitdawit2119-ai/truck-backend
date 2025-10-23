@@ -28,7 +28,7 @@ class Driver(Base):
     email: Mapped[str]
     driver_license_number: Mapped[str]
     transporter_id: Mapped[int] = mapped_column(ForeignKey("transporters.id"))
-    status: Mapped[DriverStatus] = mapped_column(StringEnum(DriverStatus), default=DriverStatus.REGISTERED)
+    status: Mapped[DriverStatus] = mapped_column(StringEnum(DriverStatus), default=DriverStatus.INACTIVE)
     is_verified: Mapped[bool] = mapped_column(default=False)
 
     account_password: Mapped[str] = mapped_column(

@@ -15,6 +15,7 @@ from src.constants import ShippingStatus
 from src.core.db import get_session
 from src.main import app
 from src.services.rate_limit import PUBLIC_BLOCK_THRESHOLD
+from typing import Iterator
 
 
 @dataclass
@@ -69,7 +70,7 @@ def public_test_client() -> TestClient:
 
 
 @pytest.fixture
-def shipment_store() -> Dict[str, _PublicShipment]:
+def shipment_store() -> Iterator[Dict[str, _PublicShipment]]:
     store: Dict[str, _PublicShipment] = {}
 
     def _fake_get_session(request: Request) -> _FakeSession:
@@ -100,7 +101,7 @@ def test_public_shipment_status_success(
     public_test_client: TestClient, shipment_store: Dict[str, _PublicShipment]
 ) -> None:
     activity = _PublicActivity(
-        type=ShipmentActivityType.InTransitToPickup,
+        type=ShipmentActivityType.PickedUp,
         description="latest update",
         created_at=datetime.utcnow(),
     )

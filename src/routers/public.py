@@ -9,6 +9,7 @@ from fastapi import status
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import joinedload
 
+from src.constants.shipment import ShippingStatus
 from src.core.db import get_session
 from src.core.exceptions import CustomHTTPException
 from src.model.shipment import Shipment
@@ -18,7 +19,6 @@ from src.schemas.shipment import ShipmentPublicActivity
 from src.schemas.shipment import ShipmentPublicFacility
 from src.schemas.shipment import ShipmentPublicStatus
 from src.services.rate_limit import enforce_public_shipment_status_rate
-from src.constants.shipment import ShippingStatus
 
 router = APIRouter(
     prefix="/public",

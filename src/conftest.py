@@ -185,11 +185,11 @@ def mock_send_email() -> Iterator[MagicMock]:
         yield mock_email
 
 
-@pytest.fixture
-def mock_driver_send_email() -> Iterator[MagicMock]:
-    """Fixture to mock the email sending function."""
-    with patch("src.routers.driver.send_driver_register_email") as mock_email:
-        yield mock_email
+# @pytest.fixture
+# def mock_driver_send_email() -> Iterator[MagicMock]:
+#     """Fixture to mock the email sending function."""
+#     with patch("src.routers.driver.send_driver_register_email") as mock_email:
+#         yield mock_email
 
 
 @pytest.fixture
@@ -415,7 +415,7 @@ def base_drivers(
         email="test@example2.com",
         driver_license_number="testDriverLicenseNumber2",
         transporter_id=base_transporters[1].id,
-        status=DriverStatus.INVITED,
+        status=DriverStatus.INACTIVE,
         created_by=1,
         updated_by=1,
         created_at=now_utc(),
