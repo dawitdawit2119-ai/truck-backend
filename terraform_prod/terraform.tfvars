@@ -11,8 +11,7 @@ github_owner      = "wetruck-ai"
 github_repository = "truck-backend"
 github_branch     = "production"
 github_oidc_subjects = [
-  "repo:wetruck-ai/truck-backend:ref:refs/heads/development",
-  "repo:wetruck-ai/truck-backend:ref:refs/heads/production"
+  "repo:wetruck-ai/truck-backend:ref:refs/heads/*"
 ]
 
 enable_cloudfront = true
