@@ -1,16 +1,19 @@
 locals {
-  # Map domain_name → the validation options object
-  wetruck_ai_dvos = {
+  grouped_validation = {
     for dvo in aws_acm_certificate.wetruck_ai.domain_validation_options :
-    dvo.domain_name => dvo
+    dvo.resource_record_name => {
+      name   = dvo.resource_record_name
+      type   = dvo.resource_record_type
+      record = dvo.resource_record_value
+    }...
   }
 
-  # The set of domains we need to validate
-  wetruck_ai_domains = [
-    "*.wetruck.ai"
-  ]
-}
 
+  wetruck_ai_validation_records = {
+    for name, objs in local.grouped_validation :
+    name => objs[0]
+  }
+}
 
 resource "aws_acm_certificate" "wetruck_ai" {
   domain_name               = "wetruck.ai"
@@ -30,15 +33,13 @@ resource "aws_acm_certificate" "wetruck_ai" {
 resource "aws_route53_record" "cert_validation" {
   provider = aws.main
 
-  # use the two fixed keys so Terraform can plan this map
-  for_each = toset(local.wetruck_ai_domains)
+  for_each = { for vr in local.wetruck_ai_validation_records : vr.name => vr }
 
   zone_id = data.aws_route53_zone.wetruck.zone_id
-
-  name    = local.wetruck_ai_dvos[each.key].resource_record_name
-  type    = local.wetruck_ai_dvos[each.key].resource_record_type
+  name    = each.value.name
+  type    = each.value.type
   ttl     = 300
-  records = [ local.wetruck_ai_dvos[each.key].resource_record_value ]
+  records = [each.value.record]
 }
 
 resource "aws_acm_certificate_validation" "wetruck_ai" {

@@ -29,14 +29,10 @@ variable "lambda_image_uri" {
   type        = string
 }
 
-variable "route53_assume_role_arn" {
-  description = "ARN of the IAM role in the main account with Route53 permissions"
-  type        = string
-}
-
-variable "route53_external_id" {
-  description = "External ID of the assumed role in main account with Route53 permissions"
-  type        = string
+variable "telebirr_cidrs" {
+  description = "List of Telebirr source IP CIDRs to allow for callbacks"
+  type        = list(string)
+  default     = ["196.188.120.3/32", "98.116.237.142/32"]
 }
 
 variable "telebirr_ec2_security_group_id" {
@@ -60,11 +56,39 @@ variable "telebirr_private_ip" {
 variable "telebirr_private_hostname" {
   description = "Hostname to point at the Telebirr integration private IP"
   type        = string
-  default     = "dev-telebirr.wetruck.ai"
+  default     = "telebirr.wetruck.ai"
 }
 
 variable "enable_cloudfront" {
   description = "Provision CloudFront distribution in front of the ALB"
   type        = bool
   default     = false
+}
+
+variable "enable_lambda_vpc" {
+  description = "Attach Lambda functions to private subnets inside the VPC"
+  type        = bool
+  default     = true
+}
+
+variable "enable_vpc_nat" {
+  description = "Enable VPC private subnets + NAT Gateway for Lambda static egress IP"
+  type        = bool
+  default     = true
+}
+
+variable "private_subnet_cidrs" {
+  description = "CIDR blocks for private subnets used by Lambda (must be within the VPC CIDR and not overlap existing subnets)"
+  type        = list(string)
+  default     = ["172.31.128.0/20", "172.31.144.0/20"]
+}
+
+variable "route53_assume_role_arn" {
+  description = "ARN of the IAM role in the main account with Route53 permissions"
+  type        = string
+}
+
+variable "route53_external_id" {
+  description = "External ID of the assumed role in main account with Route53 permissions"
+  type        = string
 }
