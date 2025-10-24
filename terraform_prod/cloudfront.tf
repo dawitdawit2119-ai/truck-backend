@@ -54,7 +54,7 @@ resource "aws_cloudfront_distribution" "api" {
 
     function_association {
       event_type   = "viewer-response"
-      function_arn = aws_cloudfront_function.strip_server[0].arn
+      function_arn = aws_cloudfront_function.strip_server[count.index].arn
     }
   }
 
@@ -65,14 +65,17 @@ resource "aws_cloudfront_distribution" "api" {
   }
 
   viewer_certificate {
-    acm_certificate_arn      = aws_acm_certificate_validation.wetruck_ai.certificate_arn
+    acm_certificate_arn      = aws_acm_certificate_validation.wetruck_ai_cloudfront[0].certificate_arn
     ssl_support_method       = "sni-only"
     minimum_protocol_version = "TLSv1.2_2021"
   }
 
   wait_for_deployment = false
 
-  depends_on = [aws_cloudfront_function.strip_server]
+  depends_on = [
+    aws_cloudfront_function.strip_server,
+    aws_acm_certificate_validation.wetruck_ai_cloudfront
+  ]
 }
 
 output "cloudfront_distribution_domain" {
