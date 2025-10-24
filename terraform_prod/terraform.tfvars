@@ -11,5 +11,15 @@ github_owner      = "wetruck-ai"
 github_repository = "truck-backend"
 github_branch     = "production"
 
+enable_cloudfront = true
+
+# Populate once Telebirr integration details are available
+# telebirr_ec2_security_group_id = ""
+# telebirr_private_ip            = ""
+
+# Database access from Lambda (optional)
+database_security_group_id = "sg-0a52329c18e10f8fc"
+# database_port              = 5432
+
 route53_assume_role_arn = "arn:aws:iam::047719638913:role/Assume_ManagedRoute53"
 route53_external_id     = "route53-cross-123"

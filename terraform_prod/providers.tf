@@ -16,3 +16,8 @@ provider "aws" {
     external_id = var.route53_external_id # Add external_id for cross-account assume
   }
 }
+
+provider "aws" {
+  alias  = "cloudfront"
+  region = "us-east-1"
+}

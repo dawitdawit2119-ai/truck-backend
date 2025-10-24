@@ -1,5 +1,22 @@
+resource "aws_lb" "api_lb" {
+  name               = "api-lb-${var.env}"
+  internal           = false
+  load_balancer_type = "application"
+  subnets            = slice(data.aws_subnets.public.ids, 0, 2)
+  security_groups    = [aws_security_group.lb_sg.id]
+}
+
+locals {
+  common_lambda_environment_variables = {
+    ENV                  = var.env
+    JOB_QUEUE_URL        = aws_sqs_queue.job_queue.id
+    SCHEDULER_ROLE_ARN   = aws_iam_role.scheduler_role.arn
+    REFRESH_TOKEN_TABLE  = aws_dynamodb_table.refresh_tokens.name
+    AUTH_BLOCKLIST_TABLE = aws_dynamodb_table.account_blocks.name
+  }
+}
+
 resource "aws_security_group" "lb_sg" {
-  # Allows inbound HTTP traffic from anywhere and all outbound traffic
   name        = "lb-sg-${var.env}"
   description = "ALB security group"
   vpc_id      = data.aws_vpc.default.id
@@ -32,19 +49,15 @@ resource "aws_lb_target_group" "lambda_tg" {
   lambda_multi_value_headers_enabled = true
 }
 
-
 resource "aws_ecr_repository" "backend" {
   name = "backend-${var.env}"
 
-  # (Optional) Prevent image tags from being overwritten
   image_tag_mutability = "IMMUTABLE"
 
-  # (Optional) Enable automatic vulnerability scanning on push
   image_scanning_configuration {
     scan_on_push = true
   }
 
-  # (Optional) Enable server-side encryption with AES-256
   encryption_configuration {
     encryption_type = "AES256"
   }
@@ -75,10 +88,7 @@ resource "aws_iam_role" "github_actions_oidc" {
         Action = "sts:AssumeRoleWithWebIdentity"
         Condition = {
           StringLike = {
-            # Only workflows from the specified repo/branch can assume this role:
-            "token.actions.githubusercontent.com:sub" = [
-              "repo:${var.github_owner}/${var.github_repository}:ref:refs/heads/development"
-            ]
+            "token.actions.githubusercontent.com:sub" = "repo:${var.github_owner}/${var.github_repository}:ref:refs/heads/${var.github_branch}"
           }
           StringEquals = {
             "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
@@ -89,57 +99,9 @@ resource "aws_iam_role" "github_actions_oidc" {
   })
 }
 
-resource "aws_iam_role_policy" "github_actions_policy" {
-  name = "GitHubActionsPolicy-${var.env}"
-  role = aws_iam_role.github_actions_oidc.id
-
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Sid    = "AllowGetAuthorizationToken"
-        Effect = "Allow"
-        Action = [
-          "ecr:GetAuthorizationToken"
-        ]
-        Resource = "*"
-      },
-      {
-        Sid    = "AllowECRImagePullandUploads"
-        Effect = "Allow"
-        Action = [
-          "ecr:BatchCheckLayerAvailability",
-          "ecr:InitiateLayerUpload",
-          "ecr:UploadLayerPart",
-          "ecr:CompleteLayerUpload",
-          "ecr:PutImage",
-          "ecr:DescribeImages",
-          "ecr:BatchGetImage",
-          "ecr:GetDownloadUrlForLayer",
-          "ecr:DescribeRepositories"
-        ]
-        Resource = "arn:aws:ecr:${var.aws_region}:${data.aws_caller_identity.current.account_id}:repository/${aws_ecr_repository.backend.name}"
-      },
-      {
-        Sid    = "AllowListStateBucket"
-        Effect = "Allow"
-        Action = [
-          "s3:ListBucket"
-        ]
-        Resource = "arn:aws:s3:::wetruck-prod-terraform" # your state bucket name
-      },
-      {
-        Sid    = "AllowReadWriteStateObjects"
-        Effect = "Allow"
-        Action = [
-          "s3:GetObject",
-          "s3:PutObject",
-          "s3:DeleteObject"
-        ]
-        Resource = "arn:aws:s3:::wetruck-prod-terraform/backend/*" # your state key prefix
-      }
-    ]
-  })
+resource "aws_iam_role_policy_attachment" "github_actions_admin" {
+  role       = aws_iam_role.github_actions_oidc.name
+  policy_arn = "arn:aws:iam::aws:policy/AdministratorAccess"
 }
 
 resource "aws_iam_role" "lambda_exec" {
@@ -160,6 +122,11 @@ resource "aws_iam_role" "lambda_exec" {
 resource "aws_iam_role_policy_attachment" "lambda_logs" {
   role       = aws_iam_role.lambda_exec.name
   policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+}
+
+resource "aws_iam_role_policy_attachment" "lambda_vpc_access" {
+  role       = aws_iam_role.lambda_exec.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole"
 }
 
 resource "aws_iam_role_policy" "lambda_ecr_pull" {
@@ -202,28 +169,6 @@ resource "aws_sqs_queue" "job_queue" {
 }
 
 resource "aws_sqs_queue" "ddl" {
-      SCHEDULER_ROLE_ARN = aws_iam_role.scheduler_role.arn
-      SCHEDULER_ROLE_ARN = aws_iam_role.scheduler_role.arn
-resource "aws_iam_role_policy" "lambda_scheduler_access" {
-  name = "LambdaSchedulerAccess-${var.env}"
-  role = aws_iam_role.lambda_exec.id
-
-  policy = jsonencode({
-    Version = "2012-10-17",
-    Statement = [
-      {
-        Effect = "Allow",
-        Action = [
-          "scheduler:CreateSchedule",
-          "scheduler:DeleteSchedule",
-          "scheduler:GetSchedule"
-        ],
-        Resource = "*"
-      }
-    ]
-  })
-}
-
   name                        = "job-queue-${var.env}-ddl"
   fifo_queue                  = false
   content_based_deduplication = false
@@ -234,6 +179,37 @@ resource "aws_iam_role_policy" "lambda_scheduler_access" {
   }
 }
 
+resource "aws_iam_role" "scheduler_role" {
+  name = "scheduler-role-${var.env}"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect    = "Allow"
+        Principal = { Service = "scheduler.amazonaws.com" }
+        Action    = "sts:AssumeRole"
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy" "scheduler_policy" {
+  name = "SchedulerSQSSend-${var.env}"
+  role = aws_iam_role.scheduler_role.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = ["sqs:SendMessage"]
+        Resource = aws_sqs_queue.job_queue.arn
+      }
+    ]
+  })
+}
+
 resource "aws_lambda_function" "rest_backend" {
   function_name = "rest-backend-${var.env}"
   package_type  = "Image"
@@ -242,12 +218,16 @@ resource "aws_lambda_function" "rest_backend" {
   timeout       = 30
   memory_size   = 512
 
-  environment {
-    variables = {
-      ENV           = var.env
-      JOB_QUEUE_URL = aws_sqs_queue.job_queue.id
-      # (other env vars required by your container)
+  dynamic "vpc_config" {
+    for_each = var.enable_lambda_vpc ? [1] : []
+    content {
+      subnet_ids         = values(aws_subnet.private)[*].id
+      security_group_ids = [aws_security_group.lambda_vpc_sg[0].id]
     }
+  }
+
+  environment {
+    variables = local.common_lambda_environment_variables
   }
 
   tags = {
@@ -256,7 +236,6 @@ resource "aws_lambda_function" "rest_backend" {
   }
 }
 
-# Grant ALB permission to invoke this Lambda
 resource "aws_lambda_permission" "allow_alb_invoke" {
   statement_id  = "AllowExecutionFromALB"
   action        = "lambda:InvokeFunction"
@@ -265,7 +244,6 @@ resource "aws_lambda_permission" "allow_alb_invoke" {
   source_arn    = aws_lb_target_group.lambda_tg.arn
 }
 
-# Attach the REST backend Lambda to the ALB target group
 resource "aws_lb_target_group_attachment" "rest_backend_attach" {
   target_group_arn = aws_lb_target_group.lambda_tg.arn
   target_id        = aws_lambda_function.rest_backend.arn
@@ -277,18 +255,22 @@ resource "aws_lambda_function" "job_handler" {
   image_uri     = var.lambda_image_uri
   role          = aws_iam_role.lambda_exec.arn
   timeout       = 900
-  memory_size   = 1024
+  memory_size   = 512
 
   image_config {
-    command = ["src.job_handler.handler"]  # For SQS worker
+    command = ["src.job_handler.handler"]
+  }
+
+  dynamic "vpc_config" {
+    for_each = var.enable_lambda_vpc ? [1] : []
+    content {
+      subnet_ids         = values(aws_subnet.private)[*].id
+      security_group_ids = [aws_security_group.lambda_vpc_sg[0].id]
+    }
   }
 
   environment {
-    variables = {
-      ENV           = var.env
-      JOB_QUEUE_URL = aws_sqs_queue.job_queue.id
-      # (other env vars required by your container)
-    }
+    variables = local.common_lambda_environment_variables
   }
 
   tags = {
@@ -320,8 +302,32 @@ resource "aws_iam_role_policy" "lambda_sqs_access" {
   })
 }
 
+resource "aws_iam_role_policy" "lambda_scheduler_access" {
+  name = "LambdaSchedulerAccess-${var.env}"
+  role = aws_iam_role.lambda_exec.id
 
-# Event source mapping: SQS → job_handler Lambda
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "scheduler:CreateSchedule",
+          "scheduler:DeleteSchedule",
+          "scheduler:GetSchedule"
+        ]
+        Resource = "*"
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy" "lambda_exec_pass_scheduler_role" {
+  name   = "AllowPassSchedulerRole"
+  role   = aws_iam_role.lambda_exec.name
+  policy = data.aws_iam_policy_document.allow_pass_scheduler_role.json
+}
+
 resource "aws_lambda_event_source_mapping" "job_queue_to_lambda" {
   event_source_arn = aws_sqs_queue.job_queue.arn
   function_name    = aws_lambda_function.job_handler.function_name
@@ -339,18 +345,24 @@ resource "aws_iam_role_policy" "lambda_secrets_access" {
     Version = "2012-10-17"
     Statement = [
       {
-        Sid    = "AllowDescribeAndGetSecret"
+        Sid    = "AllowDescribeBackendSecret"
         Effect = "Allow"
         Action = [
-          "secretsmanager:DescribeSecret",
+          "secretsmanager:DescribeSecret"
+        ]
+        Resource = data.aws_secretsmanager_secret.backend.arn
+      },
+      {
+        Sid    = "AllowGetBackendSecretValue"
+        Effect = "Allow"
+        Action = [
           "secretsmanager:GetSecretValue"
         ]
-        Resource = "${data.aws_secretsmanager_secret.backend.arn}*"
+        Resource = data.aws_secretsmanager_secret.backend.arn
       }
     ]
   })
 }
-
 
 resource "aws_iam_role_policy" "lambda_s3_access" {
   name = "LambdaS3Access-${var.env}"
@@ -365,7 +377,7 @@ resource "aws_iam_role_policy" "lambda_s3_access" {
         Action = [
           "s3:ListBucket"
         ]
-        Resource = aws_s3_bucket.docs_bucket.arn
+        Resource = "arn:aws:s3:::wetruck-prod-docs"
       },
       {
         Sid    = "AllowGetPutObjects"
@@ -374,7 +386,7 @@ resource "aws_iam_role_policy" "lambda_s3_access" {
           "s3:GetObject",
           "s3:PutObject"
         ]
-        Resource = "${aws_s3_bucket.docs_bucket.arn}/*"
+        Resource = "arn:aws:s3:::wetruck-prod-docs/*"
       }
     ]
   })
