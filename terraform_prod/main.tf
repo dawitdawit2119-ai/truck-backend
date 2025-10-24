@@ -14,6 +14,10 @@ locals {
     REFRESH_TOKEN_TABLE  = aws_dynamodb_table.refresh_tokens.name
     AUTH_BLOCKLIST_TABLE = aws_dynamodb_table.account_blocks.name
   }
+
+  github_oidc_subjects = length(var.github_oidc_subjects) > 0 ? var.github_oidc_subjects : [
+    "repo:${var.github_owner}/${var.github_repository}:ref:refs/heads/${var.github_branch}"
+  ]
 }
 
 resource "aws_security_group" "lb_sg" {
@@ -88,7 +92,7 @@ resource "aws_iam_role" "github_actions_oidc" {
         Action = "sts:AssumeRoleWithWebIdentity"
         Condition = {
           StringLike = {
-            "token.actions.githubusercontent.com:sub" = "repo:${var.github_owner}/${var.github_repository}:ref:refs/heads/${var.github_branch}"
+            "token.actions.githubusercontent.com:sub" = local.github_oidc_subjects
           }
           StringEquals = {
             "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"

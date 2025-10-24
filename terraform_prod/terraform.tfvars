@@ -10,6 +10,9 @@ env = "prod"
 github_owner      = "wetruck-ai"
 github_repository = "truck-backend"
 github_branch     = "production"
+github_oidc_subjects = [
+  "repo:wetruck-ai/truck-backend:ref:refs/heads/production"
+]
 
 enable_cloudfront = true
 

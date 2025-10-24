@@ -24,6 +24,12 @@ variable "github_branch" {
   type        = string
 }
 
+variable "github_oidc_subjects" {
+  description = "List of GitHub OIDC token subjects allowed to assume the infrastructure role"
+  type        = list(string)
+  default     = []
+}
+
 variable "lambda_image_uri" {
   description = "Full ECR image URI (including tag or digest) for both Lambdas"
   type        = string

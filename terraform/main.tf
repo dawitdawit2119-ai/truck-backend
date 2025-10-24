@@ -15,6 +15,10 @@ locals {
     AUTH_BLOCKLIST_TABLE = aws_dynamodb_table.account_blocks.name
     # (other env vars required by your container)
   }
+
+  github_oidc_subjects = length(var.github_oidc_subjects) > 0 ? var.github_oidc_subjects : [
+    "repo:${var.github_owner}/${var.github_repository}:ref:refs/heads/${var.github_branch}"
+  ]
 }
 
 resource "aws_security_group" "lb_sg" {
@@ -95,7 +99,7 @@ resource "aws_iam_role" "github_actions_oidc" {
         Condition = {
           StringLike = {
             # Only workflows from the specified repo/branch can assume this role:
-            "token.actions.githubusercontent.com:sub" = "repo:${var.github_owner}/${var.github_repository}:ref:refs/heads/${var.github_branch}"
+            "token.actions.githubusercontent.com:sub" = local.github_oidc_subjects
           }
           StringEquals = {
             "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
