@@ -87,6 +87,18 @@ resource "aws_security_group_rule" "telebirr_ec2_allow_lambda" {
   description              = "Allow Lambda traffic to Telebirr integration EC2"
 }
 
+resource "aws_security_group_rule" "database_allow_lambda" {
+  count = local.enable_lambda_vpc && var.database_security_group_id != "" ? 1 : 0
+
+  type                     = "ingress"
+  security_group_id        = var.database_security_group_id
+  from_port                = var.database_port
+  to_port                  = var.database_port
+  protocol                 = "tcp"
+  source_security_group_id = aws_security_group.lambda_vpc_sg[0].id
+  description              = "Allow Lambda traffic to the database"
+}
+
 output "nat_eip_ip" {
   description = "Elastic IP used for NAT (static egress IP)"
   value       = local.enable_vpc_nat ? aws_eip.nat[0].public_ip : null

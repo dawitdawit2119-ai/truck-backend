@@ -83,6 +83,18 @@ variable "private_subnet_cidrs" {
   default     = ["172.31.128.0/20", "172.31.144.0/20"]
 }
 
+variable "database_security_group_id" {
+  description = "Security group ID of the database that should accept Lambda traffic"
+  type        = string
+  default     = ""
+}
+
+variable "database_port" {
+  description = "Database listener port Lambda should reach"
+  type        = number
+  default     = 5432
+}
+
 variable "route53_assume_role_arn" {
   description = "ARN of the IAM role in the main account with Route53 permissions"
   type        = string
