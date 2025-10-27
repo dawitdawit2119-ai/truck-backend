@@ -56,7 +56,7 @@ router = APIRouter(
 )
 
 # SAMESITE: Literal["strict"] | None = None if CONFIG.ENV in (Env.DEV, Env.LOCAL_DEV) else "strict"
-SAMESITE: Literal["strict"] | None = None if CONFIG.ENV in (Env.DEV, Env.LOCAL_DEV) else "strict"
+SAMESITE: Literal["strict", "lax"] = "lax" if CONFIG.ENV in (Env.DEV, Env.LOCAL_DEV) else "strict"
 
 
 def hash_password(pswd: str) -> str:
