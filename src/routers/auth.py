@@ -60,6 +60,7 @@ router = APIRouter(
 SAMESITE: Literal["strict", "lax", "none"] = "none" if CONFIG.ENV in (Env.DEV, Env.LOCAL_DEV) else "strict"
 
 _HTTP_DEV_ORIGIN_NETLOCS = {"dev.web.wetruck.ai:8991", "dev.web.wetruck.ai:8992"}
+_HTTP_DEV_HOSTNAME = "dev.web.wetruck.ai"
 
 
 def should_disable_secure_cookie(req: Request) -> bool:
@@ -87,11 +88,17 @@ def should_disable_secure_cookie(req: Request) -> bool:
 
 
 def _is_http_dev_origin(value: str) -> bool:
+    return _extract_http_dev_hostname(value) is not None
+
+
+def _extract_http_dev_hostname(value: str) -> Optional[str]:
     parsed = urlparse(value)
     if parsed.scheme != "http":
-        return False
+        return None
     netloc = parsed.netloc.lower()
-    return netloc in _HTTP_DEV_ORIGIN_NETLOCS
+    if netloc in _HTTP_DEV_ORIGIN_NETLOCS:
+        return parsed.hostname or _HTTP_DEV_HOSTNAME
+    return None
 
 
 def resolve_samesite(secure_cookie: bool) -> Literal["strict", "lax", "none"]:
@@ -102,6 +109,25 @@ def resolve_samesite(secure_cookie: bool) -> Literal["strict", "lax", "none"]:
     if SAMESITE == "none" and not secure_cookie:
         return "lax"
     return SAMESITE
+
+
+def resolve_cookie_domain(req: Request) -> str:
+    """
+    Use the frontend host as the cookie domain for HTTP dev origins so the browser attaches the
+    cookie back to the same host while testing; otherwise rely on the configured domain.
+    """
+    if CONFIG.ENV in (Env.DEV, Env.LOCAL_DEV):
+        origin = req.headers.get("origin")
+        hostname = _extract_http_dev_hostname(origin) if origin else None
+        if hostname:
+            return hostname
+
+        referer = req.headers.get("referer")
+        hostname = _extract_http_dev_hostname(referer) if referer else None
+        if hostname:
+            return hostname
+
+    return CONFIG.COOKIE_DOMAIN
 
 
 def hash_password(pswd: str) -> str:
@@ -277,6 +303,7 @@ def response_with_login(
 
     secure_cookie = not should_disable_secure_cookie(req)
     samesite_value = resolve_samesite(secure_cookie)
+    cookie_domain = resolve_cookie_domain(req)
 
     response.set_cookie(
         key="deviceId",
@@ -285,7 +312,7 @@ def response_with_login(
         max_age=365 * 24 * 60 * 60,
         secure=secure_cookie,
         samesite=samesite_value,
-        domain=CONFIG.COOKIE_DOMAIN,
+        domain=cookie_domain,
         path="/",
     )
 
@@ -297,7 +324,7 @@ def response_with_login(
         expires=15 * 60,
         secure=secure_cookie,
         samesite=samesite_value,
-        domain=CONFIG.COOKIE_DOMAIN,
+        domain=cookie_domain,
         path="/",
     )
 
@@ -309,7 +336,7 @@ def response_with_login(
         expires=25 * 60 * 60,
         secure=secure_cookie,
         samesite=samesite_value,
-        domain=CONFIG.COOKIE_DOMAIN,
+        domain=cookie_domain,
         path="/",
     )
 
@@ -396,6 +423,7 @@ def refresh_tokens(
 
     secure_cookie = not should_disable_secure_cookie(req)
     samesite_value = resolve_samesite(secure_cookie)
+    cookie_domain = resolve_cookie_domain(req)
 
     if not device_id:
         raise CustomHTTPException(
@@ -440,7 +468,7 @@ def refresh_tokens(
             httponly=True,
             secure=secure_cookie,
             samesite=samesite_value,
-            domain=CONFIG.COOKIE_DOMAIN,
+            domain=cookie_domain,
             path="/",
         )
         response.set_cookie(
@@ -451,7 +479,7 @@ def refresh_tokens(
             httponly=True,
             secure=secure_cookie,
             samesite=samesite_value,
-            domain=CONFIG.COOKIE_DOMAIN,
+            domain=cookie_domain,
             path="/",
         )
         return response
@@ -509,7 +537,7 @@ def refresh_tokens(
         expires=15 * 60,
         secure=secure_cookie,
         samesite=samesite_value,
-        domain=CONFIG.COOKIE_DOMAIN,
+        domain=cookie_domain,
         path="/",
     )
 
@@ -521,7 +549,7 @@ def refresh_tokens(
         expires=25 * 60 * 60,
         secure=secure_cookie,
         samesite=samesite_value,
-        domain=CONFIG.COOKIE_DOMAIN,
+        domain=cookie_domain,
         path="/",
     )
     return response
@@ -572,7 +600,7 @@ def logout(
 
     secure_cookie = not should_disable_secure_cookie(req)
     samesite_value = resolve_samesite(secure_cookie)
-
+    cookie_domain = resolve_cookie_domain(req)
     response.set_cookie(
         key="secondaryToken",
         value="",
@@ -581,7 +609,7 @@ def logout(
         httponly=True,
         secure=secure_cookie,
         samesite=samesite_value,
-        domain=CONFIG.COOKIE_DOMAIN,
+        domain=cookie_domain,
         path="/",
     )
 
@@ -593,7 +621,7 @@ def logout(
         httponly=True,
         secure=secure_cookie,
         samesite=samesite_value,
-        domain=CONFIG.COOKIE_DOMAIN,
+        domain=cookie_domain,
         path="/",
     )
 
