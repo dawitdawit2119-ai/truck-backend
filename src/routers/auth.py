@@ -27,7 +27,6 @@ from src.constants import UserType
 from src.constants import VerificationCodeType
 from src.core.app_logging import logger
 from src.core.config import CONFIG
-from src.core.config import Env
 from src.core.db import get_session
 from src.core.dt import now_utc
 from src.core.email_utils import send_email
@@ -56,7 +55,7 @@ router = APIRouter(
 )
 
 # SAMESITE: Literal["strict"] | None = None if CONFIG.ENV in (Env.DEV, Env.LOCAL_DEV) else "strict"
-SAMESITE: Literal["strict", "lax"] = "lax" if CONFIG.ENV in (Env.DEV, Env.LOCAL_DEV) else "strict"
+SAMESITE: Literal["strict"] = "strict"
 
 
 def hash_password(pswd: str) -> str:
