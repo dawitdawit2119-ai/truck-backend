@@ -10,7 +10,6 @@ from datetime import timedelta
 from typing import Literal
 from typing import Optional
 from typing import Union
-from urllib.parse import urlparse
 from uuid import uuid4
 
 import bcrypt
@@ -57,51 +56,7 @@ router = APIRouter(
 )
 
 # SAMESITE: Literal["strict"] | None = None if CONFIG.ENV in (Env.DEV, Env.LOCAL_DEV) else "strict"
-SAMESITE: Literal["strict", "lax", "none"] = "none" if CONFIG.ENV in (Env.DEV, Env.LOCAL_DEV) else "strict"
-
-_HTTP_DEV_ORIGIN_NETLOCS = {"dev.web.wetruck.ai:8991", "dev.web.wetruck.ai:8992"}
-
-
-def should_disable_secure_cookie(req: Request) -> bool:
-    """
-    Decide whether cookies should skip the Secure flag for the current request.
-
-    We honour the config override and also relax the flag when the caller originates from the
-    HTTP dev web hosts so that local testing works against HTTP frontends.
-    """
-    if CONFIG.ENV not in (Env.DEV, Env.LOCAL_DEV):
-        return False
-
-    if CONFIG.INSECURE_COOKIE_INSECURE:
-        return True
-
-    origin = req.headers.get("origin")
-    if origin and _is_http_dev_origin(origin):
-        return True
-
-    referer = req.headers.get("referer")
-    if referer and _is_http_dev_origin(referer):
-        return True
-
-    return False
-
-
-def _is_http_dev_origin(value: str) -> bool:
-    parsed = urlparse(value)
-    if parsed.scheme != "http":
-        return False
-    netloc = parsed.netloc.lower()
-    return netloc in _HTTP_DEV_ORIGIN_NETLOCS
-
-
-def resolve_samesite(secure_cookie: bool) -> Literal["strict", "lax", "none"]:
-    """
-    SameSite=None is rejected by browsers unless the cookie is also Secure. When we deliberately
-    drop the Secure flag for HTTP dev frontends, fall back to Lax so the cookie is still accepted.
-    """
-    if SAMESITE == "none" and not secure_cookie:
-        return "lax"
-    return SAMESITE
+SAMESITE: Literal["strict", "lax"] = "lax" if CONFIG.ENV in (Env.DEV, Env.LOCAL_DEV) else "strict"
 
 
 def hash_password(pswd: str) -> str:
@@ -275,16 +230,13 @@ def response_with_login(
         msg="Login Successful",
     )
 
-    secure_cookie = not should_disable_secure_cookie(req)
-    samesite_value = resolve_samesite(secure_cookie)
-
     response.set_cookie(
         key="deviceId",
         value=device_id,
         httponly=True,
         max_age=365 * 24 * 60 * 60,
-        secure=secure_cookie,
-        samesite=samesite_value,
+        secure=not CONFIG.INSECURE_COOKIE_INSECURE,
+        samesite=SAMESITE,
         domain=CONFIG.COOKIE_DOMAIN,
         path="/",
     )
@@ -295,8 +247,8 @@ def response_with_login(
         httponly=True,
         max_age=15 * 60,
         expires=15 * 60,
-        secure=secure_cookie,
-        samesite=samesite_value,
+        secure=not CONFIG.INSECURE_COOKIE_INSECURE,
+        samesite=SAMESITE,
         domain=CONFIG.COOKIE_DOMAIN,
         path="/",
     )
@@ -307,8 +259,8 @@ def response_with_login(
         httponly=True,
         max_age=25 * 60 * 60,
         expires=25 * 60 * 60,
-        secure=secure_cookie,
-        samesite=samesite_value,
+        secure=not CONFIG.INSECURE_COOKIE_INSECURE,
+        samesite=SAMESITE,
         domain=CONFIG.COOKIE_DOMAIN,
         path="/",
     )
@@ -394,9 +346,6 @@ def refresh_tokens(
 
     partition_key = f"{refresh_req.user_type.value}#{refresh_req.id}"
 
-    secure_cookie = not should_disable_secure_cookie(req)
-    samesite_value = resolve_samesite(secure_cookie)
-
     if not device_id:
         raise CustomHTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, msg="No device associated, please login again"
@@ -438,8 +387,8 @@ def refresh_tokens(
             expires=0,
             max_age=0,
             httponly=True,
-            secure=secure_cookie,
-            samesite=samesite_value,
+            secure=not CONFIG.INSECURE_COOKIE_INSECURE,
+            samesite=SAMESITE,
             domain=CONFIG.COOKIE_DOMAIN,
             path="/",
         )
@@ -449,8 +398,8 @@ def refresh_tokens(
             expires=0,
             max_age=0,
             httponly=True,
-            secure=secure_cookie,
-            samesite=samesite_value,
+            secure=not CONFIG.INSECURE_COOKIE_INSECURE,
+            samesite=SAMESITE,
             domain=CONFIG.COOKIE_DOMAIN,
             path="/",
         )
@@ -507,8 +456,8 @@ def refresh_tokens(
         httponly=True,
         max_age=15 * 60,
         expires=15 * 60,
-        secure=secure_cookie,
-        samesite=samesite_value,
+        secure=not CONFIG.INSECURE_COOKIE_INSECURE,
+        samesite=SAMESITE,
         domain=CONFIG.COOKIE_DOMAIN,
         path="/",
     )
@@ -519,8 +468,8 @@ def refresh_tokens(
         httponly=True,
         max_age=25 * 60 * 60,
         expires=25 * 60 * 60,
-        secure=secure_cookie,
-        samesite=samesite_value,
+        secure=not CONFIG.INSECURE_COOKIE_INSECURE,
+        samesite=SAMESITE,
         domain=CONFIG.COOKIE_DOMAIN,
         path="/",
     )
@@ -559,7 +508,6 @@ def change_password(change_pass_req: ChangePassReq, sess: Session = Depends(get_
 @router.post("/logout")
 def logout(
     logout_req: LogoutReq,
-    req: Request,
     device_id: Optional[str] = Cookie(alias="deviceId", default=None),
     # secondary_token: Optional[str] = Cookie(alias="secondaryToken", default=None),
 ) -> CustomORJSONResponse:
@@ -570,17 +518,14 @@ def logout(
         pass
     response = CustomORJSONResponse(code=status.HTTP_200_OK, msg="Logout success")
 
-    secure_cookie = not should_disable_secure_cookie(req)
-    samesite_value = resolve_samesite(secure_cookie)
-
     response.set_cookie(
         key="secondaryToken",
         value="",
         expires=0,
         max_age=0,
         httponly=True,
-        secure=secure_cookie,
-        samesite=samesite_value,
+        secure=not CONFIG.INSECURE_COOKIE_INSECURE,
+        samesite=SAMESITE,
         domain=CONFIG.COOKIE_DOMAIN,
         path="/",
     )
@@ -591,8 +536,8 @@ def logout(
         expires=0,
         max_age=0,
         httponly=True,
-        secure=secure_cookie,
-        samesite=samesite_value,
+        secure=not CONFIG.INSECURE_COOKIE_INSECURE,
+        samesite=SAMESITE,
         domain=CONFIG.COOKIE_DOMAIN,
         path="/",
     )
