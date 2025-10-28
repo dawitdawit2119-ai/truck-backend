@@ -440,7 +440,6 @@ def finalize_shipment(
 
     shipment.shipment_details = shipment_details
     shipment.is_finalized = True
-    shipment.shipping_status = ShippingStatus.Upcoming
 
     shipment.activities.append(
         ShipmentActivity(shipment_id=shipment.id, type=ShipmentActivityType.MatchingCarrier, created_by=1, updated_by=1)
@@ -448,11 +447,6 @@ def finalize_shipment(
     shipment.assignment_status = AssignmentStatus.Pending
 
     sess.flush()
-    # TODO remove this after payment integration
-    enqueue_job(
-        "dispatch_shipment",
-        {"shipment_id": str(shipment.id)},
-    )
 
     return CustomORJSONResponse(
         ShipmentSchema.model_validate(shipment),

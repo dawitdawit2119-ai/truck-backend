@@ -159,6 +159,7 @@ class Shipment(ShipmentBase):
     assigned_driver_id: Optional[int]
     assigned_truck_id: Optional[int]
     is_returning: bool
+    is_paid: bool
 
     transporter: Optional[TransporterInfo] = None
     driver: Optional[DriverInfo] = None
