@@ -116,9 +116,9 @@ app.add_middleware(RequestLoggingMiddleware)
 app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(ExceptionHandlerMiddleware)
 app.add_exception_handler(CustomHTTPException, custom_http_exception_handler)
-if CONFIG.ENV != Env.PROD:
-    app.include_router(ducks.router)
-
+# if CONFIG.ENV != Env.PROD:
+#     app.include_router(ducks.router)
+app.include_router(ducks.router)
 api_routers = [
     auth.router,
     bd.router,
