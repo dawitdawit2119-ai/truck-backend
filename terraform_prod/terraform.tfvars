@@ -10,6 +10,8 @@ env = "prod"
 github_owner      = "wetruck-ai"
 github_repository = "truck-backend"
 github_branch     = "production"
+telebirr_ec2_security_group_id = "sg-0d85b7dabacbcdd47"
+telebirr_private_ip            = "172.31.9.203"
 github_oidc_subjects = [
   "repo:wetruck-ai/truck-backend:ref:refs/heads/*"
 ]
