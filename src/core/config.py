@@ -51,6 +51,8 @@ class Config(BaseModel):
     TELEBIRR_INTEGRATION_URL: str
     REFRESH_TOKEN_TABLE: str
     AUTH_BLOCKLIST_TABLE: str
+    GPS_USERNAME: str
+    GPS_PASSWORD: str
 
 
 _sm_client = boto3.client("secretsmanager")
