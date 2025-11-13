@@ -31,6 +31,7 @@ from src.schemas.shipment import ShipmentDetails
 if typing.TYPE_CHECKING:
     from src.model.driver import Driver
     from src.model.shipment_activity import ShipmentActivity
+    from src.model.shipment_gps_trajectory import ShipmentGpsTrajectory
 
 
 class Shipment(Base):
@@ -61,6 +62,10 @@ class Shipment(Base):
     assigned_truck_id: Mapped[Optional[int]] = mapped_column(ForeignKey("trucks.id"))
     is_returning: Mapped[bool] = mapped_column(default=False)
     is_paid: Mapped[bool] = mapped_column(default=False)
+
+    gps_trajectory: Mapped[list["ShipmentGpsTrajectory"]] = relationship(
+        back_populates="shipment", uselist=True, lazy="selectin"
+    )
 
     rating: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     review: Mapped[Optional[str]] = mapped_column(nullable=True)
