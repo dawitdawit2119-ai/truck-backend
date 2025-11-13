@@ -211,8 +211,8 @@ class GpsClient(CommonHTTPClient):
                 errorDescribe="Failed to fetch devices",
             )
 
-    def get_single_gps_device_info(self, objectid: str) -> GpsGetSingleDeviceInfoResponse:
-        """Fetch GPS device info by Gps object ID."""
+    def get_single_gps_device_info(self, device_id: str) -> GpsGetSingleDeviceInfoResponse:
+        """Fetch GPS device info by Gps device id."""
         if not self._ensure_token():
             return GpsGetSingleDeviceInfoResponse(
                 success="false",
@@ -223,7 +223,7 @@ class GpsClient(CommonHTTPClient):
 
         params = {
             "method": "loadUser",
-            "user_id": objectid,
+            "user_id": device_id,
             "mds": self.mds_token,
             "mapType": "GOOGLE",
         }
@@ -250,7 +250,7 @@ class GpsClient(CommonHTTPClient):
     # ========================
     # Location Endpoints
     # ========================
-    def get_single_gps_device_location(self, objectid: str) -> GpsGetSingleDeviceLocationResponse:
+    def get_single_gps_device_location(self, device_id: str) -> GpsGetSingleDeviceLocationResponse:
         """Fetch latest GPS location by Object ID. e.g(d4797f6e-9d22-4415-b1c7-5f460a0681ff)"""  #
         if not self._ensure_token():
             return GpsGetSingleDeviceLocationResponse(
@@ -262,7 +262,7 @@ class GpsClient(CommonHTTPClient):
 
         params = {
             "method": "getUserAndGpsInfoByIDsUtcNew",
-            "user_id": objectid,
+            "user_id": device_id,
             "mds": self.mds_token,
             "option": "en",
             "mapType": "GOOGLE",
@@ -287,7 +287,7 @@ class GpsClient(CommonHTTPClient):
             )
 
     def get_batch_gps_device_location(self, macids: str) -> GpsGetBatchDeviceLocationResponse:
-        """Fetch latest GPS location of multiple MAC IDS eg. (21124081091, 11124081093 )"""
+        """Fetch latest GPS location of multiple macids | imei_numbers eg. (21124081091, 11124081093 )"""
         if not self._ensure_token():
             return GpsGetBatchDeviceLocationResponse(
                 success="false",
