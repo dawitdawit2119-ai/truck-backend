@@ -7,12 +7,14 @@ from src.jobs.base import Job
 from src.jobs.check_shipment_offer import CheckShipmentOffer
 from src.jobs.dispatch_shipment import DispatchShipment
 from src.jobs.notify_transporter_shipment import NotifyTransporterNewShipment
+from src.jobs.shipment_gps_tracker import ShipmentGpsTracker
 
 # Registry mapping job names to job classes
 JOB_REGISTRY: Dict[str, Type[Job]] = {
     "dispatch_shipment": DispatchShipment,
     "check_shipment_offer": CheckShipmentOffer,
     "notify_transporter_new_shipment": NotifyTransporterNewShipment,
+    "shipment_gps_tracker": ShipmentGpsTracker,
 }
 
-__all__ = ["CheckShipmentOffer", "DispatchShipment", "Job", "JOB_REGISTRY", "NotifyTransporterNewShipment"]
+__all__ = ["CheckShipmentOffer", "DispatchShipment", "Job", "JOB_REGISTRY", "NotifyTransporterNewShipment","ShipmentGpsTracker"]
