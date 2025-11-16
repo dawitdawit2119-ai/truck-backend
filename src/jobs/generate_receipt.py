@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 from typing import Dict
 from uuid import UUID
@@ -14,6 +15,10 @@ from src.jobs.base import Job
 from src.model.shipment import Shipment
 from src.model.shipper import Shipper
 from src.services.pdf_generator import PDFGenerator
+
+# Resolve static folder at project root
+PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent  # src/jobs -> project root
+STATIC_DIR = PROJECT_ROOT / "static"
 
 
 class GenerateReceipt(Job):
@@ -82,8 +87,8 @@ class GenerateReceipt(Job):
                     "amount_paid": total_amount,
                     "payment_method": payment_method,
                     "payment_date": datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S"),
-                    "logo_path": "src/static/logo.png",
-                    "stamp_path": "src/static/stamp.png",
+                    "logo_path": str(STATIC_DIR / "logo.png"),
+                    "stamp_path": str(STATIC_DIR / "stamp.png"),
                 }
 
                 pdf_service = PDFGenerator(doc_type="receipt")
