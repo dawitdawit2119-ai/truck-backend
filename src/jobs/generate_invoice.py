@@ -15,6 +15,7 @@ from src.model.shipment import Shipment
 from src.model.shipper import Shipper
 from src.services.pdf_generator import PDFGenerator
 
+
 # Resolve static folder at project root
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent  # src/jobs -> project root
 STATIC_DIR = PROJECT_ROOT / "static"
