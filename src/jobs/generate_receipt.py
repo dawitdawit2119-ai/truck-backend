@@ -1,12 +1,10 @@
 from __future__ import annotations
 
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 from typing import Dict
 from uuid import UUID
 
-from src.constants import LoadPriority
 from src.constants import TruckType
 from src.core.app_logging import logger
 from src.core.db import session_scope
@@ -14,6 +12,7 @@ from src.core.email_utils import send_email
 from src.jobs.base import Job
 from src.model.shipment import Shipment
 from src.model.shipper import Shipper
+from src.model.telebirr_payment import TelebirrPayment
 from src.services.pdf_generator import PDFGenerator
 
 # Resolve static folder at project root
@@ -50,19 +49,30 @@ class GenerateReceipt(Job):
                     logger.warning("Shipper not found for shipment %s", shipment.reference_number)
                     return
 
+                payment: TelebirrPayment | None = (
+                    sess.query(TelebirrPayment)
+                    .filter(TelebirrPayment.shipment_id == shipment_id)
+                    .order_by(TelebirrPayment.created_at.desc())
+                    .one_or_none()
+                )
+                if not payment:
+                    logger.warning(
+                        "Telebirr payment not found for shipment %s. Skipping receipt generation.",
+                        shipment.reference_number,
+                    )
+                    return
+
                 containers = getattr(shipment.shipment_details, "containers", [])
-                total_amount = getattr(shipment.shipment_details, "total_amount", 0)
-                payment_method = getattr(shipment.shipment_details, "payment_method", "N/A")
+                total_amount = float(payment.total_amount)
+                payment_method = "telebirr"
+                payment_date = payment.created_at
 
                 # Convert integers to enum names safely
                 truck_type_name = TruckType(shipment.truck_type).name if shipment.truck_type is not None else ""
-                load_priority_name = (
-                    LoadPriority(shipment.load_priority).name if shipment.load_priority is not None else ""
-                )
 
                 data = {
                     "receipt_number": f"REC-{shipment.reference_number}",
-                    "receipt_date": datetime.utcnow().strftime("%Y-%m-%d"),
+                    "receipt_date": payment_date.strftime("%Y-%m-%d"),
                     "payment_ref": f"PB-{shipment.reference_number}",
                     "shipment_ref": shipment.reference_number,
                     "shipper": {
@@ -76,7 +86,6 @@ class GenerateReceipt(Job):
                         "pickup_facility": getattr(shipment.pickup_facility, "address", ""),
                         "delivery_facility": getattr(shipment.delivery_facility, "address", ""),
                         "truck_type": truck_type_name,
-                        "load_priority": load_priority_name,
                         "pickup_date": shipment.pickup_date.strftime("%Y-%m-%d"),
                         "delivery_date": shipment.delivery_date.strftime("%Y-%m-%d"),
                         "containers": [
@@ -86,7 +95,7 @@ class GenerateReceipt(Job):
                     },
                     "amount_paid": total_amount,
                     "payment_method": payment_method,
-                    "payment_date": datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S"),
+                    "payment_date": payment_date.strftime("%Y-%m-%d %H:%M:%S"),
                     "logo_path": str(STATIC_DIR / "logo.png"),
                     "stamp_path": str(STATIC_DIR / "stamp.png"),
                 }
@@ -96,11 +105,11 @@ class GenerateReceipt(Job):
 
                 send_email(
                     to_email=shipper.email,
-                    subject=f"Receipt {data['receipt_number']} from WeTruck",
+                    subject=f"Receipt {data['receipt_number']} from Wetruck Techenable Solutions PLC",
                     message=(
                         "Dear Customer,<br><br>"
                         "Please find your payment receipt attached.<br><br>"
-                        "Thank you for choosing WeTruck Logistics."
+                        "Thank you for choosing Wetruck Techenable Solutions PLC."
                     ),
                     attachment_bytes=pdf_bytes,
                     attachment_name=f"receipt_{data['receipt_number']}.pdf",
