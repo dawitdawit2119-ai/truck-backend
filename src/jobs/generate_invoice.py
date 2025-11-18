@@ -5,7 +5,6 @@ from typing import Any
 from typing import Dict
 from uuid import UUID
 
-from src.constants import LoadPriority
 from src.constants import TruckType
 from src.core.app_logging import logger
 from src.core.db import session_scope
@@ -14,7 +13,6 @@ from src.jobs.base import Job
 from src.model.shipment import Shipment
 from src.model.shipper import Shipper
 from src.services.pdf_generator import PDFGenerator
-
 
 # Resolve static folder at project root
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent  # src/jobs -> project root
@@ -54,13 +52,10 @@ class GenerateInvoice(Job):
 
                 # Convert integers to enum names safely
                 truck_type_name = TruckType(shipment.truck_type).name if shipment.truck_type is not None else ""
-                load_priority_name = (
-                    LoadPriority(shipment.load_priority).name if shipment.load_priority is not None else ""
-                )
 
                 data = {
                     "invoice_number": f"INV-{shipment.reference_number}",
-                    "invoice_date": shipment.pickup_date.strftime("%Y-%m-%d"),
+                    "invoice_date": shipment.created_at.strftime("%Y-%m-%d"),
                     "shipment_ref": shipment.reference_number,
                     "shipper": {
                         "full_name": f"{shipper.first_name or ''} {shipper.last_name or ''}".strip(),
@@ -73,7 +68,6 @@ class GenerateInvoice(Job):
                         "pickup_facility": getattr(shipment.pickup_facility, "address", ""),
                         "delivery_facility": getattr(shipment.delivery_facility, "address", ""),
                         "truck_type": truck_type_name,
-                        "load_priority": load_priority_name,
                         "pickup_date": shipment.pickup_date.strftime("%Y-%m-%d"),
                         "delivery_date": shipment.delivery_date.strftime("%Y-%m-%d"),
                         "containers": [
@@ -90,11 +84,11 @@ class GenerateInvoice(Job):
 
                 send_email(
                     to_email=shipper.email,
-                    subject=f"Invoice {data['invoice_number']} from WeTruck",
+                    subject=f"Invoice {data['invoice_number']} from Wetruck Techenable Solutions PLC",
                     message=(
                         "Dear Customer,<br><br>"
                         "Please find your invoice attached.<br><br>"
-                        "Thank you for choosing WeTruck Logistics."
+                        "Thank you for choosing Wetruck Techenable Solutions PLC."
                     ),
                     attachment_bytes=pdf_bytes,
                     attachment_name=f"invoice_{data['invoice_number']}.pdf",
