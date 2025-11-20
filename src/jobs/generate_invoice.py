@@ -43,13 +43,21 @@ class GenerateInvoice(Job):
                     )
                     return
 
+                if shipment.base_rate is None:
+                    logger.warning(
+                        "Shipment %s has no base_rate. Skipping invoice generation.", shipment.reference_number
+                    )
+                    return
+
                 shipper: Shipper | None = sess.query(Shipper).filter(Shipper.id == shipment.shipper_id).one_or_none()
                 if not shipper:
                     logger.warning("Shipper not found for shipment %s", shipment.reference_number)
                     return
 
                 containers = getattr(shipment.shipment_details, "containers", [])
-
+                # Service fee must always be positive.
+                # base_rate can go negative due to priority adjustments in dev enviroment,
+                service_fee = round(abs(shipment.base_rate) * 0.03, 2)
                 # Convert integers to enum names safely
                 truck_type_name = TruckType(shipment.truck_type).name if shipment.truck_type is not None else ""
 
@@ -74,6 +82,7 @@ class GenerateInvoice(Job):
                             {"type": c.get("type", ""), "weight": c.get("weight", 0), "price": c.get("price", 0)}
                             for c in containers
                         ],
+                        "service_fee": service_fee,
                     },
                     "logo_path": str(STATIC_DIR / "logo.png"),
                     "stamp_path": str(STATIC_DIR / "stamp.png"),
