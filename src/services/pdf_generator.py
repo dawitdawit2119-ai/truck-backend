@@ -90,7 +90,7 @@ class PDFGenerator(FPDF):
         self.set_font("Helvetica", size=12)
         now: str = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
 
-        self.cell(0, 6, f"Amount Paid: ${data.get('amount_paid', 0):,.2f}", ln=True)
+        self.cell(0, 6, f"Amount Paid: {data.get('amount_paid', 0):,.2f} ETB", ln=True)
         self.cell(0, 6, f"Payment Method: {data.get('payment_method', 'N/A')}", ln=True)
         self.cell(0, 6, f"Payment Date: {data.get('payment_date', now)}", ln=True)
 
@@ -111,11 +111,16 @@ class PDFGenerator(FPDF):
             ("load_priority", "Load Priority"),
             ("pickup_date", "Pickup Date"),
             ("delivery_date", "Delivery Date"),
+            ("service_fee", "Service Fee"),
+
         ]
 
         for field, label in fields:
             value = shipment.get(field)
             if value:
+             if field == "service_fee":
+                self.cell(0, 6, f"{label}: {value} ETB", ln=True)
+             else:
                 self.cell(0, 6, f"{label}: {value}", ln=True)
 
         self.ln(5)
