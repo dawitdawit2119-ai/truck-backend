@@ -5,7 +5,6 @@ from typing import Any
 from typing import Dict
 from uuid import UUID
 
-from src.constants import TruckType
 from src.core.app_logging import logger
 from src.core.db import session_scope
 from src.core.email_utils import send_email
@@ -51,7 +50,7 @@ class GenerateReceipt(Job):
 
                 payment: TelebirrPayment | None = (
                     sess.query(TelebirrPayment)
-                    .filter(TelebirrPayment.shipment_id == shipment_id)
+                    .filter(TelebirrPayment.shipment_id == shipment_id, TelebirrPayment.trade_status == "Completed")
                     .order_by(TelebirrPayment.created_at.desc())
                     .one_or_none()
                 )
@@ -62,13 +61,9 @@ class GenerateReceipt(Job):
                     )
                     return
 
-                containers = getattr(shipment.shipment_details, "containers", [])
                 total_amount = float(payment.total_amount)
                 payment_method = "telebirr"
                 payment_date = payment.created_at
-
-                # Convert integers to enum names safely
-                truck_type_name = TruckType(shipment.truck_type).name if shipment.truck_type is not None else ""
 
                 data = {
                     "receipt_number": f"REC-{shipment.reference_number}",
@@ -85,13 +80,6 @@ class GenerateReceipt(Job):
                     "shipment": {
                         "pickup_facility": getattr(shipment.pickup_facility, "address", ""),
                         "delivery_facility": getattr(shipment.delivery_facility, "address", ""),
-                        "truck_type": truck_type_name,
-                        "pickup_date": shipment.pickup_date.strftime("%Y-%m-%d"),
-                        "delivery_date": shipment.delivery_date.strftime("%Y-%m-%d"),
-                        "containers": [
-                            {"type": c.get("type", ""), "weight": c.get("weight", 0), "price": c.get("price", 0)}
-                            for c in containers
-                        ],
                     },
                     "amount_paid": total_amount,
                     "payment_method": payment_method,
