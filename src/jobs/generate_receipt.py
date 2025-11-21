@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 from typing import Dict
@@ -63,8 +64,9 @@ class GenerateReceipt(Job):
 
                 total_amount = float(payment.total_amount)
                 payment_method = "telebirr"
-                payment_date = payment.created_at
-
+                # notify_time is stored as string
+                timestamp_ms = int(payment.notify_time)
+                payment_date = datetime.fromtimestamp(timestamp_ms / 1000)
                 data = {
                     "receipt_number": f"REC-{shipment.reference_number}",
                     "receipt_date": payment_date.strftime("%Y-%m-%d"),

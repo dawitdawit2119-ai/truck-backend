@@ -1,4 +1,3 @@
-from datetime import datetime
 from unittest.mock import MagicMock
 from unittest.mock import patch
 from uuid import uuid4
@@ -137,7 +136,7 @@ async def test_success_receipt_generation() -> None:
     payment_mock = MagicMock()
     payment_mock.total_amount = 1000
     payment_mock.trade_status = "Completed"
-    payment_mock.created_at = datetime.now()
+    payment_mock.notify_time = "1761666124336"  # string, as in DB
 
     mock_sess = MagicMock()
     mock_sess.__enter__.return_value = mock_sess
