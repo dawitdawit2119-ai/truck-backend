@@ -54,7 +54,6 @@ class GenerateInvoice(Job):
                     logger.warning("Shipper not found for shipment %s", shipment.reference_number)
                     return
 
-                containers = getattr(shipment.shipment_details, "containers", [])
                 # Service fee must always be positive.
                 # base_rate can go negative due to priority adjustments in dev enviroment,
                 service_fee = round(abs(shipment.base_rate) * 0.03, 2)
@@ -78,10 +77,6 @@ class GenerateInvoice(Job):
                         "truck_type": truck_type_name,
                         "pickup_date": shipment.pickup_date.strftime("%Y-%m-%d"),
                         "delivery_date": shipment.delivery_date.strftime("%Y-%m-%d"),
-                        "containers": [
-                            {"type": c.get("type", ""), "weight": c.get("weight", 0), "price": c.get("price", 0)}
-                            for c in containers
-                        ],
                         "service_fee": service_fee,
                     },
                     "logo_path": str(STATIC_DIR / "logo.png"),

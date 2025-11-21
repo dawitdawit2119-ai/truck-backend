@@ -116,7 +116,6 @@ async def test_generate_invoice_success() -> None:
     shipment_mock.pickup_date.strftime.return_value = "2025-11-18"
     shipment_mock.delivery_date.strftime.return_value = "2025-11-19"
     shipment_mock.truck_type = 1
-    shipment_mock.shipment_details.containers = []
 
     shipper_mock = MagicMock()
     shipper_mock.first_name = "John"
