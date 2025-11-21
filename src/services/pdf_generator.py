@@ -3,7 +3,6 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 from typing import Dict
-from typing import List
 from typing import Optional
 
 from fpdf import FPDF
@@ -112,50 +111,17 @@ class PDFGenerator(FPDF):
             ("pickup_date", "Pickup Date"),
             ("delivery_date", "Delivery Date"),
             ("service_fee", "Service Fee"),
-
         ]
 
         for field, label in fields:
             value = shipment.get(field)
             if value:
-             if field == "service_fee":
-                self.cell(0, 6, f"{label}: {value} ETB", ln=True)
-             else:
-                self.cell(0, 6, f"{label}: {value}", ln=True)
+                if field == "service_fee":
+                    self.cell(0, 6, f"{label}: {value} ETB", ln=True)
+                else:
+                    self.cell(0, 6, f"{label}: {value}", ln=True)
 
         self.ln(5)
-
-    # ------------------------------------------------------
-    # ITEMS TABLE
-    # ------------------------------------------------------
-    def _add_items_table(self, containers: List[Dict[str, Any]]) -> float:
-        if not containers:
-            return 0.0
-
-        self.set_font("Helvetica", "B", 12)
-        self.cell(40, 6, "Container Type", border=1)
-        self.cell(40, 6, "Gross Weight (kg)", border=1)
-        self.cell(40, 6, "Rate ($)", border=1)
-        self.cell(40, 6, "Total ($)", border=1, ln=True)
-
-        total: float = 0.0
-        self.set_font("Helvetica", size=12)
-
-        for c in containers:
-            subtotal: float = float(c.get("price", 0))
-            total += subtotal
-
-            self.cell(40, 6, str(c.get("type", "")), border=1)
-            self.cell(40, 6, f"{float(c.get('weight', 0)):.2f}", border=1)
-            self.cell(40, 6, f"${float(c.get('price', 0)):.2f}", border=1)
-            self.cell(40, 6, f"${subtotal:.2f}", border=1, ln=True)
-
-        self.set_font("Helvetica", "B", 12)
-        self.cell(120, 6, "TOTAL AMOUNT:", border=1)
-        self.cell(40, 6, f"${total:.2f}", border=1, ln=True)
-
-        self.ln(5)
-        return total
 
     # ------------------------------------------------------
     # NOTES
@@ -205,7 +171,6 @@ class PDFGenerator(FPDF):
 
         shipment: Dict[str, Any] = data.get("shipment", {})
         self._add_shipment_details(shipment)
-        self._add_items_table(shipment.get("containers", []))
 
         self._add_notes()
         self._add_signatures(data)
