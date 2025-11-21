@@ -55,6 +55,7 @@ from src.schemas.common import SortParams
 from src.schemas.shipment import Assignment
 from src.schemas.shipment import BolDoc
 from src.schemas.shipment import FacilityDetails
+from src.schemas.shipment import PDFGenerateRequest
 from src.schemas.shipment import RouteInfo
 from src.schemas.shipment import Shipment as ShipmentSchema
 from src.schemas.shipment import ShipmentBase
@@ -721,4 +722,54 @@ def rate_shipment(
         ShipmentSchema.model_validate(shipment),
         code=status.HTTP_200_OK,
         msg="Shipment rated",
+    )
+
+
+@router.post("/generate/invoice")
+def trigger_invoice_generation(
+    req: PDFGenerateRequest,
+    auth_user: Shipper = Depends(auth_shipper),
+    sess: Session = Depends(get_session),
+) -> CustomORJSONResponse:
+    shipment = sess.query(Shipment).filter(Shipment.id == req.shipment_id).one_or_none()
+
+    if not shipment:
+        raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Shipment not found.")
+
+    if shipment.shipper_id != auth_user.id:
+        raise CustomHTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, msg="Not authorized to generate an invoice for this shipment."
+        )
+
+    enqueue_job("generate_invoice", {"shipment_id": str(req.shipment_id)})
+    logger.info(f"[PDF] Invoice generation triggered for shipment={req.shipment_id}")
+
+    return CustomORJSONResponse(
+        code=status.HTTP_200_OK,
+        msg="Your invoice is being generated. Please check your email shortly.",
+    )
+
+
+@router.post("/generate/receipt")
+def trigger_receipt_generation(
+    req: PDFGenerateRequest,
+    auth_user: Shipper = Depends(auth_shipper),
+    sess: Session = Depends(get_session),
+) -> CustomORJSONResponse:
+    shipment = sess.query(Shipment).filter(Shipment.id == req.shipment_id).one_or_none()
+
+    if not shipment:
+        raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Shipment not found.")
+
+    if shipment.shipper_id != auth_user.id:
+        raise CustomHTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, msg="Not authorized to generate a receipt for this shipment."
+        )
+
+    enqueue_job("generate_receipt", {"shipment_id": str(req.shipment_id)})
+    logger.info(f"[PDF] Receipt generation triggered for shipment={req.shipment_id}")
+
+    return CustomORJSONResponse(
+        code=status.HTTP_200_OK,
+        msg="Your receipt is being generated. Please check your email shortly.",
     )
