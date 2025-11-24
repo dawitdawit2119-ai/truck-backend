@@ -9,6 +9,7 @@ from httpx import Response
 
 from src.clients.gps import TOKEN_VALIDITY_SECONDS
 from src.clients.gps import GpsClient
+from src.core.dt import now_utc
 from src.schemas.gps import GpsDeviceData
 from src.schemas.gps import GpsDeviceKey
 from src.schemas.gps import GpsDeviceLocationData
@@ -64,10 +65,10 @@ def make_login_response(token: str = "abc123") -> GpsLoginResponse:
         msg="",
         id="1",
         mds=token,
-        LoginType="admin",
+        login_type="admin",
         grade=1,
-        errorCode=200,
-        userName="test_user",
+        error_code=200,
+        user_name="test_user",
     )
 
 
@@ -96,7 +97,7 @@ def make_single_device_response() -> GpsGetSingleDeviceInfoResponse:
         sale_type=0,
         service_flag="",
         product_type="JT808",
-        iconType="22",
+        icon_type="22",
         out_time="2026/10/21",
         jingdu=38.769402,
         weidu=8.99817,
@@ -104,72 +105,73 @@ def make_single_device_response() -> GpsGetSingleDeviceInfoResponse:
         owner="",
         jingwei="38.769402;8.99817",
         alarm=0,
-        deviceRemark="",
-        alarmFuel="",
-        fuelPerHKM="",
-        fuelSize="",
-        maxFuelV="",
-        minFuelV="",
-        macVersion="11SO_211010A // J11S2E8_250915A",
-        FuelTotalHeight="",
-        carColor="",
-        VideoConfig=None,
-        HighTempAlarm=None,
-        LowTempAlarm=None,
-        VendorCode="",
-        OwnerId="",
-        PColour=0,
-        TerminalType="",
-        DeviceCode="",
+        device_remark="",
+        alarm_fuel="",
+        fuel_per_hkm="",
+        fuel_size="",
+        max_fuel_v="",
+        min_fuel_v="",
+        mac_version="11SO_211010A // J11S2E8_250915A",
+        fuel_total_height="",
+        car_color="",
+        video_config=None,
+        high_temp_alarm=None,
+        low_temp_alarm=None,
+        vendor_code="",
+        owner_id="",
+        p_colour=0,
+        terminal_type="",
+        device_code="",
     )
 
     return GpsGetSingleDeviceInfoResponse(
         success="true",
-        errorCode="200",
-        errorDescribe="",
+        error_code="200",
+        error_describe="",
         data=[info],
     )
 
 
 def make_devices_response() -> GpsGetAllDevicesResponse:
+    sample_datetime = now_utc()
     multiple_devices = [
         GpsDeviceData(
             objectid="1332a4ab-42e3-44cd-99a2-f8dab47a8ade",
             platenumber="tailing_test_11R",
-            fullName="tailing_test_11R",
+            full_name="tailing_test_11R",
             macid="11321071152",
-            blockdate="2041/09/29 00:00:00",
+            blockdate=sample_datetime,
             offline="1",
             speed="0",
             updtime=1762818578000,
-            defenceStatus="0",
+            defence_status="0",
             gpstime=1762818792000,
             sim="",
             server_time=1762823686331,
-            macName="808部标",
+            mac_name="808部标",
             gsm=100,
-            gpsCount=24,
+            gps_count=24,
         ),
         GpsDeviceData(
             objectid="d4797f6e-9d22-4415-b1c7-5f460a0681ff",
             platenumber="JT8084081093",
-            fullName="JT8084081093",
+            full_name="JT8084081093",
             macid="11124081093",
-            blockdate="2026/10/21 12:56:59",
+            blockdate=sample_datetime,
             offline="1",
             speed="0",
             updtime=1762794302207,
-            defenceStatus="0",
+            defence_status="0",
             gpstime=1762784079000,
             sim="",
             server_time=1762823686331,
-            macName="JT808",
+            mac_name="JT808",
             gsm=100,
-            gpsCount=0,
+            gps_count=0,
         ),
     ]
 
-    return GpsGetAllDevicesResponse(success="true", errorCode="200", errorDescribe="", rows=multiple_devices)
+    return GpsGetAllDevicesResponse(success="true", error_code="200", error_describe="", rows=multiple_devices)
 
 
 def make_single_location_response() -> GpsGetSingleDeviceLocationResponse:
@@ -252,8 +254,8 @@ def make_single_location_response() -> GpsGetSingleDeviceLocationResponse:
 
     return GpsGetSingleDeviceLocationResponse(
         success="true",
-        errorCode="200",
-        errorDescribe="ok",
+        error_code="200",
+        error_describe="ok",
         data=[gps_data],
     )
 
@@ -277,7 +279,7 @@ def make_batch_location_response() -> GpsGetBatchDeviceLocationResponse:
         sim_id=11,
         user_id=12,
         sale_type=13,
-        iconType=14,
+        icon_type=14,
         server_time=15,
         product_type=16,
         expire_date=17,
@@ -287,14 +289,14 @@ def make_batch_location_response() -> GpsGetBatchDeviceLocationResponse:
         describe=21,
         sim=22,
         precision=23,
-        isFollow=24,
-        plateNumber=25,
+        is_follow=24,
+        plate_number=25,
         auth=26,
-        authList=27,
+        auth_list=27,
         deptname=28,
-        IsShowLocation=29,
-        tempExt=30,
-        cardExpire=31,
+        is_show_location=29,
+        temp_ext=30,
+        card_expire=31,
     )
 
     device_record_1 = GpsDeviceRecord(
@@ -312,7 +314,7 @@ def make_batch_location_response() -> GpsGetBatchDeviceLocationResponse:
         sim_id="11124081093",
         user_id="d4797f6e9d224415b1c75f460a0681ff",
         sale_type=0,
-        iconType="22",
+        icon_type="22",
         server_time=sample_time,
         product_type="JT808",
         expire_date=1792587419796,
@@ -322,14 +324,14 @@ def make_batch_location_response() -> GpsGetBatchDeviceLocationResponse:
         describe="SameDayMil:0,ICCID:8935711220008878699F",
         sim="",
         precision=10,
-        isFollow="0",
-        plateNumber="",
+        is_follow="0",
+        plate_number="",
         auth=0,
-        authList="",
+        auth_list="",
         deptname="",
-        IsShowLocation=0,
-        tempExt="",
-        cardExpire=0,
+        is_show_location=0,
+        temp_ext="",
+        card_expire=0,
     )
 
     device_record_2 = GpsDeviceRecord(
@@ -347,7 +349,7 @@ def make_batch_location_response() -> GpsGetBatchDeviceLocationResponse:
         sim_id="11321071152",
         user_id="1332a4ab42e344cd99a2f8dab47a8ade",
         sale_type=0,
-        iconType="01",
+        icon_type="01",
         server_time=sample_time,
         product_type="808éƒ¨æ ‡",
         expire_date=2264025600000,
@@ -357,21 +359,23 @@ def make_batch_location_response() -> GpsGetBatchDeviceLocationResponse:
         describe="SameDayMil:5.9485,ICCID:898604E5172420027999",
         sim="",
         precision=10,
-        isFollow="0",
-        plateNumber="",
+        is_follow="0",
+        plate_number="",
         auth=0,
-        authList="",
+        auth_list="",
         deptname="",
-        IsShowLocation=0,
-        tempExt="",
-        cardExpire=0,
+        is_show_location=0,
+        temp_ext="",
+        card_expire=0,
     )
 
     records = [device_record_1, device_record_2]
 
     location_data = GpsDeviceLocationData(key=sample_key, records=records, groups=[])
 
-    return GpsGetBatchDeviceLocationResponse(success="true", errorCode="200", errorDescribe="ok", data=[location_data])
+    return GpsGetBatchDeviceLocationResponse(
+        success="true", error_code="200", error_describe="ok", data=[location_data]
+    )
 
 
 # ==========================

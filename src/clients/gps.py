@@ -104,7 +104,7 @@ class GpsClient(CommonHTTPClient):
                 continue
             try:
                 login_data = GpsLoginResponse(**json_data)
-                if login_data.success == "true" and login_data.errorCode == 200:
+                if login_data.success == "true" and login_data.error_code == 200:
                     self.mds_token = login_data.mds
                     self.mds_token_expiry = time.time() + TOKEN_VALIDITY_SECONDS
                     self.account_id = login_data.id
@@ -117,14 +117,14 @@ class GpsClient(CommonHTTPClient):
         log.error("[GPS_CLIENT]: All GPS login attempts failed.")
         return GpsLoginResponse(
             success="false",
-            errorCode=401,
+            error_code=401,
             grade=0,
             id="",
-            LoginType="ENTERPRISE",
+            login_type="ENTERPRISE",
             mds="",
-            PoiAddress="",
-            SetPositionType="",
-            userName="",
+            poi_address="",
+            set_position_type="",
+            user_name="",
             msg="",
         )
 
@@ -174,7 +174,7 @@ class GpsClient(CommonHTTPClient):
         if not self.mds_token or now >= self.mds_token_expiry:
             log.info("[GPS_CLIENT]: Token missing or expired, logging in...")
             login_resp = self._login()
-            return login_resp.success == "true" and login_resp.errorCode == 200
+            return login_resp.success == "true" and login_resp.error_code == 200
         if self.mds_token_expiry - now < TOKEN_REFRESH_MARGIN:
             log.info("[GPS_CLIENT]: Token nearing expiry, refreshing...")
             self._refresh_token()
@@ -189,8 +189,8 @@ class GpsClient(CommonHTTPClient):
             log.error("[GPS_CLIENT]: No valid token.")
             return GpsGetAllDevicesResponse(
                 success="false",
-                errorCode="401",
-                errorDescribe="Unauthorized",
+                error_code="401",
+                error_describe="Unauthorized",
             )
 
         params = {"method": "getDeviceList", "id": self.account_id, "mds": self.mds_token, "mapType": "GOOGLE"}
@@ -198,8 +198,8 @@ class GpsClient(CommonHTTPClient):
         if not json_data:
             return GpsGetAllDevicesResponse(
                 success="false",
-                errorCode="400",
-                errorDescribe="Failed to fetch devices",
+                error_code="400",
+                error_describe="Failed to fetch devices",
             )
         try:
             return GpsGetAllDevicesResponse(**json_data)
@@ -207,8 +207,8 @@ class GpsClient(CommonHTTPClient):
             log.error(f"[GPS_CLIENT]: Failed to parse devices response: {e}")
             return GpsGetAllDevicesResponse(
                 success="false",
-                errorCode="400",
-                errorDescribe="Failed to fetch devices",
+                error_code="400",
+                error_describe="Failed to fetch devices",
             )
 
     def get_single_gps_device_info(self, device_id: str) -> GpsGetSingleDeviceInfoResponse:
@@ -216,8 +216,8 @@ class GpsClient(CommonHTTPClient):
         if not self._ensure_token():
             return GpsGetSingleDeviceInfoResponse(
                 success="false",
-                errorCode="401",
-                errorDescribe="Unauthorized",
+                error_code="401",
+                error_describe="Unauthorized",
                 data=[],
             )
 
@@ -232,8 +232,8 @@ class GpsClient(CommonHTTPClient):
         if not json_data:
             return GpsGetSingleDeviceInfoResponse(
                 success="false",
-                errorCode="400",
-                errorDescribe="Failed to fetch device info",
+                error_code="400",
+                error_describe="Failed to fetch device info",
                 data=[],
             )
         try:
@@ -242,8 +242,8 @@ class GpsClient(CommonHTTPClient):
             log.error(f"[GPS_CLIENT]: Failed to parse device info: {e}")
             return GpsGetSingleDeviceInfoResponse(
                 success="false",
-                errorCode="400",
-                errorDescribe="Failed to fetch device info",
+                error_code="400",
+                error_describe="Failed to fetch device info",
                 data=[],
             )
 
@@ -255,8 +255,8 @@ class GpsClient(CommonHTTPClient):
         if not self._ensure_token():
             return GpsGetSingleDeviceLocationResponse(
                 success="false",
-                errorCode="401",
-                errorDescribe="Unauthorized",
+                error_code="401",
+                error_describe="Unauthorized",
                 data=[],
             )
 
@@ -271,8 +271,8 @@ class GpsClient(CommonHTTPClient):
         if not json_data:
             return GpsGetSingleDeviceLocationResponse(
                 success="false",
-                errorCode="400",
-                errorDescribe="Failed to fetch location",
+                error_code="400",
+                error_describe="Failed to fetch location",
                 data=[],
             )
         try:
@@ -281,8 +281,8 @@ class GpsClient(CommonHTTPClient):
             log.error(f"[GPS_CLIENT]: Failed to parse location response: {e}")
             return GpsGetSingleDeviceLocationResponse(
                 success="false",
-                errorCode="400",
-                errorDescribe="Failed to fetch location",
+                error_code="400",
+                error_describe="Failed to fetch location",
                 data=[],
             )
 
@@ -291,8 +291,8 @@ class GpsClient(CommonHTTPClient):
         if not self._ensure_token():
             return GpsGetBatchDeviceLocationResponse(
                 success="false",
-                errorCode="401",
-                errorDescribe="Unauthorized",
+                error_code="401",
+                error_describe="Unauthorized",
                 data=[],
             )
 
@@ -309,8 +309,8 @@ class GpsClient(CommonHTTPClient):
         if not json_data:
             return GpsGetBatchDeviceLocationResponse(
                 success="false",
-                errorCode="400",
-                errorDescribe="Failed to fetch location",
+                error_code="400",
+                error_describe="Failed to fetch location",
                 data=[],
             )
         try:
@@ -319,8 +319,8 @@ class GpsClient(CommonHTTPClient):
             log.error(f"[GPS_CLIENT]: Failed to parse location response: {e}")
             return GpsGetBatchDeviceLocationResponse(
                 success="false",
-                errorCode="400",
-                errorDescribe="Failed to fetch location",
+                error_code="400",
+                error_describe="Failed to fetch location",
                 data=[],
             )
 
@@ -335,8 +335,8 @@ class GpsClient(CommonHTTPClient):
         if not self._ensure_token():
             return GpsGetSingleDeviceTrajectoryResponse(
                 success="false",
-                errorCode="401",
-                errorDescribe="Unauthorized",
+                error_code="401",
+                error_describe="Unauthorized",
                 data=None,
             )
 
@@ -364,8 +364,8 @@ class GpsClient(CommonHTTPClient):
         log.error("[GPS_CLIENT]: All GPS Trajectory attempts failed.")
         return GpsGetSingleDeviceTrajectoryResponse(
             success="false",
-            errorCode="400",
-            errorDescribe="Failed to fetch trajectory",
+            error_code="400",
+            error_describe="Failed to fetch trajectory",
             data=None,
         )
 
