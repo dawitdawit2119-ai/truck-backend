@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import uuid
-from typing import Any
+
+# from typing import Any
 from typing import List
 from typing import Optional
 
@@ -25,7 +26,7 @@ from src.schemas.gps import GpsGetBatchDeviceLocationResponse
 
 class ShipmentGpsInfo(CommonBaseModel):
     shipment_id: uuid.UUID
-    gps_macid: str
+    gps_imei_number: str
     truck_id: int
     gps_device_id: int
 
@@ -48,7 +49,7 @@ def _fetch_inprogress_shipments(sess: Session) -> List[ShipmentGpsInfo]:
         truck = s.truck
         gps_device = getattr(truck, "active_gps", None) if truck else None
         if not (truck and gps_device and isinstance(gps_device, GpsDevice) and s.assigned_truck_id):
-            logger.debug(
+            logger.warning(
                 {
                     "msg": "Skipping shipment — missing truck or GPS device",
                     "shipment_id": str(s.id),
@@ -61,7 +62,7 @@ def _fetch_inprogress_shipments(sess: Session) -> List[ShipmentGpsInfo]:
         results.append(
             ShipmentGpsInfo(
                 shipment_id=s.id,
-                gps_macid=gps_device.imei_number,
+                gps_imei_number=gps_device.imei_number,
                 truck_id=s.assigned_truck_id,
                 gps_device_id=gps_device.id,
             )
@@ -83,7 +84,7 @@ def shipment_gps_tracker(sess: Session) -> None:
         return
 
     # prepare batch MAC IDs
-    macids = [info.gps_macid.strip() for info in inprogress_shipments if info.gps_macid]
+    macids = [info.gps_imei_number.strip() for info in inprogress_shipments if info.gps_imei_number]
     if not macids:
         return
 
@@ -94,12 +95,12 @@ def shipment_gps_tracker(sess: Session) -> None:
         logger.error("Invalid GPS API response type.")
         return
 
-    if resp.success != "true" or resp.errorCode != "200" or not resp.data:
+    if resp.success != "true" or resp.error_code != "200" or not resp.data:
         logger.warning(
             {
                 "msg": "Failed to fetch batch GPS data",
-                "error_code": resp.errorCode,
-                "error_desc": resp.errorDescribe,
+                "error_code": resp.error_code,
+                "error_desc": resp.error_describe,
             }
         )
         return
@@ -114,22 +115,13 @@ def shipment_gps_tracker(sess: Session) -> None:
                 record_map[str(r.sim_id).strip()] = r
 
     trajectories: list[ShipmentGpsTrajectory] = []
-    results: list[dict[str, Any]] = []
 
     for info in inprogress_shipments:
-        imei_key = str(info.gps_macid).strip()
+        imei_key = str(info.gps_imei_number).strip()
         record: Optional[GpsDeviceRecord] = record_map.get(imei_key)
 
         if not isinstance(record, GpsDeviceRecord):
             logger.warning(f"[TRACKER] No GPS data for IMEI: {imei_key}")
-            results.append(
-                {
-                    "shipment_id": str(info.shipment_id),
-                    "truck_id": info.truck_id,
-                    "macid": imei_key,
-                    "error": "No GPS data available",
-                }
-            )
             continue
 
         try:
@@ -146,40 +138,9 @@ def shipment_gps_tracker(sess: Session) -> None:
             traj.coords = LatLng(latitude=trajectory_create.latitude, longitude=trajectory_create.longitude)
             trajectories.append(traj)
 
-            results.append(
-                {
-                    "shipment_id": str(info.shipment_id),
-                    "truck_id": info.truck_id,
-                    "macid": imei_key,
-                    "location": {
-                        "lat": traj.latitude,
-                        "lon": traj.longitude,
-                        "speed": traj.speed,
-                        "dir": traj.direction,
-                        "gpstime": traj.gps_time.isoformat(),
-                        "server_time": traj.device_server_time.isoformat() if traj.device_server_time else None,
-                    },
-                }
-            )
         except Exception as e:
             logger.exception(f"[TRACKER] Failed to process record for {imei_key}: {e}")
-            results.append(
-                {
-                    "shipment_id": str(info.shipment_id),
-                    "macid": imei_key,
-                    "error": "Failed to parse GPS data",
-                }
-            )
 
     if trajectories:
         sess.bulk_save_objects(trajectories)
         sess.flush()
-        logger.info(f"[TRACKER] Saved {len(trajectories)} GPS trajectories.")
-
-    logger.info(
-        {
-            "msg": "Shipment GPS tracking job completed",
-            "total_shipments": len(inprogress_shipments),
-            "result[0]": results[0],
-        }
-    )
