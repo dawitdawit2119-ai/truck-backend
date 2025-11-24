@@ -54,9 +54,17 @@ class Truck(Base):
     gps_assignments: Mapped[list["TruckGpsAssignment"]] = relationship("TruckGpsAssignment", back_populates="truck")
 
     @property
-    def active_gps(self) -> GpsDevice | str:
+    def active_gps(self) -> GpsDevice | None:
         """Return the currently active GPS device assigned to this truck."""
         for assignment in self.gps_assignments:
             if assignment.is_active:
                 return assignment.gps_device
-        return str("")
+        return None
+
+    @property
+    def active_assignment(self) -> TruckGpsAssignment | None:
+        "Return the currently active Truck Gps Assignmnet"
+        for assignment in self.gps_assignments:
+            if assignment.is_active:
+                return assignment
+        return None

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import typing
-from datetime import date
 from datetime import datetime
 from typing import List
 from typing import Optional
@@ -25,15 +24,10 @@ class GpsDevice(Base):
     external_device_id: Mapped[str]
     imei_number: Mapped[str]
 
-    iccid: Mapped[str]
-
     device_name: Mapped[Optional[str]]
     device_model: Mapped[Optional[str]]
-    device_version: Mapped[Optional[str]]
 
-    factory_date: Mapped[date]
-    activate_date: Mapped[Optional[date]]
-    expire_date: Mapped[date]
+    expire_date: Mapped[datetime]
 
     last_synced_at: Mapped[datetime]
 
