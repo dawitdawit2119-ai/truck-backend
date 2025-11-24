@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from datetime import timezone
 from typing import Any
 from typing import Optional
 from typing import Sequence
@@ -23,36 +24,63 @@ class GpsLoginData(GpsCommonModel):
     id: str
     success: str
     mds: str
-    LoginType: str
+    login_type: str = Field(alias="LoginType")
     grade: int
     msg: str
-    errorCode: int
-    userName: str
-    PoiAddress: Optional[str] = None
-    SetPositionType: Optional[str] = None
+    error_code: int = Field(alias="errorCode")
+    user_name: str = Field(alias="userName")
+    poi_address: Optional[str] = Field(default=None, alias="PoiAddress")
+    set_position_type: Optional[str] = Field(default=None, alias="SetPositionType")
 
 
 # DEVICE LIST ITEM DATA
+
+
 class GpsDeviceData(GpsCommonModel):
     objectid: str  # device id
     platenumber: str
-    fullName: str
+    full_name: str = Field(alias="fullName")
     macid: str  # device unique imei number
-    blockdate: str
+    blockdate: datetime
     offline: Optional[str]
     speed: str
 
     updtime: Optional[int] = None
-    defenceStatus: Optional[str] = None
+    defence_status: Optional[str] = Field(default=None, alias="defenceStatus")
     gpstime: Optional[int] = None
     sim: Optional[str] = None
     server_time: Optional[int] = None
-    macName: Optional[str] = None
+    mac_name: Optional[str] = Field(default=None, alias="macName")
     gsm: Optional[int] = None
-    gpsCount: Optional[int] = None
+    gps_count: Optional[int] = Field(default=None, alias="gpsCount")
+
+    @field_validator("blockdate", mode="before")
+    def parse_blockdate(cls, v: str | datetime | None) -> datetime | None:
+        if not v:
+            return None
+
+        if isinstance(v, datetime):
+            # ensure UTC
+            return v if v.tzinfo else v.replace(tzinfo=timezone.utc)
+
+        formats = [
+            "%Y/%m/%d",
+            "%Y/%m/%d %H:%M:%S",
+        ]
+
+        for fmt in formats:
+            try:
+                dt = datetime.strptime(v, fmt)
+                return dt.replace(tzinfo=timezone.utc)
+            except ValueError:
+                pass
+
+        return None
 
 
 # SINGLE DEVICE INFO DATA
+
+
 class GpsSingleDeviceInfoData(GpsCommonModel):
     user_name: str  # 设备名称 (Device name) ==
     sys_time: str  # 最近定位时间 (Last positioning time)  ==
@@ -73,7 +101,7 @@ class GpsSingleDeviceInfoData(GpsCommonModel):
     sale_type: Optional[int] = 0  # 无 (None)
     service_flag: Optional[str] = ""  # 无 (None)
     product_type: str  # 型号 (Model type)
-    iconType: str  # 图标序号 (Icon index number)
+    icon_type: str = Field(alias="iconType")  # 图标序号 (Icon index number)
     out_time: str  # 用户到期时间 (User expiration date)  ==
 
     jingdu: float  # 经度 (Longitude)
@@ -83,28 +111,30 @@ class GpsSingleDeviceInfoData(GpsCommonModel):
     owner: Optional[str] = ""  # 联系人 (Contact person)
     jingwei: str  # 经纬度 (Longitude and latitude)
     alarm: int  # 离线报警开关，0关 (Offline alarm switch, 0 = off)
-    deviceRemark: Optional[str] = ""  # 服务商描述 (Service provider description)
-    alarmFuel: Optional[str] = ""  # 无 (None)
-    fuelPerHKM: Optional[str] = ""  # 无 (None)
-    fuelSize: Optional[str] = ""  # 无 (None)
-    maxFuelV: Optional[str] = ""  # 无 (None)
-    minFuelV: Optional[str] = ""  # 无 (None)
-    macVersion: Optional[str] = ""  # 设备软件版本号 (Device software version number)  ==
-    FuelTotalHeight: Optional[str] = ""  # 无 (None)
-    carColor: Optional[str] = ""  # 无 (None)
-    VideoConfig: Optional[Any] = None  # 视频地址 (Video configuration / stream URL)
-    HighTempAlarm: Optional[float]  # 高温报警值 (High temperature alarm threshold)
-    LowTempAlarm: Optional[float]  # 低温报警值 (Low temperature alarm threshold)
-    VendorCode: Optional[str] = ""  # 厂商编码 (Manufacturer code)
-    OwnerId: Optional[str] = ""  # 业主ID (Owner ID)
-    PColour: int  # 车牌颜色 (License plate color)
-    TerminalType: Optional[str] = ""  # 终端类型 (Terminal type)
-    DeviceCode: Optional[str] = ""  # 设备编码 (Device code)
+    device_remark: Optional[str] = Field(default="", alias="deviceRemark")  # 服务商描述 (Service provider description)
+    alarm_fuel: Optional[str] = Field(default="", alias="alarmFuel")  # 无 (None)
+    fuel_per_hkm: Optional[str] = Field(default="", alias="fuelPerHKM")  # 无 (None)
+    fuel_size: Optional[str] = Field(default="", alias="fuelSize")  # 无 (None)
+    max_fuel_v: Optional[str] = Field(default="", alias="maxFuelV")  # 无 (None)
+    min_fuel_v: Optional[str] = Field(default="", alias="minFuelV")  # 无 (None)
+    mac_version: Optional[str] = Field(
+        default="", alias="macVersion"
+    )  # 设备软件版本号 (Device software version number)  ==
+    fuel_total_height: Optional[str] = Field(default="", alias="FuelTotalHeight")  # 无 (None)
+    car_color: Optional[str] = Field(default="", alias="carColor")  # 无 (None)
+    video_config: Optional[Any] = Field(
+        default=None, alias="VideoConfig"
+    )  # 视频地址 (Video configuration / stream URL)
+    high_temp_alarm: Optional[float] = Field(alias="HighTempAlarm")  # 高温报警值 (High temperature alarm threshold)
+    low_temp_alarm: Optional[float] = Field(alias="LowTempAlarm")  # 低温报警值 (Low temperature alarm threshold)
+    vendor_code: Optional[str] = Field(default="", alias="VendorCode")  # 厂商编码 (Manufacturer code)
+    owner_id: Optional[str] = Field(default="", alias="OwnerId")  # 业主ID (Owner ID)
+    p_colour: int = Field(alias="PColour")  # 车牌颜色 (License plate color)
+    terminal_type: Optional[str] = Field(default="", alias="TerminalType")  # 终端类型 (Terminal type)
+    device_code: Optional[str] = Field(default="", alias="DeviceCode")  # 设备编码 (Device code)
 
 
 # DEVICE LOCATION DATA
-
-
 class GpsDeviceKey(GpsCommonModel):
     """
     key里面的数据属于解释性的 - The data in key is explanatory
@@ -127,7 +157,7 @@ class GpsDeviceKey(GpsCommonModel):
     sim_id: int  # 11 - 设备编号 - Device number ==
     user_id: int  # 12 - 设备id - Device ID ==
     sale_type: int  # 13 - 销售类型-无用途 - Sales type - no practical use
-    iconType: int  # 14 - 图标 - Icon
+    icon_type: int = Field(alias="iconType")  # 14 - 图标 - Icon
     server_time: int  # 15 - 系统时间（当前时间） - System time (current time) ==
     product_type: int  # 16 - 设备类型 - Device type
     expire_date: int  # 17 - 到期时间 - Expiration time  ==
@@ -137,16 +167,16 @@ class GpsDeviceKey(GpsCommonModel):
     describe: int  # 21 - 设备描述信息（通常存放一些设备上传的运行参数） - Device description
     # (usually stores operational parameters uploaded by device)
     sim: int  # 22 - sim卡 - SIM card
-    precision: int  # 23 - 精度误差（Lbs/WiFi）当值为10表示gps定位，无精度【无效】 - Precision error (LBS/WiFi),
+    precision: int  # 23 - 精度误差（Lbs/WiFi）当值为10表示gps定位，无精度【无效】 - Precision error
     # value 10 means GPS positioning, no precision [invalid]
-    isFollow: int  # 24 - 是否是关注设备 - Whether it's a followed device
-    plateNumber: int  # 25 - 车牌号 - License plate number
+    is_follow: int = Field(alias="isFollow")  # 24 - 是否是关注设备 - Whether it's a followed device
+    plate_number: int = Field(alias="plateNumber")  # 25 - 车牌号 - License plate number
     auth: int  # 26 - 权限 - Permission
-    authList: int  # 27 - 权限列表 - Permission list
+    auth_list: int = Field(alias="authList")  # 27 - 权限列表 - Permission list
     deptname: int  # 28 - 单位名称 - Department name (added 2022-11-11)
-    IsShowLocation: int  # 29
-    tempExt: int  # 30
-    cardExpire: int  # 31
+    is_show_location: int = Field(alias="IsShowLocation")  # 29
+    temp_ext: int = Field(alias="tempExt")  # 30
+    card_expire: int = Field(alias="cardExpire")  # 31
 
 
 class GpsDeviceRecord(GpsCommonModel):
@@ -164,25 +194,24 @@ class GpsDeviceRecord(GpsCommonModel):
     sim_id: str  # 11 - 设备编号 - Device number  == macid | imei_number
     user_id: str  # 12 - 设备id - Device ID    == external_device_uuid (in gps_devices db)
     sale_type: int  # 13 - 销售类型-无用途 - Sales type - no practical use
-    iconType: str  # 14 - 图标 - Icon
+    icon_type: str = Field(alias="iconType")  # 14 - 图标 - Icon
     server_time: int  # 15 - 系统时间 - System time ==
     product_type: str  # 16 - 设备类型 - Device type
     expire_date: int  # 17 - 到期时间 - Expiration time
     group_id: str  # 18 - 监控组ID - Monitoring group ID
-    statenumber: str  # 19 - 信息组 - Information group  ==   device values
+    statenumber: str  # 19 - 信息组 - Information group  == device values
     electric: float | int  # 20 - 电量 - Battery level ==
     describe: str  # 21 - 设备描述信息 - Device description ==
     sim: str  # 22 - sim卡 - SIM card
-    precision: int  # 23 - 精度误差（Lbs/WiFi）当值为10表示gps定位，无精度【无效】 Precision Error (LBS/WiFi).
-    #      When the value is 10, it indicates GPS positioning, no precision [Invalid] ==
-    isFollow: Optional[str] = None  # 24 - 是否关注【无用途】 - Whether followed [no practical use]
-    plateNumber: str
+    precision: int  # 23 - 精度误差（Lbs/WiFi） Precision Error ==
+    is_follow: Optional[str] = Field(default=None, alias="isFollow")  # 24 - 是否关注【无用途】
+    plate_number: str = Field(alias="plateNumber")
     auth: int  # 26 - 权限 - Permission
-    authList: str  # 27 - 权限列表 - Permission list
+    auth_list: str = Field(alias="authList")  # 27 - 权限列表 - Permission list
     deptname: str  # 28 - 单位名称 - Department name (added 2022-11-11)
-    IsShowLocation: int  # 29
-    tempExt: str  # 30
-    cardExpire: int  # 31
+    is_show_location: int = Field(alias="IsShowLocation")  # 29
+    temp_ext: str = Field(alias="tempExt")  # 30
+    card_expire: int = Field(alias="cardExpire")  # 31
 
     @field_validator("su", "electric", "hangxiang", "auth", mode="before")
     @classmethod
@@ -522,7 +551,7 @@ class GpsTrajectoryRecord(GpsCommonModel):
 
 
 class GpsSingleDeviceTrajectoryData(GpsCommonModel):
-    Point: str
+    point: str = Field(alias="Point")
 
 
 # ==================================
@@ -532,16 +561,12 @@ class GpsSingleDeviceTrajectoryData(GpsCommonModel):
 
 class GpsLoginResponse(GpsLoginData):
     pass
-    # success: str
-    # errorCode: str
-    # errorDescribe: Optional[str] = None
-    # data: Optional[GpsLoginData]
 
 
 class GpsRefreshMdsResponse(GpsCommonModel):
     success: str
-    errorCode: str
-    errorDescribe: Optional[str] = None
+    error_code: str = Field(alias="errorCode")
+    error_describe: Optional[str] = Field(default=None, alias="errorDescribe")
 
 
 # =========================
@@ -551,15 +576,15 @@ class GpsRefreshMdsResponse(GpsCommonModel):
 
 class GpsGetAllDevicesResponse(GpsCommonModel):
     success: str
-    errorCode: str
-    errorDescribe: Optional[str] = None
+    error_code: str = Field(alias="errorCode")
+    error_describe: Optional[str] = Field(default=None, alias="errorDescribe")
     rows: Optional[list[GpsDeviceData]] = None
 
 
 class GpsGetSingleDeviceInfoResponse(GpsCommonModel):
     success: str
-    errorCode: str
-    errorDescribe: Optional[str] = None
+    error_code: str = Field(alias="errorCode")
+    error_describe: Optional[str] = Field(default=None, alias="errorDescribe")
     data: list[Optional[GpsSingleDeviceInfoData]]
 
 
@@ -570,15 +595,15 @@ class GpsGetSingleDeviceInfoResponse(GpsCommonModel):
 
 class GpsGetSingleDeviceLocationResponse(GpsCommonModel):
     success: str
-    errorCode: str
-    errorDescribe: Optional[str] = None
+    error_code: str = Field(alias="errorCode")
+    error_describe: Optional[str] = Field(default=None, alias="errorDescribe")
     data: Sequence[Optional[GpsDeviceLocationData]] = []
 
     @classmethod
     def from_api(cls, raw: dict[str, Any]) -> GpsGetSingleDeviceLocationResponse:
         try:
             if not raw:
-                return cls(success="false", errorCode="500", errorDescribe="Empty response", data=[])
+                return cls(success="false", error_code="500", error_describe="Empty response", data=[])
 
             data_list: list[GpsDeviceLocationData] = []
             for item in raw.get("data", []):
@@ -597,12 +622,12 @@ class GpsGetSingleDeviceLocationResponse(GpsCommonModel):
 
             return cls(
                 success=raw.get("success", "false"),
-                errorCode=raw.get("errorCode", "500"),
-                errorDescribe=raw.get("errorDescribe"),
+                error_code=raw.get("errorCode", "500"),
+                error_describe=raw.get("errorDescribe"),
                 data=data_list,
             )
         except Exception as e:
-            return cls(success="false", errorCode="500", errorDescribe=f"Parse error: {str(e)}", data=[])
+            return cls(success="false", error_code="500", error_describe=f"Parse error: {str(e)}", data=[])
 
     @property
     def has_records(self) -> bool:
@@ -633,15 +658,20 @@ class GpsGetBatchDeviceLocationResponse(GpsCommonModel):
     """
 
     success: str
-    errorCode: str
-    errorDescribe: Optional[str] = None
+    error_code: str = Field(alias="errorCode")
+    error_describe: Optional[str] = Field(default=None, alias="errorDescribe")
     data: list[GpsDeviceLocationData] = []
 
     @classmethod
-    def from_api(cls, raw: dict[str, Any]) -> GpsGetBatchDeviceLocationResponse:
+    def from_api(cls, raw: dict[str, Any]) -> "GpsGetBatchDeviceLocationResponse":
         try:
             if not raw:
-                return cls(success="false", errorCode="500", errorDescribe="Empty response", data=[])
+                return cls(
+                    success="false",
+                    error_code="500",
+                    error_describe="Empty response",
+                    data=[],
+                )
 
             data_list = []
             for item in raw.get("data", []):
@@ -650,7 +680,9 @@ class GpsGetBatchDeviceLocationResponse(GpsCommonModel):
 
                 try:
                     data = GpsDeviceLocationData.from_raw(
-                        key_data=item.get("key", {}), records_raw=item.get("records", []), groups=item.get("groups", [])
+                        key_data=item.get("key", {}),
+                        records_raw=item.get("records", []),
+                        groups=item.get("groups", []),
                     )
                     data_list.append(data)
                 except Exception as e:
@@ -659,12 +691,17 @@ class GpsGetBatchDeviceLocationResponse(GpsCommonModel):
 
             return cls(
                 success=raw.get("success", "false"),
-                errorCode=raw.get("errorCode", "500"),
-                errorDescribe=raw.get("errorDescribe"),
+                error_code=raw.get("errorCode", "500"),
+                error_describe=raw.get("errorDescribe"),
                 data=data_list,
             )
         except Exception as e:
-            return cls(success="false", errorCode="500", errorDescribe=f"Parse error: {str(e)}", data=[])
+            return cls(
+                success="false",
+                error_code="500",
+                error_describe=f"Parse error: {str(e)}",
+                data=[],
+            )
 
     @property
     def has_records(self) -> bool:
@@ -687,14 +724,12 @@ class GpsGetBatchDeviceLocationResponse(GpsCommonModel):
 
     def get_record_by_index(self, index: int = 0) -> Optional[GpsDeviceRecord]:
         """Get specific device records by index"""
-
         if (
             isinstance(self.data, list)
             and len(self.data) > 0
             and isinstance(self.data[0], GpsDeviceLocationData)
             and index >= 0
         ):
-
             data = self.data[0]
             if data and data.records and index < len(data.records) and isinstance(data.records[index], GpsDeviceRecord):
                 return data.records[index]
@@ -703,7 +738,6 @@ class GpsGetBatchDeviceLocationResponse(GpsCommonModel):
 
     def get_record_by_imei(self, imei: str) -> Optional[GpsDeviceRecord]:
         """Get record by IMEI number"""
-
         if (
             isinstance(self.data, list)
             and len(self.data) > 0
@@ -724,8 +758,8 @@ class GpsGetBatchDeviceLocationResponse(GpsCommonModel):
 
 class GpsGetSingleDeviceTrajectoryResponse(GpsCommonModel):
     success: str
-    errorCode: str
-    errorDescribe: Optional[str] = None
+    error_code: str = Field(alias="errorCode")
+    error_describe: Optional[str] = Field(default=None, alias="errorDescribe")
     data: Optional[list[GpsSingleDeviceTrajectoryData]] = None
 
 
