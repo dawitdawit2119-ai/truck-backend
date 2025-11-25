@@ -1,7 +1,7 @@
 from typing import Dict
 from typing import List
 from typing import Tuple
-
+from collections import defaultdict
 from src.clients import google_ai
 from src.clients.google_ai import GoogleAIClientError
 
@@ -19,7 +19,7 @@ def extract_bol_fields_safe(content: bytes, mime: str | None) -> Tuple[Dict[str,
         if document is None:
             return {}, False, "BOL response missing document data"
 
-        fields: Dict[str, List[str]] = {}
+        fields: Dict[str, List[str]] = defaultdict(list)
 
         for entity in getattr(document, "entities", []):
             label = getattr(entity, "type_", None)
@@ -29,9 +29,6 @@ def extract_bol_fields_safe(content: bytes, mime: str | None) -> Tuple[Dict[str,
                 continue
 
             value = value.strip()
-
-            if label not in fields:
-                fields[label] = []
 
             fields[label].append(value)
 
