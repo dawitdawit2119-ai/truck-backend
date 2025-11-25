@@ -9,10 +9,9 @@ from typing import Optional
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import joinedload
 
-from src.clients.gps import client as GpsClient
+from src.clients.gps import client as get_gps_client
 from src.constants import ShippingStatus
-from src.core.app_logging import logger
-from src.model.gps_device import GpsDevice
+from src.core.app_logging import logger as log
 from src.model.shipment import Shipment
 from src.model.shipment_gps_trajectory import ShipmentGpsTrajectory
 from src.model.truck import Truck
@@ -47,23 +46,32 @@ def _fetch_inprogress_shipments(sess: Session) -> List[ShipmentGpsInfo]:
 
     for s in shipments:
         truck = s.truck
-        gps_device = getattr(truck, "active_gps", None) if truck else None
-        if not (truck and gps_device and isinstance(gps_device, GpsDevice) and s.assigned_truck_id):
-            logger.warning(
+        if not truck:
+            log.warning(
                 {
-                    "msg": "Skipping shipment — missing truck or GPS device",
+                    "msg": "Skipping shipment — truck missing",
                     "shipment_id": str(s.id),
-                    "truck": bool(truck),
-                    "gps_device": bool(gps_device),
                 }
             )
             continue
 
+        assignment = truck.active_assignment
+        if not assignment or not assignment.gps_device:
+            log.warning(
+                {
+                    "msg": "Skipping shipment — active GPS device missing",
+                    "shipment_id": str(s.id),
+                    "truck_id": truck.id,
+                }
+            )
+            continue
+
+        gps_device = assignment.gps_device
         results.append(
             ShipmentGpsInfo(
                 shipment_id=s.id,
                 gps_imei_number=gps_device.imei_number,
-                truck_id=s.assigned_truck_id,
+                truck_id=truck.id,
                 gps_device_id=gps_device.id,
             )
         )
@@ -76,11 +84,11 @@ def shipment_gps_tracker(sess: Session) -> None:
     parse device states, and save trajectories in bulk.
 
     """
-    gps_client = GpsClient()
+    gps_client = get_gps_client()
     inprogress_shipments = _fetch_inprogress_shipments(sess)
 
     if not inprogress_shipments:
-        logger.info("No in-progress shipments found for GPS tracking.")
+        log.info("No in-progress shipments found for GPS tracking.")
         return
 
     # prepare batch MAC IDs
@@ -92,11 +100,11 @@ def shipment_gps_tracker(sess: Session) -> None:
     resp = gps_client.get_batch_gps_device_location(macid_str)
 
     if not isinstance(resp, GpsGetBatchDeviceLocationResponse):
-        logger.error("Invalid GPS API response type.")
+        log.error("Invalid GPS API response type.")
         return
 
     if resp.success != "true" or resp.error_code != "200" or not resp.data:
-        logger.warning(
+        log.warning(
             {
                 "msg": "Failed to fetch batch GPS data",
                 "error_code": resp.error_code,
@@ -121,7 +129,7 @@ def shipment_gps_tracker(sess: Session) -> None:
         record: Optional[GpsDeviceRecord] = record_map.get(imei_key)
 
         if not isinstance(record, GpsDeviceRecord):
-            logger.warning(f"[TRACKER] No GPS data for IMEI: {imei_key}")
+            log.warning(f"[TRACKER] No GPS data for IMEI: {imei_key}")
             continue
 
         try:
@@ -139,7 +147,7 @@ def shipment_gps_tracker(sess: Session) -> None:
             trajectories.append(traj)
 
         except Exception as e:
-            logger.exception(f"[TRACKER] Failed to process record for {imei_key}: {e}")
+            log.exception(f"[TRACKER] Failed to process record for {imei_key}: {e}")
 
     if trajectories:
         sess.bulk_save_objects(trajectories)
