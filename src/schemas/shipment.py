@@ -227,3 +227,7 @@ class ShipmentPublicStatus(CommonBaseModel):
     origin: ShipmentPublicFacility
     destination: ShipmentPublicFacility
     latest_activity: Optional[ShipmentPublicActivity] = None
+
+
+class PDFGenerateRequest(CommonBaseModel):
+    shipment_id: UUID
