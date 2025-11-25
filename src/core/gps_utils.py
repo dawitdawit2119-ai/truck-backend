@@ -113,10 +113,10 @@ def trajectory_parser(raw_data: str | None) -> List[GpsTrajectoryRecord]:
         try:
             return float(v)
         except ValueError:
-            print(f"[safe_float] Invalid float value for {field or '?'}: {v!r}")
+            logger.warning(f"[safe_float] Invalid float value for {field or '?'}: {v!r}")
             return None
         except Exception as e:
-            print(f"[safe_float] Unexpected error for {field or '?'}: {v!r} ({e})")
+            logger.error(f"[safe_float] Unexpected error for {field or '?'}: {v!r} ({e})")
             return None
 
     for seg in segments:
