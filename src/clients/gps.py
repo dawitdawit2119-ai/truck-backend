@@ -150,7 +150,7 @@ class GpsClient(CommonHTTPClient):
                 return True
 
             if "logout.aspx" in text or "window.location.href" in text or text != "":
-                print("[GPS_CLIENT]: Token refresh failed: Re-login required.")
+                log.warning("[GPS_CLIENT]: Token refresh failed: Re-login required.")
                 self.mds_token = ""
                 self.mds_token_expiry = 0
                 self.account_id = ""
