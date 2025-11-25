@@ -4,7 +4,8 @@ import json
 from typing import Optional
 
 from google.api_core import exceptions as google_exceptions
-from google.auth import default as google_auth_default, exceptions
+from google.auth import default as google_auth_default
+from google.auth import exceptions
 from google.auth import load_credentials_from_dict
 from google.auth.impersonated_credentials import Credentials as ImpersonatedCredentials
 from google.cloud import documentai
