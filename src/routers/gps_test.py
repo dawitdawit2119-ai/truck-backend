@@ -3,12 +3,10 @@ from __future__ import annotations
 from datetime import timedelta
 from uuid import uuid4
 
-import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from src.conftest import get_test_client
-from src.core.dt import now_utc
 from src.main import app
 from src.model.gps_device import GpsDevice
 from src.model.transporter import Transporter
@@ -18,45 +16,6 @@ from src.schemas.truck_gps import TruckGpsAssignmentPayload
 from src.schemas.truck_gps import TruckGpsUnAssignmentPayload
 
 test_client = TestClient(app)
-
-
-@pytest.fixture
-def base_gps_devices(test_db_session: Session) -> tuple[GpsDevice, ...]:
-    gps_device_1 = GpsDevice(
-        id=1001,
-        external_device_id="d4797f6e-9d22-4415-b1c7-5f460a0681ff",
-        device_name="JT8084081093",
-        imei_number="11124081093",
-        device_model="JT808",
-        expire_date=now_utc(),
-        last_synced_at=now_utc(),
-        #
-        created_at=now_utc(),
-        updated_at=now_utc(),
-        is_active=True,
-        created_by=1,
-        updated_by=1,
-    )
-    gps_device_2 = GpsDevice(
-        id=1002,
-        external_device_id="e4797f6e-9d22-4415-b1c7-5f460a0681fd",
-        device_name="tailing_test_11R",
-        imei_number="11321071152",
-        device_model="808Θâ¿µáç",
-        expire_date=now_utc(),
-        last_synced_at=now_utc(),
-        #
-        created_at=now_utc(),
-        updated_at=now_utc(),
-        is_active=True,
-        created_by=1,
-        updated_by=1,
-    )
-    test_db_session.add(gps_device_1)
-    test_db_session.add(gps_device_2)
-    test_db_session.commit()
-
-    return (gps_device_1, gps_device_2)
 
 
 def _transporter_headers(transporter: Transporter) -> dict[str, str]:
