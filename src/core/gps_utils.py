@@ -3,7 +3,6 @@ from typing import Any
 from typing import List
 from typing import Optional
 
-
 from src.core.app_logging import logger
 from src.schemas.gps import GpsTrajectoryBoolState
 from src.schemas.gps import GpsTrajectoryRecord

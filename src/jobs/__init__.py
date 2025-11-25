@@ -17,4 +17,11 @@ JOB_REGISTRY: Dict[str, Type[Job]] = {
     "shipment_gps_tracker": ShipmentGpsTracker,
 }
 
-__all__ = ["CheckShipmentOffer", "DispatchShipment", "Job", "JOB_REGISTRY", "NotifyTransporterNewShipment","ShipmentGpsTracker"]
+__all__ = [
+    "CheckShipmentOffer",
+    "DispatchShipment",
+    "Job",
+    "JOB_REGISTRY",
+    "NotifyTransporterNewShipment",
+    "ShipmentGpsTracker",
+]
