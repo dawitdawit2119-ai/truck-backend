@@ -4,7 +4,7 @@ import json
 from typing import Optional
 
 from google.api_core import exceptions as google_exceptions
-from google.auth import default as google_auth_default
+from google.auth import default as google_auth_default, exceptions
 from google.auth import load_credentials_from_dict
 from google.auth.impersonated_credentials import Credentials as ImpersonatedCredentials
 from google.cloud import documentai
@@ -30,17 +30,14 @@ class GoogleAIClient:
         credentials_json: str | None = CONFIG.GOOGLE_DOCUMENT_AI_CREDENTIALS_JSON,
     ) -> None:
         # Validate required fields
-        missing_fields = []
-        if not project_id:
-            missing_fields.append("GOOGLE_DOCUMENT_AI_PROJECT_ID")
-        if not location:
-            missing_fields.append("GOOGLE_DOCUMENT_AI_LOCATION")
-        if not ocr_processor_id:
-            missing_fields.append("GOOGLE_DOCUMENT_AI_OCR_PROCESSOR_ID")
-        if not id_verification_processor_id:
-            missing_fields.append("GOOGLE_DOCUMENT_AI_ID_VERIFICATION_PROCESSOR_ID")
-        if not bol_processor_id:
-            missing_fields.append("GOOGLE_DOCUMENT_AI_BOL_PROCESSOR_ID")
+        config_fields = {
+            "GOOGLE_DOCUMENT_AI_PROJECT_ID": project_id,
+            "GOOGLE_DOCUMENT_AI_LOCATION": location,
+            "GOOGLE_DOCUMENT_AI_OCR_PROCESSOR_ID": ocr_processor_id,
+            "GOOGLE_DOCUMENT_AI_ID_VERIFICATION_PROCESSOR_ID": id_verification_processor_id,
+            "GOOGLE_DOCUMENT_AI_BOL_PROCESSOR_ID": bol_processor_id,
+        }
+        missing_fields = [name for name, value in config_fields.items() if not value]
         if missing_fields:
             raise GoogleAIClientError("Missing Google Document AI configuration values: " + ", ".join(missing_fields))
 
@@ -69,7 +66,7 @@ class GoogleAIClient:
         else:
             try:
                 credentials, _ = google_auth_default(scopes=["https://www.googleapis.com/auth/cloud-platform"])
-            except Exception as exc:
+            except exceptions.DefaultCredentialsError as exc:
                 raise GoogleAIClientError("Unable to obtain default Google credentials") from exc
 
         # Handle impersonation
