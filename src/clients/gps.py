@@ -145,7 +145,7 @@ class GpsClient(CommonHTTPClient):
             response = self._client.get(f"{self.BASE_URL}//Command.aspx", params=params)
             text = response.text.strip()
             if response.status_code == 200 and (not text or text == "{}"):
-                print("[GPS_CLIENT]:  MDS Token refreshed successfully.")
+                log.info("[GPS_CLIENT]:  MDS Token refreshed successfully.")
                 self.mds_token_expiry = time.time() + TOKEN_VALIDITY_SECONDS
                 return True
 
