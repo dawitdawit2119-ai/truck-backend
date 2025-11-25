@@ -54,11 +54,11 @@ class GoogleAIClient:
             cred_type = info.get("type")
             try:
                 if cred_type == "service_account":
-                    credentials = service_account.Credentials.from_service_account_info(
+                    credentials = service_account.Credentials.from_service_account_info(  # type:ignore[no-untyped-call]
                         info, scopes=["https://www.googleapis.com/auth/cloud-platform"]
                     )
                 else:
-                    credentials, _ = load_credentials_from_dict(
+                    credentials, _ = load_credentials_from_dict(  # type: ignore[no-untyped-call]
                         info,
                         scopes=["https://www.googleapis.com/auth/cloud-platform"],
                     )
@@ -66,14 +66,16 @@ class GoogleAIClient:
                 raise GoogleAIClientError("Unsupported Google Document AI credential format") from exc
         else:
             try:
-                credentials, _ = google_auth_default(scopes=["https://www.googleapis.com/auth/cloud-platform"])
+                credentials, _ = google_auth_default(  # type: ignore[no-untyped-call]
+                    scopes=["https://www.googleapis.com/auth/cloud-platform"]
+                )
             except exceptions.DefaultCredentialsError as exc:
                 raise GoogleAIClientError("Unable to obtain default Google credentials") from exc
 
         # Handle impersonation
         target_principal = CONFIG.GOOGLE_DOCUMENT_AI_IMPERSONATION_SERVICE_ACCOUNT
         if target_principal:
-            credentials = ImpersonatedCredentials(
+            credentials = ImpersonatedCredentials(  # type: ignore[no-untyped-call]
                 source_credentials=credentials,
                 target_principal=target_principal,
                 target_scopes=["https://www.googleapis.com/auth/cloud-platform"],
@@ -104,6 +106,7 @@ class GoogleAIClient:
             raise GoogleAIClientError("Document AI request failed") from exc
         return response
 
+    # Existing processors
     def process_ocr(self, *, content: bytes, mime_type: Optional[str]) -> documentai.ProcessResponse:
         return self._process_document(self._ocr_processor_id, content, mime_type)
 
