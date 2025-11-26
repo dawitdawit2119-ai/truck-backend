@@ -18,8 +18,10 @@ from src.model.base import Base
 from src.model.base import StringEnum
 
 if typing.TYPE_CHECKING:
+    from src.model.gps_device import GpsDevice
     from src.model.shipment import Shipment
     from src.model.transporter import Transporter
+    from src.model.truck_gps import TruckGpsAssignment
 
 
 class Truck(Base):
@@ -49,3 +51,20 @@ class Truck(Base):
 
     transporter: Mapped["Transporter"] = relationship(back_populates="trucks", lazy="raise")
     shipments: Mapped[list["Shipment"]] = relationship(back_populates="truck", uselist=True, lazy="selectin")
+    gps_assignments: Mapped[list["TruckGpsAssignment"]] = relationship("TruckGpsAssignment", back_populates="truck")
+
+    @property
+    def active_gps(self) -> GpsDevice | None:
+        """Return the currently active GPS device assigned to this truck."""
+        for assignment in self.gps_assignments:
+            if assignment.is_active:
+                return assignment.gps_device
+        return None
+
+    @property
+    def active_assignment(self) -> TruckGpsAssignment | None:
+        "Return the currently active Truck Gps Assignmnet"
+        for assignment in self.gps_assignments:
+            if assignment.is_active:
+                return assignment
+        return None

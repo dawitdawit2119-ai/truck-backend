@@ -29,6 +29,7 @@ from src.routers import bd
 from src.routers import device
 from src.routers import driver
 from src.routers import ducks
+from src.routers import gps
 from src.routers import location
 from src.routers import public
 from src.routers import shipment
@@ -132,6 +133,7 @@ api_routers = [
     device.router,
     telebirr.router,
     public.router,
+    gps.router
 ]
 
 for router in api_routers:

@@ -39,10 +39,12 @@ from src.model.business_developer import BusinessDeveloper
 from src.model.business_developer_payout import BusinessDeveloperPayout
 from src.model.dispatcher_queue import DispatcherQueue
 from src.model.driver import Driver
+from src.model.gps_device import GpsDevice
 from src.model.shipment import Shipment
 from src.model.shipper import Shipper
 from src.model.transporter import Transporter
 from src.model.truck import Truck
+from src.model.truck_gps import TruckGpsAssignment
 from src.model.verification_code import VerificationCode
 from src.routers.auth import hash_password
 from src.routers.bd import _generate_referral_code
@@ -730,3 +732,75 @@ def base_bd_payouts(
     test_db_session.add(payout2)
     test_db_session.commit()
     return payout1, payout2
+
+
+@pytest.fixture
+def base_gps_devices(test_db_session: Session) -> tuple[GpsDevice, ...]:
+    gps_device_1 = GpsDevice(
+        # id=1001,
+        external_device_id="d4797f6e-9d22-4415-b1c7-5f460a0681ff",
+        device_name="JT8084081093",
+        imei_number="11124081093",
+        device_model="JT808",
+        expire_date=now_utc(),
+        last_synced_at=now_utc(),
+        #
+        created_at=now_utc(),
+        updated_at=now_utc(),
+        is_active=True,
+        created_by=1,
+        updated_by=1,
+    )
+    gps_device_2 = GpsDevice(
+        # id=1002,
+        external_device_id="e4797f6e-9d22-4415-b1c7-5f460a0681fd",
+        device_name="tailing_test_11R",
+        imei_number="11321071152",
+        device_model="808部标",
+        expire_date=now_utc(),
+        last_synced_at=now_utc(),
+        #
+        created_at=now_utc(),
+        updated_at=now_utc(),
+        is_active=True,
+        created_by=1,
+        updated_by=1,
+    )
+    test_db_session.add(gps_device_1)
+    test_db_session.add(gps_device_2)
+    test_db_session.commit()
+
+    return (gps_device_1, gps_device_2)
+
+
+@pytest.fixture
+def base_truck_gps(
+    test_db_session: Session,
+    base_trucks: tuple[Truck, ...],
+    base_gps_devices: tuple[GpsDevice, ...],
+    base_transporters: tuple[Transporter, ...],
+) -> tuple[TruckGpsAssignment, ...]:
+
+    assignment1 = TruckGpsAssignment(
+        truck_id=base_trucks[0].id,
+        gps_device_id=base_gps_devices[0].id,
+        assigned_at=now_utc(),
+        is_active=True,
+        created_by=base_transporters[0].id,
+        updated_by=base_transporters[0].id,
+    )
+
+    assignment2 = TruckGpsAssignment(
+        truck_id=base_trucks[1].id,
+        gps_device_id=base_gps_devices[1].id,
+        assigned_at=now_utc(),
+        is_active=True,
+        created_by=base_transporters[0].id,
+        updated_by=base_transporters[0].id,
+    )
+
+    test_db_session.add(assignment1)
+    test_db_session.add(assignment2)
+    test_db_session.commit()
+
+    return (assignment1, assignment2)
