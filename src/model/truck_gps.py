@@ -30,7 +30,7 @@ class TruckGpsAssignment(Base):
     unassigned_reason: Mapped[Optional[str]]
 
     created_at: Mapped[datetime] = mapped_column(default=now_utc)
-    updated_at: Mapped[datetime] = mapped_column(default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(default=now_utc,onupdate=now_utc)
 
     created_by: Mapped[int] = mapped_column(default=1)
     updated_by: Mapped[int] = mapped_column(default=1)
