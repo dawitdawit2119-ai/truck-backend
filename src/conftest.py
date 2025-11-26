@@ -756,7 +756,7 @@ def base_gps_devices(test_db_session: Session) -> tuple[GpsDevice, ...]:
         external_device_id="e4797f6e-9d22-4415-b1c7-5f460a0681fd",
         device_name="tailing_test_11R",
         imei_number="11321071152",
-        device_model="808Θâ¿µáç",
+        device_model="808部标",
         expire_date=now_utc(),
         last_synced_at=now_utc(),
         #

@@ -214,6 +214,32 @@ resource "aws_iam_role_policy" "scheduler_policy" {
   })
 }
 
+resource "aws_scheduler_schedule" "shipment_gps_tracker" {
+  count = var.enable_shipment_gps_tracker_schedule ? 1 : 0
+
+  name                         = "shipment-gps-tracker-${var.env}"
+  description                  = "Trigger shipment_gps_tracker job every minute"
+  schedule_expression          = "rate(1 minute)"
+  schedule_expression_timezone = "UTC"
+
+  flexible_time_window {
+    mode = "OFF"
+  }
+
+  target {
+    arn      = aws_sqs_queue.job_queue.arn
+    role_arn = aws_iam_role.scheduler_role.arn
+    input = jsonencode({
+      job_type = "shipment_gps_tracker"
+      payload  = {}
+    })
+
+    retry_policy {
+      maximum_retry_attempts = 0
+    }
+  }
+}
+
 resource "aws_lambda_function" "rest_backend" {
   function_name = "rest-backend-${var.env}"
   package_type  = "Image"
