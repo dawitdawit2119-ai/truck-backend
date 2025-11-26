@@ -58,7 +58,8 @@ class Config(BaseModel):
     TELEBIRR_INTEGRATION_URL: str
     REFRESH_TOKEN_TABLE: str
     AUTH_BLOCKLIST_TABLE: str
-
+    GOOGLE_CLIENT_ID: str
+    ALLOWED_DOMAIN: str
 
 _sm_client = boto3.client("secretsmanager")
 _sm_cache = SecretCache(
