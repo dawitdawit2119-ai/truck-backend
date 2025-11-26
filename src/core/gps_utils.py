@@ -181,6 +181,6 @@ def trajectory_parser(raw_data: str | None) -> List[GpsTrajectoryRecord]:
             records.append(record)
 
         except Exception as e:
-            logger.exception(f" Skipping invalid segment: {seg[:80]}...  ({e})")
+            log.exception(f" Skipping invalid segment: {seg[:80]}...  ({e})")
 
     return records
