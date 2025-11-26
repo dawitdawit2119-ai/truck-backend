@@ -6,7 +6,7 @@ from typing import cast
 import httpx
 
 from src.clients.common import CommonHTTPClient
-from src.core.app_logging import logger
+from src.core.app_logging import logger as log
 from src.core.config import CONFIG
 from src.schemas.gps import GpsGetAllDevicesResponse
 from src.schemas.gps import GpsGetBatchDeviceLocationResponse
@@ -15,7 +15,6 @@ from src.schemas.gps import GpsGetSingleDeviceLocationResponse
 from src.schemas.gps import GpsGetSingleDeviceTrajectoryResponse
 from src.schemas.gps import GpsLoginResponse
 
-log = logger
 
 TOKEN_VALIDITY_SECONDS = 60
 TOKEN_REFRESH_MARGIN = 10
@@ -112,7 +111,7 @@ class GpsClient(CommonHTTPClient):
                     return login_data
                 log.warning("[GPS_CLIENT]: Login failed:")
             except Exception as e:
-                log.error(f"[GPS_CLIENT]: Error parsing login response: {e}")
+                log.exception(f"[GPS_CLIENT]: Error parsing login response: {e}")
 
         log.error("[GPS_CLIENT]: All GPS login attempts failed.")
         return GpsLoginResponse(
@@ -145,12 +144,12 @@ class GpsClient(CommonHTTPClient):
             response = self._client.get(f"{self.BASE_URL}//Command.aspx", params=params)
             text = response.text.strip()
             if response.status_code == 200 and (not text or text == "{}"):
-                print("[GPS_CLIENT]:  MDS Token refreshed successfully.")
+                log.info("[GPS_CLIENT]:  MDS Token refreshed successfully.")
                 self.mds_token_expiry = time.time() + TOKEN_VALIDITY_SECONDS
                 return True
 
             if "logout.aspx" in text or "window.location.href" in text or text != "":
-                print("[GPS_CLIENT]: Token refresh failed: Re-login required.")
+                log.warning("[GPS_CLIENT]: Token refresh failed: Re-login required.")
                 self.mds_token = ""
                 self.mds_token_expiry = 0
                 self.account_id = ""
