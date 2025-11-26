@@ -538,7 +538,13 @@ def upload_bol_docs(
         raise CustomHTTPException(status_code=status.HTTP_400_BAD_REQUEST, msg=str(e))
     shipment.uploaded_bol = True
     sess.flush()
-
+    enqueue_job(
+            "verify_bol_docs",
+            {
+                "shipment_id": str(shipment.id),
+                "bol_key": f"{key}.{ext}",
+            },
+        )
     return CustomORJSONResponse(
         code=status.HTTP_200_OK,
         msg="BOL uploaded",

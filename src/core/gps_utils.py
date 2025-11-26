@@ -3,7 +3,7 @@ from typing import Any
 from typing import List
 from typing import Optional
 
-from src.core.app_logging import logger
+from src.core.app_logging import logger as log
 from src.schemas.gps import GpsTrajectoryBoolState
 from src.schemas.gps import GpsTrajectoryRecord
 from src.schemas.gps import GpsTrajectoryValueState
@@ -113,10 +113,10 @@ def trajectory_parser(raw_data: str | None) -> List[GpsTrajectoryRecord]:
         try:
             return float(v)
         except ValueError:
-            logger.warning(f"[safe_float] Invalid float value for {field or '?'}: {v!r}")
+            log.warning(f"[safe_float] Invalid float value for {field or '?'}: {v!r}")
             return None
         except Exception as e:
-            logger.error(f"[safe_float] Unexpected error for {field or '?'}: {v!r} ({e})")
+            log.warning(f"[safe_float] Unexpected error for {field or '?'}: {v!r} ({e})")
             return None
 
     for seg in segments:
