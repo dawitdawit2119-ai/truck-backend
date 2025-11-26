@@ -17,7 +17,7 @@ github_oidc_subjects = [
 ]
 
 enable_cloudfront = true
-
+enable_shipment_gps_tracker_schedule = true
 # Populate once Telebirr integration details are available
 # telebirr_ec2_security_group_id = ""
 # telebirr_private_ip            = ""

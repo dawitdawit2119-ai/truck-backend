@@ -60,6 +60,9 @@ class Config(BaseModel):
     AUTH_BLOCKLIST_TABLE: str
     GOOGLE_CLIENT_ID: str
     ALLOWED_DOMAIN: str
+    GPS_USERNAME: str
+    GPS_PASSWORD: str
+
 
 _sm_client = boto3.client("secretsmanager")
 _sm_cache = SecretCache(

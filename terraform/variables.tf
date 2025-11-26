@@ -98,3 +98,9 @@ variable "route53_external_id" {
   description = "External ID of the assumed role in main account with Route53 permissions"
   type        = string
 }
+
+variable "enable_shipment_gps_tracker_schedule" {
+  description = "Toggle the shipment_gps_tracker EventBridge schedule"
+  type        = bool
+  default     = false
+}
