@@ -10,6 +10,7 @@ from src.jobs.generate_invoice import GenerateInvoice
 from src.jobs.generate_receipt import GenerateReceipt
 from src.jobs.notify_transporter_shipment import NotifyTransporterNewShipment
 from src.jobs.shipment_gps_tracker import ShipmentGpsTracker
+from src.jobs.verify_bol_docs import VerifyBolDocs
 
 # Registry mapping job names to job classes
 JOB_REGISTRY: Dict[str, Type[Job]] = {
@@ -19,6 +20,7 @@ JOB_REGISTRY: Dict[str, Type[Job]] = {
     "shipment_gps_tracker": ShipmentGpsTracker,
     "generate_invoice": GenerateInvoice,
     "generate_receipt": GenerateReceipt,
+    "verify_bol_docs": VerifyBolDocs,
 }
 
 __all__ = [
@@ -30,4 +32,5 @@ __all__ = [
     "ShipmentGpsTracker",
     "GenerateInvoice",
     "GenerateReceipt",
+    "VerifyBolDocs",
 ]
