@@ -57,56 +57,55 @@ from src.schemas.truck_gps import TruckGpsUnAssignmentPayload
 router = APIRouter(prefix="/gps", tags=["gps"])
 
 
-@router.post("/devices/register-all")
-def register_all_gps_devices(sess: Session = Depends(get_session)) -> CustomORJSONResponse:
-    gps_client = GpsClient()
-    resp = gps_client.get_all_gps_devices()
+# @router.post("/devices/register-all")
+# def register_all_gps_devices(sess: Session = Depends(get_session)) -> CustomORJSONResponse:
+#     gps_client = GpsClient()
+#     resp = gps_client.get_all_gps_devices()
 
-    if resp.success != "true" or str(resp.error_code) != "200":
-        raise CustomHTTPException(
-            status_code=409,
-            msg="Failed to fetch GPS devices",
-            data=None,
-        )
+#     if resp.success != "true" or str(resp.error_code) != "200":
+#         raise CustomHTTPException(
+#             status_code=409,
+#             msg="Failed to fetch GPS devices",
+#             data=None,
+#         )
 
-    devices: list[GpsDeviceData] = resp.rows or []
+#     devices: list[GpsDeviceData] = resp.rows or []
 
-    existing_imeis = {row[0] for row in sess.query(GpsDevice.imei_number).all()}
+#     existing_imeis = {row[0] for row in sess.query(GpsDevice.imei_number).all()}
 
-    # filter out devices that already exist
-    new_devices = [d for d in devices if isinstance(d, GpsDeviceData) and d.macid not in existing_imeis]
+#     # filter out devices that already exist
+#     new_devices = [d for d in devices if isinstance(d, GpsDeviceData) and d.macid not in existing_imeis]
 
-    if not new_devices:
-        return CustomORJSONResponse(
-            msg="No new GPS devices to register",
-            code=200,
-        )
+#     if not new_devices:
+#         return CustomORJSONResponse(
+#             msg="No new GPS devices to register",
+#             code=200,
+#         )
 
-    gps_objects: list[GpsDevice] = []
+#     gps_objects: list[GpsDevice] = []
 
-    for d in new_devices:
-        gps_objects.append(
-            GpsDevice(
-                external_device_id=d.objectid,
-                imei_number=d.macid,
-                iccid=d.sim,
-                device_name=d.full_name,
-                device_model=d.mac_name,
-                expire_date=d.blockdate,
-                last_synced_at=now_utc(),
-                updated_at=now_utc(),
-                created_by=1,
-                updated_by=1,
-            )
-        )
+#     for d in new_devices:
+#         gps_objects.append(
+#             GpsDevice(
+#                 external_device_id=d.objectid,
+#                 imei_number=d.macid,
+#                 device_name=d.full_name,
+#                 device_model=d.mac_name,
+#                 expire_date=d.blockdate,
+#                 last_synced_at=now_utc(),
+#                 updated_at=now_utc(),
+#                 created_by=1,
+#                 updated_by=1,
+#             )
+#         )
 
-    sess.bulk_save_objects(gps_objects)
-    sess.commit()
+#     sess.bulk_save_objects(gps_objects)
+#     sess.commit()
 
-    return CustomORJSONResponse(
-        msg=f"{len(gps_objects)} new GPS devices registered successfully",
-        code=201,
-    )
+#     return CustomORJSONResponse(
+#         msg=f"{len(gps_objects)} new GPS devices registered successfully",
+#         code=201,
+#     )
 
 
 # ADD TECHSUPPORT AUTH

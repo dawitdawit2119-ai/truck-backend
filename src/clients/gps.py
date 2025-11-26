@@ -6,7 +6,7 @@ from typing import cast
 import httpx
 
 from src.clients.common import CommonHTTPClient
-from src.core.app_logging import logger
+from src.core.app_logging import logger as log
 from src.core.config import CONFIG
 from src.schemas.gps import GpsGetAllDevicesResponse
 from src.schemas.gps import GpsGetBatchDeviceLocationResponse
@@ -15,7 +15,6 @@ from src.schemas.gps import GpsGetSingleDeviceLocationResponse
 from src.schemas.gps import GpsGetSingleDeviceTrajectoryResponse
 from src.schemas.gps import GpsLoginResponse
 
-log = logger
 
 TOKEN_VALIDITY_SECONDS = 60
 TOKEN_REFRESH_MARGIN = 10
@@ -112,7 +111,7 @@ class GpsClient(CommonHTTPClient):
                     return login_data
                 log.warning("[GPS_CLIENT]: Login failed:")
             except Exception as e:
-                log.error(f"[GPS_CLIENT]: Error parsing login response: {e}")
+                log.exception(f"[GPS_CLIENT]: Error parsing login response: {e}")
 
         log.error("[GPS_CLIENT]: All GPS login attempts failed.")
         return GpsLoginResponse(
