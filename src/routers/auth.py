@@ -19,6 +19,9 @@ from fastapi import Cookie
 from fastapi import Depends
 from fastapi import Request
 from fastapi import status
+from google.auth.exceptions import GoogleAuthError
+from google.auth.transport import requests as google_requests
+from google.oauth2 import id_token
 from pydantic import EmailStr
 from sqlalchemy.orm import Session
 
@@ -41,6 +44,7 @@ from src.model.verification_code import VerificationCode
 from src.routers.responses import CustomORJSONResponse
 from src.schemas.auth import ChangePassReq
 from src.schemas.auth import ForgetPassReq
+from src.schemas.auth import GoogleSsoReq
 from src.schemas.auth import LoginCodeReq
 from src.schemas.auth import LoginReq
 from src.schemas.auth import LoginRespWeb
@@ -558,3 +562,89 @@ def forget_password(forget_password_req: ForgetPassReq, sess: Session = Depends(
     sess.flush()
 
     return CustomORJSONResponse(code=status.HTTP_200_OK, msg="New password saved")
+
+
+@router.post("/googleSso")
+def google_sso_login(
+    login_req: GoogleSsoReq,
+) -> CustomORJSONResponse:
+
+    # Step 1 — Verify Google ID Token
+    try:
+        token_data = id_token.verify_oauth2_token(  # type: ignore[no-untyped-call]
+            login_req.id_token,
+            google_requests.Request(),  # type: ignore[no-untyped-call]
+            CONFIG.GOOGLE_CLIENT_ID,
+        )
+
+    except GoogleAuthError as e:
+        logger.warning("Google token validation failed: %s", str(e))
+        raise CustomHTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            msg="Invalid Google token",
+        )
+
+    except ValueError as e:
+        logger.warning("Malformed Google ID token: %s", str(e))
+        raise CustomHTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            msg="Malformed ID token",
+        )
+
+    except Exception as e:
+        logger.error("Unexpected Google SSO error", exc_info=e)
+        raise CustomHTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            msg="Google SSO processing failed",
+        )
+
+    # Step 2 — Validate issuer explicitly
+    VALID_ISSUERS = {"accounts.google.com", "https://accounts.google.com"}
+    if token_data.get("iss") not in VALID_ISSUERS:
+        raise CustomHTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            msg="Invalid token issuer",
+        )
+
+    # Step 3 — Validate audience explicitly
+    if token_data.get("aud") != CONFIG.GOOGLE_CLIENT_ID:
+        raise CustomHTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            msg="Invalid token audience",
+        )
+
+    # Step 4 — Require verified Google email
+    if token_data.get("email_verified") is not True:
+        raise CustomHTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            msg="Email not verified by Google",
+        )
+
+    email = token_data.get("email")
+
+    # Step 5 — Enforce Workspace domain using hd claim
+    if token_data.get("hd") != CONFIG.ALLOWED_DOMAIN:
+        raise CustomHTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            msg="Unauthorized Workspace domain",
+        )
+
+    # Step 6 — Minimal structured logging
+    logger.info(
+        "✅ Google SSO verified",
+        extra={
+            "email": email,
+            "google_sub": token_data.get("sub"),
+            "issuer": token_data.get("iss"),
+        },
+    )
+
+    # Step 7 — TODO: Lookup user in DB by email — create if not exists
+
+    # Step 8 — TODO: Generate access & refresh JWT tokens
+
+    # Step 9 — Temporary response for now
+    return CustomORJSONResponse(
+        code=status.HTTP_200_OK,
+        msg="Google SSO login successful",
+    )
