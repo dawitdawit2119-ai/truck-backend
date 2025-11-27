@@ -598,22 +598,7 @@ def google_sso_login(
             msg="Google SSO processing failed",
         )
 
-    # Step 2 — Validate issuer explicitly
-    VALID_ISSUERS = {"accounts.google.com", "https://accounts.google.com"}
-    if token_data.get("iss") not in VALID_ISSUERS:
-        raise CustomHTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            msg="Invalid token issuer",
-        )
-
-    # Step 3 — Validate audience explicitly
-    if token_data.get("aud") != CONFIG.GOOGLE_CLIENT_ID:
-        raise CustomHTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            msg="Invalid token audience",
-        )
-
-    # Step 4 — Require verified Google email
+    # Step 2 — Require verified Google email
     if token_data.get("email_verified") is not True:
         raise CustomHTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -621,15 +606,26 @@ def google_sso_login(
         )
 
     email = token_data.get("email")
-
-    # Step 5 — Enforce Workspace domain using hd claim
-    if token_data.get("hd") != CONFIG.ALLOWED_DOMAIN:
+    if not email:
+        logger.warning("Google token is missing email claim despite being verified.")
+        raise CustomHTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            msg="Email not found in token",
+        )
+    domain = email.split("@")[1]
+    if domain != "wetruck.ai":
+        raise CustomHTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            msg="Unauthorized domain",
+        )
+    # Step 3 — Enforce Workspace domain using hd claim
+    if token_data.get("hd") != "wetruck.ai":
         raise CustomHTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             msg="Unauthorized Workspace domain",
         )
 
-    # Step 6 — Minimal structured logging
+    # Step 4 — Minimal structured logging
     logger.info(
         "✅ Google SSO verified",
         extra={
@@ -639,11 +635,11 @@ def google_sso_login(
         },
     )
 
-    # Step 7 — TODO: Lookup user in DB by email — create if not exists
+    # Step 5 — TODO: Lookup user in DB by email — create if not exists
 
-    # Step 8 — TODO: Generate access & refresh JWT tokens
+    # Step 6 — TODO: Generate access & refresh JWT tokens
 
-    # Step 9 — Temporary response for now
+    # Step 7 — Temporary response for now
     return CustomORJSONResponse(
         code=status.HTTP_200_OK,
         msg="Google SSO login successful",
