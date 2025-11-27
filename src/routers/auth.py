@@ -52,6 +52,8 @@ from src.schemas.auth import LogoutReq
 from src.schemas.auth import RefreshReq
 from src.schemas.auth import VerificationCodeReq
 from src.services.rate_limit import enforce_and_count_auth_rate
+from src.model.customer_support import CustomerSupport
+from typing import Any
 
 router = APIRouter(
     prefix="/auth",
@@ -60,6 +62,41 @@ router = APIRouter(
 
 # SAMESITE: Literal["strict"] | None = None if CONFIG.ENV in (Env.DEV, Env.LOCAL_DEV) else "strict"
 SAMESITE: Literal["strict"] = "strict"
+
+
+def get_or_create_cs_user(sess: Session, email: str, token_data: dict[str, Any]) -> CustomerSupport:
+    """Fetch or create CustomerSupport user and update last_login_at."""
+    now = now_utc()
+
+    user = (
+        sess.query(CustomerSupport)
+        .filter_by(email=email)
+        .first()
+    )
+
+    if user is None:
+        # First-time login → create new user
+        user = CustomerSupport(
+            first_name=token_data.get("given_name", ""),
+            last_name=token_data.get("family_name", ""),
+            email=email,
+            created_at=now,
+            updated_at=now,
+            last_login_at=now,
+            created_by=1,
+            updated_by=1,
+        )
+        sess.add(user)
+        logger.info(f"[Google SSO] Created new CustomerSupport user: {email}")
+
+    else:
+        # Existing user → update last login only
+        user.last_login_at = now
+        user.updated_at = now
+        logger.info(f"[Google SSO] Updated last_login_at for: {email}")
+
+    sess.flush()
+    return user
 
 
 def hash_password(pswd: str) -> str:
@@ -277,10 +314,8 @@ def login(login_req: LoginReq, req: Request, sess: Session = Depends(get_session
     user = get_user_by_type(login_req.user_type, login_req.email, sess)
     if not user:
         raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Account not found")
-
     if not verify_password(login_req.password, user.account_password):
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid login credentials")
-
     return response_with_login(user, req, login_req.user_type)
 
 
@@ -419,7 +454,16 @@ def refresh_tokens(
     new_token_hash = hash_token(new_token)
     new_token_id = str(uuid4())
     access_jti = str(uuid4())
-    expire = now_utc() + timedelta(hours=25)
+    if refresh_req.user_type.value == "customer support":
+     expire = now_utc() + timedelta(hours=13)
+     access_expires = 120
+     web_token_exp = 120 * 60
+     secondary_token_exp = 13 * 60 * 60
+    else:
+     expire = now_utc() + timedelta(hours=25)
+     access_expires = 15
+     web_token_exp = 15 * 60
+     secondary_token_exp = 25 * 60 * 60
 
     dynamodb.client().update_item(
         partition_key,
@@ -443,7 +487,7 @@ def refresh_tokens(
             "email": email,
             "jti": access_jti,
         },
-        expires_delta=timedelta(minutes=15),
+        expires_delta=timedelta(minutes=access_expires),
     )
     signed_token = sign_token(new_token)
     # if secondary_token:
@@ -457,8 +501,8 @@ def refresh_tokens(
         key="webToken",
         value=access_token,
         httponly=True,
-        max_age=15 * 60,
-        expires=15 * 60,
+        max_age=web_token_exp,
+        expires=web_token_exp,
         secure=not CONFIG.INSECURE_COOKIE_INSECURE,
         samesite=SAMESITE,
         domain=CONFIG.COOKIE_DOMAIN,
@@ -469,8 +513,8 @@ def refresh_tokens(
         key="secondaryToken",
         value=signed_token,
         httponly=True,
-        max_age=25 * 60 * 60,
-        expires=25 * 60 * 60,
+        max_age=secondary_token_exp,
+        expires=secondary_token_exp,
         secure=not CONFIG.INSECURE_COOKIE_INSECURE,
         samesite=SAMESITE,
         domain=CONFIG.COOKIE_DOMAIN,
@@ -567,6 +611,8 @@ def forget_password(forget_password_req: ForgetPassReq, sess: Session = Depends(
 @router.post("/googleSso")
 def google_sso_login(
     login_req: GoogleSsoReq,
+    req: Request,
+    sess: Session = Depends(get_session),
 ) -> CustomORJSONResponse:
 
     # Step 1 — Verify Google ID Token
@@ -635,12 +681,88 @@ def google_sso_login(
         },
     )
 
-    # Step 5 — TODO: Lookup user in DB by email — create if not exists
+    # Step 5 — Lookup user in DB by email — create if not exists
 
-    # Step 6 — TODO: Generate access & refresh JWT tokens
+    user = get_or_create_cs_user(sess, email, token_data)
 
-    # Step 7 — Temporary response for now
-    return CustomORJSONResponse(
-        code=status.HTTP_200_OK,
-        msg="Google SSO login successful",
+    # Step 6 —  Generate access & refresh JWT tokens
+    user_agent = req.headers.get("User-Agent", "")
+
+    access_jti = str(uuid4())
+    access_token = create_access_token(
+        data={
+            "sub": str(user.id),
+            "user_type": UserType.CS.value,
+            "email":email,
+            "jti": access_jti,
+        },
+        expires_delta=timedelta(minutes=120),
     )
+    device_id = req.cookies.get("deviceId")
+    if not device_id:
+        device_id = str(uuid4())
+    partition_key = f"{UserType.CS.value}#{user.id}"
+
+    raw_refresh = generate_refresh_token()
+    refresh_token_id = str(uuid4())
+    expire = now_utc() + timedelta(hours=13)
+    token_hash = hash_token(raw_refresh)
+
+    dynamodb.client().put_item(
+        partition_key,
+        device_id,
+        {
+            "refresh_token_id": refresh_token_id,
+            "token_hash": token_hash,
+            "access_jti_hash": hash_token(access_jti),
+            "expires_at": int(expire.timestamp()),
+            "created_at": int(now_utc().timestamp()),
+            "ip_address": req.client.host if req.client else "",
+            "user_agent": user_agent,
+            "email": email,
+        },
+    )
+
+    response = CustomORJSONResponse(
+        model=LoginRespWeb(id=user.id, user_type=UserType.CS),
+        code=status.HTTP_200_OK,
+        msg="Login Successful",
+    )
+
+    response.set_cookie(
+        key="deviceId",
+        value=device_id,
+        httponly=True,
+        max_age=365 * 24 * 60 * 60,
+        secure=not CONFIG.INSECURE_COOKIE_INSECURE,
+        samesite=SAMESITE,
+        domain=CONFIG.COOKIE_DOMAIN,
+        path="/",
+    )
+
+    response.set_cookie(
+        key="webToken",
+        value=access_token,
+        httponly=True,
+        max_age=120 * 60,
+        expires=120 * 60,
+        secure=not CONFIG.INSECURE_COOKIE_INSECURE,
+        samesite=SAMESITE,
+        domain=CONFIG.COOKIE_DOMAIN,
+        path="/",
+    )
+
+    response.set_cookie(
+        key="secondaryToken",
+        value=sign_token(raw_refresh),
+        httponly=True,
+        max_age=13 * 60 * 60,
+        expires=13 * 60 * 60,
+        secure=not CONFIG.INSECURE_COOKIE_INSECURE,
+        samesite=SAMESITE,
+        domain=CONFIG.COOKIE_DOMAIN,
+        path="/",
+    )
+
+    return response
+
