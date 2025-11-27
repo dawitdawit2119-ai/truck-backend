@@ -59,7 +59,6 @@ class Config(BaseModel):
     REFRESH_TOKEN_TABLE: str
     AUTH_BLOCKLIST_TABLE: str
     GOOGLE_CLIENT_ID: str
-    ALLOWED_DOMAIN: str
     GPS_USERNAME: str
     GPS_PASSWORD: str
 
