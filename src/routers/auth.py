@@ -7,6 +7,7 @@ import random
 import secrets
 from datetime import datetime
 from datetime import timedelta
+from typing import Any
 from typing import Literal
 from typing import Optional
 from typing import Union
@@ -37,6 +38,7 @@ from src.core.exceptions import CustomHTTPException
 from src.core.security import hash_token
 from src.middlewares.auth_user import get_user_by_type
 from src.model.business_developer import BusinessDeveloper
+from src.model.customer_support import CustomerSupport
 from src.model.driver import Driver
 from src.model.shipper import Shipper
 from src.model.transporter import Transporter
@@ -52,8 +54,6 @@ from src.schemas.auth import LogoutReq
 from src.schemas.auth import RefreshReq
 from src.schemas.auth import VerificationCodeReq
 from src.services.rate_limit import enforce_and_count_auth_rate
-from src.model.customer_support import CustomerSupport
-from typing import Any
 
 router = APIRouter(
     prefix="/auth",
@@ -68,11 +68,7 @@ def get_or_create_cs_user(sess: Session, email: str, token_data: dict[str, Any])
     """Fetch or create CustomerSupport user and update last_login_at."""
     now = now_utc()
 
-    user = (
-        sess.query(CustomerSupport)
-        .filter_by(email=email)
-        .first()
-    )
+    user = sess.query(CustomerSupport).filter_by(email=email).first()
 
     if user is None:
         # First-time login → create new user
@@ -212,11 +208,12 @@ def verify_signed_token(signed_token: str) -> str:
 
 
 def response_with_login(
-    user: Union[Shipper, Driver, Transporter, BusinessDeveloper], req: Request, user_type: UserType
+    user: Union[Shipper, Driver, Transporter, BusinessDeveloper, CustomerSupport], req: Request, user_type: UserType
 ) -> CustomORJSONResponse:
     user_agent = req.headers.get("User-Agent", "")
 
     access_jti = str(uuid4())
+    expires_in = 120 if user_type.value == "customer support" else 15
     access_token = create_access_token(
         data={
             "sub": str(user.id),
@@ -224,7 +221,7 @@ def response_with_login(
             "email": user.company_email if isinstance(user, Transporter) else user.email,
             "jti": access_jti,
         },
-        expires_delta=timedelta(minutes=15),
+        expires_delta=timedelta(minutes=expires_in),
     )
     device_id = req.cookies.get("deviceId")
     if not device_id:
@@ -285,8 +282,8 @@ def response_with_login(
         key="webToken",
         value=access_token,
         httponly=True,
-        max_age=15 * 60,
-        expires=15 * 60,
+        max_age=expires_in * 60,
+        expires=expires_in * 60,
         secure=not CONFIG.INSECURE_COOKIE_INSECURE,
         samesite=SAMESITE,
         domain=CONFIG.COOKIE_DOMAIN,
@@ -454,16 +451,13 @@ def refresh_tokens(
     new_token_hash = hash_token(new_token)
     new_token_id = str(uuid4())
     access_jti = str(uuid4())
+    expire = now_utc() + timedelta(hours=25)
     if refresh_req.user_type.value == "customer support":
-     expire = now_utc() + timedelta(hours=13)
-     access_expires = 120
-     web_token_exp = 120 * 60
-     secondary_token_exp = 13 * 60 * 60
+        access_expires = 120
+        web_token_exp = 120 * 60
     else:
-     expire = now_utc() + timedelta(hours=25)
-     access_expires = 15
-     web_token_exp = 15 * 60
-     secondary_token_exp = 25 * 60 * 60
+        access_expires = 15
+        web_token_exp = 15 * 60
 
     dynamodb.client().update_item(
         partition_key,
@@ -513,8 +507,8 @@ def refresh_tokens(
         key="secondaryToken",
         value=signed_token,
         httponly=True,
-        max_age=secondary_token_exp,
-        expires=secondary_token_exp,
+        max_age=25 * 60 * 60,
+        expires=25 * 60 * 60,
         secure=not CONFIG.INSECURE_COOKIE_INSECURE,
         samesite=SAMESITE,
         domain=CONFIG.COOKIE_DOMAIN,
@@ -686,83 +680,4 @@ def google_sso_login(
     user = get_or_create_cs_user(sess, email, token_data)
 
     # Step 6 —  Generate access & refresh JWT tokens
-    user_agent = req.headers.get("User-Agent", "")
-
-    access_jti = str(uuid4())
-    access_token = create_access_token(
-        data={
-            "sub": str(user.id),
-            "user_type": UserType.CS.value,
-            "email":email,
-            "jti": access_jti,
-        },
-        expires_delta=timedelta(minutes=120),
-    )
-    device_id = req.cookies.get("deviceId")
-    if not device_id:
-        device_id = str(uuid4())
-    partition_key = f"{UserType.CS.value}#{user.id}"
-
-    raw_refresh = generate_refresh_token()
-    refresh_token_id = str(uuid4())
-    expire = now_utc() + timedelta(hours=13)
-    token_hash = hash_token(raw_refresh)
-
-    dynamodb.client().put_item(
-        partition_key,
-        device_id,
-        {
-            "refresh_token_id": refresh_token_id,
-            "token_hash": token_hash,
-            "access_jti_hash": hash_token(access_jti),
-            "expires_at": int(expire.timestamp()),
-            "created_at": int(now_utc().timestamp()),
-            "ip_address": req.client.host if req.client else "",
-            "user_agent": user_agent,
-            "email": email,
-        },
-    )
-
-    response = CustomORJSONResponse(
-        model=LoginRespWeb(id=user.id, user_type=UserType.CS),
-        code=status.HTTP_200_OK,
-        msg="Login Successful",
-    )
-
-    response.set_cookie(
-        key="deviceId",
-        value=device_id,
-        httponly=True,
-        max_age=365 * 24 * 60 * 60,
-        secure=not CONFIG.INSECURE_COOKIE_INSECURE,
-        samesite=SAMESITE,
-        domain=CONFIG.COOKIE_DOMAIN,
-        path="/",
-    )
-
-    response.set_cookie(
-        key="webToken",
-        value=access_token,
-        httponly=True,
-        max_age=120 * 60,
-        expires=120 * 60,
-        secure=not CONFIG.INSECURE_COOKIE_INSECURE,
-        samesite=SAMESITE,
-        domain=CONFIG.COOKIE_DOMAIN,
-        path="/",
-    )
-
-    response.set_cookie(
-        key="secondaryToken",
-        value=sign_token(raw_refresh),
-        httponly=True,
-        max_age=13 * 60 * 60,
-        expires=13 * 60 * 60,
-        secure=not CONFIG.INSECURE_COOKIE_INSECURE,
-        samesite=SAMESITE,
-        domain=CONFIG.COOKIE_DOMAIN,
-        path="/",
-    )
-
-    return response
-
+    return response_with_login(user, req, UserType.CS)
