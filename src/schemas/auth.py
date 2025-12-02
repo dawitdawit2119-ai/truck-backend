@@ -87,3 +87,6 @@ class LogoutReq(CommonBaseModel):
     id: Union[UUID, int]
     user_type: UserType
     # device_id: Optional[str] = None
+
+class GoogleSsoReq(CommonBaseModel):
+    id_token: str

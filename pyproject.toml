@@ -36,6 +36,7 @@ firebase-admin = "^7.0.0"
 pycryptodome = "^3.23.0"
 fpdf = "^1.7.2"
 google-cloud-documentai = "3.6.0"
+google-auth = "^2.43.0"
 
 [tool.poetry.group.dev.dependencies]
 isort = "^5.13.2"

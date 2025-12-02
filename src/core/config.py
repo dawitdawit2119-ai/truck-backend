@@ -58,6 +58,7 @@ class Config(BaseModel):
     TELEBIRR_INTEGRATION_URL: str
     REFRESH_TOKEN_TABLE: str
     AUTH_BLOCKLIST_TABLE: str
+    GOOGLE_CLIENT_ID: str
     GPS_USERNAME: str
     GPS_PASSWORD: str
 

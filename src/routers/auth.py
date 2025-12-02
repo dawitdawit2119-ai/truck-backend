@@ -7,6 +7,7 @@ import random
 import secrets
 from datetime import datetime
 from datetime import timedelta
+from typing import Any
 from typing import Literal
 from typing import Optional
 from typing import Union
@@ -19,6 +20,9 @@ from fastapi import Cookie
 from fastapi import Depends
 from fastapi import Request
 from fastapi import status
+from google.auth.exceptions import GoogleAuthError
+from google.auth.transport import requests as google_requests
+from google.oauth2 import id_token
 from pydantic import EmailStr
 from sqlalchemy.orm import Session
 
@@ -34,6 +38,7 @@ from src.core.exceptions import CustomHTTPException
 from src.core.security import hash_token
 from src.middlewares.auth_user import get_user_by_type
 from src.model.business_developer import BusinessDeveloper
+from src.model.customer_support import CustomerSupport
 from src.model.driver import Driver
 from src.model.shipper import Shipper
 from src.model.transporter import Transporter
@@ -41,6 +46,7 @@ from src.model.verification_code import VerificationCode
 from src.routers.responses import CustomORJSONResponse
 from src.schemas.auth import ChangePassReq
 from src.schemas.auth import ForgetPassReq
+from src.schemas.auth import GoogleSsoReq
 from src.schemas.auth import LoginCodeReq
 from src.schemas.auth import LoginReq
 from src.schemas.auth import LoginRespWeb
@@ -56,6 +62,38 @@ router = APIRouter(
 
 # SAMESITE: Literal["strict"] | None = None if CONFIG.ENV in (Env.DEV, Env.LOCAL_DEV) else "strict"
 SAMESITE: Literal["strict"] = "strict"
+secondary_token_ttl_hours = 25
+
+
+def get_or_create_cs_user(sess: Session, email: str, token_data: dict[str, Any]) -> CustomerSupport:
+    """Fetch or create CustomerSupport user and update last_login_at."""
+    now = now_utc()
+
+    user = sess.query(CustomerSupport).filter_by(email=email).first()
+
+    if user is None:
+        # First-time login → create new user
+        user = CustomerSupport(
+            first_name=token_data.get("given_name", ""),
+            last_name=token_data.get("family_name", ""),
+            email=email,
+            created_at=now,
+            updated_at=now,
+            last_login_at=now,
+            created_by=1,
+            updated_by=1,
+        )
+        sess.add(user)
+        logger.info(f"[Google SSO] Created new CustomerSupport user: {email}")
+
+    else:
+        # Existing user → update last login only
+        user.last_login_at = now
+        user.updated_at = now
+        logger.info(f"[Google SSO] Updated last_login_at for: {email}")
+
+    sess.flush()
+    return user
 
 
 def hash_password(pswd: str) -> str:
@@ -171,11 +209,12 @@ def verify_signed_token(signed_token: str) -> str:
 
 
 def response_with_login(
-    user: Union[Shipper, Driver, Transporter, BusinessDeveloper], req: Request, user_type: UserType
+    user: Union[Shipper, Driver, Transporter, BusinessDeveloper, CustomerSupport], req: Request, user_type: UserType
 ) -> CustomORJSONResponse:
     user_agent = req.headers.get("User-Agent", "")
 
     access_jti = str(uuid4())
+    expires_in = 120 if user_type == UserType.CS else 15
     access_token = create_access_token(
         data={
             "sub": str(user.id),
@@ -183,7 +222,7 @@ def response_with_login(
             "email": user.company_email if isinstance(user, Transporter) else user.email,
             "jti": access_jti,
         },
-        expires_delta=timedelta(minutes=15),
+        expires_delta=timedelta(minutes=expires_in),
     )
     device_id = req.cookies.get("deviceId")
     if not device_id:
@@ -192,7 +231,7 @@ def response_with_login(
 
     raw_refresh = generate_refresh_token()
     refresh_token_id = str(uuid4())
-    expire = now_utc() + timedelta(hours=25)
+    expire = now_utc() + timedelta(hours=secondary_token_ttl_hours)
     token_hash = hash_token(raw_refresh)
 
     dynamodb.client().put_item(
@@ -244,8 +283,8 @@ def response_with_login(
         key="webToken",
         value=access_token,
         httponly=True,
-        max_age=15 * 60,
-        expires=15 * 60,
+        max_age=expires_in * 60,
+        expires=expires_in * 60,
         secure=not CONFIG.INSECURE_COOKIE_INSECURE,
         samesite=SAMESITE,
         domain=CONFIG.COOKIE_DOMAIN,
@@ -256,8 +295,8 @@ def response_with_login(
         key="secondaryToken",
         value=sign_token(raw_refresh),
         httponly=True,
-        max_age=25 * 60 * 60,
-        expires=25 * 60 * 60,
+        max_age=secondary_token_ttl_hours * 60 * 60,
+        expires=secondary_token_ttl_hours * 60 * 60,
         secure=not CONFIG.INSECURE_COOKIE_INSECURE,
         samesite=SAMESITE,
         domain=CONFIG.COOKIE_DOMAIN,
@@ -273,10 +312,8 @@ def login(login_req: LoginReq, req: Request, sess: Session = Depends(get_session
     user = get_user_by_type(login_req.user_type, login_req.email, sess)
     if not user:
         raise CustomHTTPException(status_code=status.HTTP_404_NOT_FOUND, msg="Account not found")
-
     if not verify_password(login_req.password, user.account_password):
         raise CustomHTTPException(status_code=status.HTTP_401_UNAUTHORIZED, msg="Invalid login credentials")
-
     return response_with_login(user, req, login_req.user_type)
 
 
@@ -415,7 +452,12 @@ def refresh_tokens(
     new_token_hash = hash_token(new_token)
     new_token_id = str(uuid4())
     access_jti = str(uuid4())
-    expire = now_utc() + timedelta(hours=25)
+    expire = now_utc() + timedelta(hours=secondary_token_ttl_hours)
+    if refresh_req.user_type == UserType.CS:
+        access_expires = 120
+    else:
+        access_expires = 15
+    web_token_exp = access_expires * 60
 
     dynamodb.client().update_item(
         partition_key,
@@ -439,7 +481,7 @@ def refresh_tokens(
             "email": email,
             "jti": access_jti,
         },
-        expires_delta=timedelta(minutes=15),
+        expires_delta=timedelta(minutes=access_expires),
     )
     signed_token = sign_token(new_token)
     # if secondary_token:
@@ -453,8 +495,8 @@ def refresh_tokens(
         key="webToken",
         value=access_token,
         httponly=True,
-        max_age=15 * 60,
-        expires=15 * 60,
+        max_age=web_token_exp,
+        expires=web_token_exp,
         secure=not CONFIG.INSECURE_COOKIE_INSECURE,
         samesite=SAMESITE,
         domain=CONFIG.COOKIE_DOMAIN,
@@ -465,8 +507,8 @@ def refresh_tokens(
         key="secondaryToken",
         value=signed_token,
         httponly=True,
-        max_age=25 * 60 * 60,
-        expires=25 * 60 * 60,
+        max_age=secondary_token_ttl_hours * 60 * 60,
+        expires=secondary_token_ttl_hours * 60 * 60,
         secure=not CONFIG.INSECURE_COOKIE_INSECURE,
         samesite=SAMESITE,
         domain=CONFIG.COOKIE_DOMAIN,
@@ -558,3 +600,84 @@ def forget_password(forget_password_req: ForgetPassReq, sess: Session = Depends(
     sess.flush()
 
     return CustomORJSONResponse(code=status.HTTP_200_OK, msg="New password saved")
+
+
+@router.post("/googleSso")
+def google_sso_login(
+    login_req: GoogleSsoReq,
+    req: Request,
+    sess: Session = Depends(get_session),
+) -> CustomORJSONResponse:
+
+    # Step 1 — Verify Google ID Token
+    try:
+        token_data = id_token.verify_oauth2_token(  # type: ignore[no-untyped-call]
+            login_req.id_token,
+            google_requests.Request(),  # type: ignore[no-untyped-call]
+            CONFIG.GOOGLE_CLIENT_ID,
+        )
+
+    except GoogleAuthError as e:
+        logger.warning("Google token validation failed: %s", str(e))
+        raise CustomHTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            msg="Invalid Google token",
+        )
+
+    except ValueError as e:
+        logger.warning("Malformed Google ID token: %s", str(e))
+        raise CustomHTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            msg="Malformed ID token",
+        )
+
+    except Exception as e:
+        logger.error("Unexpected Google SSO error", exc_info=e)
+        raise CustomHTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            msg="Google SSO processing failed",
+        )
+
+    # Step 2 — Require verified Google email
+    if token_data.get("email_verified") is not True:
+        raise CustomHTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            msg="Email not verified by Google",
+        )
+
+    email = token_data.get("email")
+    if not email:
+        logger.warning("Google token is missing email claim despite being verified.")
+        raise CustomHTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            msg="Email not found in token",
+        )
+    domain = email.split("@")[1]
+    if domain != "wetruck.ai":
+        raise CustomHTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            msg="Unauthorized domain",
+        )
+    # Step 3 — Enforce Workspace domain using hd claim
+    if token_data.get("hd") != "wetruck.ai":
+        raise CustomHTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            msg="Unauthorized Workspace domain",
+        )
+
+    # Step 4 — Minimal structured logging
+    logger.info(
+        "✅ Google SSO verified",
+        extra={
+            "email": email,
+            "google_sub": token_data.get("sub"),
+            "issuer": token_data.get("iss"),
+        },
+    )
+
+    # Step 5 — Lookup user in DB by email — create if not exists
+
+    user = get_or_create_cs_user(sess, email, token_data)
+
+    # Step 6 —  Generate access & refresh JWT tokens
+    return response_with_login(user, req, UserType.CS)

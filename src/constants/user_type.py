@@ -10,3 +10,4 @@ class UserType(Enum):
     Driver = "driver"
     Agent = "agent"
     BD = "business developer"
+    CS = "customer support"
