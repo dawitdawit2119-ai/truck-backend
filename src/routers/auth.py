@@ -62,6 +62,7 @@ router = APIRouter(
 
 # SAMESITE: Literal["strict"] | None = None if CONFIG.ENV in (Env.DEV, Env.LOCAL_DEV) else "strict"
 SAMESITE: Literal["strict"] = "strict"
+secondary_token_ttl_hours = 25
 
 
 def get_or_create_cs_user(sess: Session, email: str, token_data: dict[str, Any]) -> CustomerSupport:
@@ -213,7 +214,7 @@ def response_with_login(
     user_agent = req.headers.get("User-Agent", "")
 
     access_jti = str(uuid4())
-    expires_in = 120 if user_type.value == "customer support" else 15
+    expires_in = 120 if user_type == UserType.CS else 15
     access_token = create_access_token(
         data={
             "sub": str(user.id),
@@ -230,7 +231,7 @@ def response_with_login(
 
     raw_refresh = generate_refresh_token()
     refresh_token_id = str(uuid4())
-    expire = now_utc() + timedelta(hours=25)
+    expire = now_utc() + timedelta(hours=secondary_token_ttl_hours)
     token_hash = hash_token(raw_refresh)
 
     dynamodb.client().put_item(
@@ -294,8 +295,8 @@ def response_with_login(
         key="secondaryToken",
         value=sign_token(raw_refresh),
         httponly=True,
-        max_age=25 * 60 * 60,
-        expires=25 * 60 * 60,
+        max_age=secondary_token_ttl_hours * 60 * 60,
+        expires=secondary_token_ttl_hours * 60 * 60,
         secure=not CONFIG.INSECURE_COOKIE_INSECURE,
         samesite=SAMESITE,
         domain=CONFIG.COOKIE_DOMAIN,
@@ -451,13 +452,12 @@ def refresh_tokens(
     new_token_hash = hash_token(new_token)
     new_token_id = str(uuid4())
     access_jti = str(uuid4())
-    expire = now_utc() + timedelta(hours=25)
-    if refresh_req.user_type.value == "customer support":
+    expire = now_utc() + timedelta(hours=secondary_token_ttl_hours)
+    if refresh_req.user_type == UserType.CS:
         access_expires = 120
-        web_token_exp = 120 * 60
     else:
         access_expires = 15
-        web_token_exp = 15 * 60
+    web_token_exp = access_expires * 60
 
     dynamodb.client().update_item(
         partition_key,
@@ -507,8 +507,8 @@ def refresh_tokens(
         key="secondaryToken",
         value=signed_token,
         httponly=True,
-        max_age=25 * 60 * 60,
-        expires=25 * 60 * 60,
+        max_age=secondary_token_ttl_hours * 60 * 60,
+        expires=secondary_token_ttl_hours * 60 * 60,
         secure=not CONFIG.INSECURE_COOKIE_INSECURE,
         samesite=SAMESITE,
         domain=CONFIG.COOKIE_DOMAIN,
